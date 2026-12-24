@@ -83,6 +83,21 @@ class HealthConnectCollectorTest {
         }
 
     @Test
+    fun `falls back to 24h lookback for HRV when today has no reading yet`() =
+        runTest {
+            val reader =
+                FakeHealthDataReader(
+                    grantedPermissions = setOf(HealthConnectPermissions.READ_HRV),
+                    hrvByCall = listOf(null, 48.7),
+                )
+            val collector = HealthConnectCollector(reader)
+
+            val result = collector.collect(now = now, zoneId = zone) as CollectResult.Success
+            assertThat(result.jsonPayload).contains("\"hrvRmssdMs\":48.7")
+            assertThat(reader.hrvCalls).hasSize(2)
+        }
+
+    @Test
     fun `sync source reports background permission missing when foreground granted without background`() =
         runTest {
             val reader =
@@ -104,9 +119,12 @@ class HealthConnectCollectorTest {
         private val sleep: SleepPayload? = null,
         private val heartRate: HeartRatePayload? = null,
         private val hrv: Double? = null,
+        private val hrvByCall: List<Double?>? = null,
         private val workouts: List<WorkoutPayload> = emptyList(),
     ) : HealthDataReader {
         private var stepCallIdx = 0
+        private var hrvCallIdx = 0
+        val hrvCalls = mutableListOf<Pair<Instant, Instant>>()
 
         override fun getAvailability(): HealthAvailability = availability
 
@@ -139,7 +157,10 @@ class HealthConnectCollectorTest {
         override suspend fun readLatestHrvRmssdMs(
             start: Instant,
             end: Instant,
-        ): Double? = hrv
+        ): Double? {
+            hrvCalls.add(start to end)
+            return hrvByCall?.getOrNull(hrvCallIdx++) ?: hrv
+        }
 
         override suspend fun readWorkouts(
             start: Instant,

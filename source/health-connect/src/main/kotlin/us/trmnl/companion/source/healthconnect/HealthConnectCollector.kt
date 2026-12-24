@@ -75,6 +75,7 @@ class HealthConnectCollector(
             val hrv =
                 if (HealthConnectPermissions.READ_HRV in perms) {
                     reader.readLatestHrvRmssdMs(startOfToday, now)
+                        ?: reader.readLatestHrvRmssdMs(now.minusSeconds(HRV_FALLBACK_LOOKBACK_HOURS * 3_600L), now)
                 } else {
                     null
                 }
@@ -114,6 +115,7 @@ class HealthConnectCollector(
 
     companion object {
         private const val SLEEP_LOOKBACK_HOURS = 12L
+        private const val HRV_FALLBACK_LOOKBACK_HOURS = 24L
         private const val MAX_TIMEZONE_LENGTH = 64
     }
 }

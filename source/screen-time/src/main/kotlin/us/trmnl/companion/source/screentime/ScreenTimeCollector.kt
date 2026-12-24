@@ -92,14 +92,23 @@ class ScreenTimeCollector(
         dayEndMs: Long,
     ): DaySummary {
         var unlocks = 0
+        var screenInteractive = false
         var activePackage: String? = null
         var activeStartMs: Long? = null
         val durationByPackageMs = mutableMapOf<String, Long>()
 
         for (event in events.sortedBy { it.timestampMs }) {
             when (event.type) {
+                UsageEventType.SCREEN_INTERACTIVE -> {
+                    screenInteractive = true
+                }
+
                 UsageEventType.KEYGUARD_HIDDEN -> {
-                    unlocks++
+                    // Android 17+ also emits KEYGUARD_HIDDEN paired with SCREEN_NON_INTERACTIVE;
+                    // only count genuine unlocks while the screen is interactive.
+                    if (screenInteractive) {
+                        unlocks++
+                    }
                 }
 
                 UsageEventType.ACTIVITY_RESUMED -> {
@@ -109,8 +118,13 @@ class ScreenTimeCollector(
                         durationByPackageMs[prevPkg] =
                             (durationByPackageMs[prevPkg] ?: 0L) + (event.timestampMs - prevStart)
                     }
-                    activePackage = event.packageName
-                    activeStartMs = event.timestampMs
+                    if (event.packageName in EXCLUDED_SYSTEM_PACKAGES) {
+                        activePackage = null
+                        activeStartMs = null
+                    } else {
+                        activePackage = event.packageName
+                        activeStartMs = event.timestampMs
+                    }
                 }
 
                 UsageEventType.ACTIVITY_PAUSED -> {
@@ -133,6 +147,7 @@ class ScreenTimeCollector(
                     }
                     activePackage = null
                     activeStartMs = null
+                    screenInteractive = false
                 }
             }
         }
@@ -201,5 +216,17 @@ class ScreenTimeCollector(
         private const val MAX_CATEGORIES = 7
         private const val MAX_CATEGORY_NAME_LENGTH = 32
         private const val MAX_TIMEZONE_LENGTH = 64
+        private val EXCLUDED_SYSTEM_PACKAGES =
+            setOf(
+                "com.android.systemui",
+                "com.android.launcher",
+                "com.android.launcher3",
+                "com.google.android.apps.nexuslauncher",
+                "com.google.assistant.hubui",
+                "com.android.permissioncontroller",
+                "com.google.android.permissioncontroller",
+                "com.google.android.healthconnect.controller",
+                "com.android.settings",
+            )
     }
 }

@@ -25,9 +25,12 @@ class ScreenTimeCollectorTest {
 
         val todayEvents =
             listOf(
+                UsageEventRecord("system", todayStartMs + 500, UsageEventType.SCREEN_INTERACTIVE),
                 UsageEventRecord("system", todayStartMs + 1_000, UsageEventType.KEYGUARD_HIDDEN),
                 UsageEventRecord("com.social.secretapp", todayStartMs + 60_000, UsageEventType.ACTIVITY_RESUMED),
                 UsageEventRecord("com.social.secretapp", todayStartMs + 60_000 + (48 * 60_000L), UsageEventType.ACTIVITY_PAUSED),
+                UsageEventRecord("system", todayStartMs + 3_999_000, UsageEventType.SCREEN_NON_INTERACTIVE),
+                UsageEventRecord("system", todayStartMs + 3_999_500, UsageEventType.SCREEN_INTERACTIVE),
                 UsageEventRecord("system", todayStartMs + 4_000_000, UsageEventType.KEYGUARD_HIDDEN),
                 UsageEventRecord("com.video.player", todayStartMs + 4_100_000, UsageEventType.ACTIVITY_RESUMED),
                 UsageEventRecord(
@@ -35,6 +38,8 @@ class ScreenTimeCollectorTest {
                     todayStartMs + 4_100_000 + (36 * 60_000L),
                     UsageEventType.SCREEN_NON_INTERACTIVE,
                 ),
+                // Spurious Android 17 lock-side KEYGUARD_HIDDEN must NOT be counted as an unlock
+                UsageEventRecord("system", todayStartMs + 4_100_000 + (36 * 60_000L) + 1_000, UsageEventType.KEYGUARD_HIDDEN),
             )
 
         val reader =
@@ -121,6 +126,41 @@ class ScreenTimeCollectorTest {
         // Top 6 + Other = 7 categories max
         val categoryMatches = Regex("\"name\":").findAll(result.jsonPayload).count()
         assertThat(categoryMatches).isAtMost(7)
+    }
+
+    @Test
+    fun `excludes system UI launcher and hub packages from screen time and ignores non-interactive unlocks`() {
+        val todayStartMs =
+            now
+                .atZone(zone)
+                .toLocalDate()
+                .atStartOfDay(zone)
+                .toInstant()
+                .toEpochMilli()
+
+        val events =
+            listOf(
+                UsageEventRecord("android", todayStartMs + 1_000, UsageEventType.SCREEN_INTERACTIVE),
+                UsageEventRecord("android", todayStartMs + 2_000, UsageEventType.KEYGUARD_HIDDEN),
+                UsageEventRecord("com.android.systemui", todayStartMs + 3_000, UsageEventType.ACTIVITY_RESUMED),
+                UsageEventRecord("com.google.android.apps.nexuslauncher", todayStartMs + 10 * 60_000L, UsageEventType.ACTIVITY_RESUMED),
+                UsageEventRecord("com.example.reader", todayStartMs + 20 * 60_000L, UsageEventType.ACTIVITY_RESUMED),
+                UsageEventRecord("com.google.assistant.hubui", todayStartMs + 35 * 60_000L, UsageEventType.ACTIVITY_RESUMED),
+                UsageEventRecord("android", todayStartMs + 40 * 60_000L, UsageEventType.SCREEN_NON_INTERACTIVE),
+                UsageEventRecord("android", todayStartMs + 40 * 60_000L + 500, UsageEventType.KEYGUARD_HIDDEN),
+            )
+        val reader =
+            FakeUsageEventReader(
+                granted = true,
+                eventsForRange = { startMs, _ -> if (startMs == todayStartMs) events else emptyList() },
+                categories = mapOf("com.example.reader" to "Productivity"),
+            )
+
+        val result = ScreenTimeCollector(reader).collect(now = now, zoneId = zone) as CollectResult.Success
+        assertThat(result.jsonPayload).contains("\"todayMinutes\":15")
+        assertThat(result.jsonPayload).contains("\"unlocks\":1")
+        assertThat(result.jsonPayload).contains("\"name\":\"Productivity\",\"minutes\":15")
+        assertThat(result.jsonPayload).doesNotContain("\"name\":\"Other\"")
     }
 
     private class FakeUsageEventReader(

@@ -15,6 +15,7 @@ import us.trmnl.companion.core.di.ApplicationContext
 enum class UsageEventType {
     ACTIVITY_RESUMED,
     ACTIVITY_PAUSED,
+    SCREEN_INTERACTIVE,
     SCREEN_NON_INTERACTIVE,
     KEYGUARD_HIDDEN,
 }
@@ -119,6 +120,8 @@ internal class AndroidUsageEventReader(
             UsageEvents.Event.ACTIVITY_PAUSED,
             UsageEvents.Event.MOVE_TO_BACKGROUND,
             -> UsageEventType.ACTIVITY_PAUSED
+
+            UsageEvents.Event.SCREEN_INTERACTIVE -> UsageEventType.SCREEN_INTERACTIVE
 
             UsageEvents.Event.SCREEN_NON_INTERACTIVE -> UsageEventType.SCREEN_NON_INTERACTIVE
 
