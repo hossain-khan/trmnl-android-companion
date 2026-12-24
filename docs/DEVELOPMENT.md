@@ -4,7 +4,35 @@ This guide covers the multi-module build conventions, architecture patterns, how
 
 ---
 
-## 1. Tech Stack & Conventions
+## 1. Module Structure
+
+```text
+trmnl-android-companion/
+├── build-logic/                 # Composite Gradle convention plugins (AGP 9.5, Compose, Metro, Kotlinter)
+├── app/                         # Application shell (TRMNLCompanionApp, MainActivity, AppGraph, Manifest)
+├── core/
+│   ├── model/                   # Pure JVM models: SyncSourceId, PairingLinkParser, CollectResult, PairingCredentials
+│   ├── security/                # Jetpack DataStore + Google Tink (Android Keystore AEAD) CredentialStore
+│   ├── network/                 # Retrofit + OkHttp CompanionApiClient (/api/v1/pair, /api/v1/{source}/sync)
+│   ├── sync/                    # SyncSource SPI, SyncEngine, SyncPreferencesRepository, CompanionSyncWorker, SyncScheduler
+│   └── ui/                      # Material 3 Expressive TRMNL theme, bundled TRMNL Sans, shared components
+├── feature/
+│   ├── dashboard/               # Unified source list, pairing status, toggles, and "Sync Now"
+│   ├── pairing/                 # Google Code Scanner QR + manual 8-char code + Disconnect flow
+│   └── privacy/                 # Privacy policy & OS permission disclosures (Health Connect rationale target)
+├── source/
+│   ├── health-connect/          # Health Connect SyncSource plugin, collector & settings screen
+│   └── screen-time/             # UsageStatsManager SyncSource plugin, collector & settings screen
+└── docs/
+    ├── DESIGN.md                # TRMNL Material 3 / Material 3 Expressive design system guidelines
+    ├── DEVELOPMENT.md           # Developer guide, adding new :source:* modules, local testing & adb tips
+    ├── PLAY_STORE_CHECKLIST.md  # Play Console declarations, Data Safety form, and rollout checklist
+    └── licenses/                # Bundled font licenses (TRMNL Sans SIL OFL 1.1)
+```
+
+---
+
+## 2. Tech Stack & Conventions
 
 | Layer | Technology | Notes |
 |---|---|---|
@@ -20,7 +48,7 @@ This guide covers the multi-module build conventions, architecture patterns, how
 
 ---
 
-## 2. How to Add a New `:source:<name>` Data Source
+## 3. How to Add a New `:source:<name>` Data Source
 
 The app is structured so adding a future source (e.g., `:source:ankidroid` or `:source:loop-habits`) requires **zero changes** to `:core:sync`, `:core:network`, `:feature:pairing`, or `:feature:dashboard`:
 
@@ -63,7 +91,35 @@ The app is structured so adding a future source (e.g., `:source:ankidroid` or `:
 
 ---
 
-## 3. Local Testing & Emulator Workflows
+## 4. Quick Start & Local Setup
+
+### Prerequisites
+- JDK 21 (for Gradle 9.9 / AGP 9.5)
+- Android SDK 37 (`compileSdk = 37.1`, `minSdk = 28`)
+
+### Build & Verify
+```bash
+# Format Kotlin sources (Kotlinter / ktlint)
+./gradlew formatKotlin
+
+# Build debug & minified R8 release APKs
+./gradlew assembleDebug
+./gradlew assembleRelease
+
+# Run all JVM unit tests & formatting lint
+./gradlew testDebugUnitTest :core:model:test lintKotlin
+```
+
+### Optional: Override Default Gateway URL Locally
+By default the app targets `https://wellbeing.trmnl.us/`. You can override the default `BuildConfig.COMPANION_API_BASE_URL` in `local.properties` (or directly in the Pairing screen under **Custom gateway URL**):
+
+```properties
+COMPANION_API_BASE_URL=http://10.0.2.2:8787/
+```
+
+---
+
+## 5. Local Testing & Emulator Workflows
 
 ### Deep-Link Pairing (`trmnlcompanion://pair`)
 Debug builds allow `http://` gateway URLs (e.g., local Wrangler dev server on `http://10.0.2.2:8787`), while release builds require `https://`:
@@ -102,7 +158,7 @@ adb shell cmd uimode night no    # Switch back to Light Mode
 
 ---
 
-## 4. Pre-Commit Verification
+## 6. Pre-Commit Verification
 
 Always run before committing:
 

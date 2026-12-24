@@ -8,20 +8,19 @@
 
 [![Android CI](https://github.com/hossain-khan/trmnl-android-companion/actions/workflows/android.yml/badge.svg)](https://github.com/hossain-khan/trmnl-android-companion/actions/workflows/android.yml) [![Android Release Build](https://github.com/hossain-khan/trmnl-android-companion/actions/workflows/android-release.yml/badge.svg)](https://github.com/hossain-khan/trmnl-android-companion/actions/workflows/android-release.yml)
 
-A focused, privacy-first Android companion app that pushes opt-in, aggregated personal telemetry to **TRMNL e-paper displays** via a Cloudflare Workers 3P Native Plugin gateway ([`https://wellbeing.trmnl.us`](https://wellbeing.trmnl.us)).
+A calm, privacy-first Android app that syncs optional daily **Health Connect** and **Screen Time** summaries to your **TRMNL e-paper display**.
 
-Keeping this app separate from [`trmnl-android-buddy`](https://github.com/hossain-khan/trmnl-android-buddy) isolates sensitive Google Play permissions (`Health Connect`, `PACKAGE_USAGE_STATS`) from device management and lets any TRMNL user pair in seconds with a single-use QR code.
+Learn more, set up the plugin, and review full privacy details at **[companion.trmnl.us](https://companion.trmnl.us/)**.
 
 ---
 
-## Features
+## What It Does
 
-- **Zero-Permission QR & Deep-Link Pairing** - Scans `trmnlcompanion://pair?code=XXXX-XXXX&api=...` using Google Code Scanner (zero `CAMERA` permission), supports manual 8-character code entry, and works with both `https://wellbeing.trmnl.us` and custom/self-hosted gateways.
-- **Encrypted Credentials at Rest** - Stores revocable device Bearer tokens (`deviceId`, `ingestToken`, `baseUrl`) in **Jetpack DataStore + Google Tink (`AES256_GCM` / Android Keystore)** with automatic corruption recovery. No TRMNL `user_id` or `user_uuid` is ever stored on Android.
-- **Health Connect Source (`:source:health-connect`)** - Read-only, opt-in daily summaries (`< 4 KB`): 7-day steps, sleep with real stages (`awake`, `light`, `deep`, `rem`), resting/peak heart rate, active calories, workouts, and optional HRV, with optional background sync (`READ_HEALTH_DATA_IN_BACKGROUND`) and Android 14+ `VIEW_PERMISSION_USAGE` rationale support.
-- **Screen Time Source (`:source:screen-time`)** - Opt-in `UsageStatsManager` summaries (`< 2 KB`): daily screen time, `KEYGUARD_HIDDEN` unlock count, 7-day rolling trend, and high-level category breakdown (`Social`, `Video`, `Productivity`, `Other`). Never collects notification text, window titles, or raw app histories, and never declares `QUERY_ALL_PACKAGES`.
-- **Battery-Friendly Background Sync** - Shared `WorkManager` worker (`CompanionSyncWorker`) with SHA-256 content-hash deduplication, automatic token wipe on `401 UNAUTHORIZED`, and exponential backoff on `429`/`5xx`.
-- **TRMNL Design Language** - Material 3 Expressive UI styled with Warm Archival Paper (light), Obsidian (dark), TRMNL Vermilion accents, and the bundled **TRMNL Sans** variable font (SIL OFL 1.1).
+- **Pair in seconds** - Scan a single-use QR code (or type the 8-character code) from your TRMNL plugin settings. No TRMNL password is ever entered in this app.
+- **Health Connect (optional, read-only)** - Share daily totals for steps, sleep stages, heart rate, active calories, workouts, and HRV.
+- **Screen Time (optional)** - Share daily total screen time, unlock count, 7-day trend, and high-level categories (`Social`, `Video`, `Productivity`, `Other`).
+- **Preview before syncing** - Inspect the exact compact JSON summary right on your phone before anything is sent.
+- **Light & Dark Mode** - Styled with TRMNL's Warm Paper and Obsidian palettes so it feels right at home beside your display.
 
 ---
 
@@ -85,71 +84,31 @@ Screens automatically switch between Light Mode and Dark Mode based on your GitH
 
 ---
 
-## Architecture & Module Structure
+## Get Started
 
-Designed around a pluggable **`SyncSource`** SPI wired via **Metro DI (`@ContributesIntoSet`)** and **Circuit UDF**: adding a new data source means adding one `:source:<name>` module with zero changes to `:core:*` or `:feature:*`.
-
-```text
-trmnl-android-companion/
-├── build-logic/                 # Composite Gradle convention plugins (AGP 9.5, Compose, Metro, Kotlinter)
-├── app/                         # Application shell (TRMNLCompanionApp, MainActivity, AppGraph, Manifest)
-├── core/
-│   ├── model/                   # Pure JVM models: SyncSourceId, PairingLinkParser, CollectResult, PairingCredentials
-│   ├── security/                # Jetpack DataStore + Google Tink (Android Keystore AEAD) CredentialStore
-│   ├── network/                 # Retrofit + OkHttp CompanionApiClient (/api/v1/pair, /api/v1/{source}/sync)
-│   ├── sync/                    # SyncSource SPI, SyncEngine, SyncPreferencesRepository, CompanionSyncWorker, SyncScheduler
-│   └── ui/                      # Material 3 Expressive TRMNL theme, bundled TRMNL Sans, shared components
-├── feature/
-│   ├── dashboard/               # Unified source list, pairing status, toggles, and "Sync Now"
-│   ├── pairing/                 # Google Code Scanner QR + manual 8-char code + Disconnect flow
-│   └── privacy/                 # Privacy policy & OS permission disclosures (Health Connect rationale target)
-├── source/
-│   ├── health-connect/          # Health Connect SyncSource plugin, collector & settings screen
-│   └── screen-time/             # UsageStatsManager SyncSource plugin, collector & settings screen
-└── docs/
-    ├── DESIGN.md                # TRMNL Material 3 / Material 3 Expressive design system guidelines
-    ├── DEVELOPMENT.md           # Developer guide, adding new :source:* modules, local testing & adb tips
-    ├── PLAY_STORE_CHECKLIST.md  # Play Console declarations, Data Safety form, and rollout checklist
-    └── licenses/                # Bundled font licenses (TRMNL Sans SIL OFL 1.1)
-```
+1. Install the **TRMNL Companion** plugin from your TRMNL dashboard (details at [companion.trmnl.us](https://companion.trmnl.us/)).
+2. Open the plugin's **Settings** page to generate a single-use pairing QR code.
+3. Scan the QR code in the **TRMNL Companion** Android app and choose which summaries to share.
 
 ---
 
-## Quick Start
+## Privacy at a Glance
 
-### Prerequisites
-- JDK 21 (for Gradle 9.9 / AGP 9.5)
-- Android SDK 37 (`compileSdk = 37.1`, `minSdk = 28`)
-
-### Build & Verify
-
-```bash
-# Format Kotlin sources (Kotlinter / ktlint)
-./gradlew formatKotlin
-
-# Build debug & minified R8 release APKs
-./gradlew assembleDebug
-./gradlew assembleRelease
-
-# Run all JVM unit tests & formatting lint
-./gradlew testDebugUnitTest :core:model:test lintKotlin
-```
-
-### Optional: Override Default Gateway URL Locally
-By default the app targets `https://wellbeing.trmnl.us/`. You can override the default `BuildConfig.COMPANION_API_BASE_URL` in `local.properties` (or directly in the Pairing screen under **Custom gateway URL**):
-
-```properties
-COMPANION_API_BASE_URL=http://10.0.2.2:8787/
-```
+- **Zero ads, zero tracking, zero data selling.**
+- **No camera permission** (QR scanning uses Google Code Scanner) and **no raw app names or notification text** uploaded.
+- **Rolling 30-day retention** - revoke any paired device or erase all synced data anytime from [companion.trmnl.us](https://companion.trmnl.us/), or tap **Disconnect This Device** in the app.
+- Kept separate from [`trmnl-android-buddy`](https://github.com/hossain-khan/trmnl-android-buddy) so optional health and screen time permissions stay isolated and transparent.
 
 ---
 
-## Documentation
+## For Developers
 
-- [**Design Guidelines (`docs/DESIGN.md`)**](docs/DESIGN.md) - TRMNL Warm Paper & Obsidian palette, typography, shapes, and Material 3 Expressive component rules.
-- [**Developer Guide (`docs/DEVELOPMENT.md`)**](docs/DEVELOPMENT.md) - Convention plugins, Circuit + Metro patterns, how to add a new `:source:*` module, and emulator testing commands.
-- [**Play Store Checklist (`docs/PLAY_STORE_CHECKLIST.md`)**](docs/PLAY_STORE_CHECKLIST.md) - Permission audit, Health Connect & `PACKAGE_USAGE_STATS` declarations, and Data Safety answers.
-- [**Release Signing (`RELEASE.md`)**](RELEASE.md) - Automated CI/CD keystore configuration for signed APK/AAB builds.
+All architecture, module layout, build commands, and contributor docs live in `docs/`:
+
+- [**Developer Guide (`docs/DEVELOPMENT.md`)**](docs/DEVELOPMENT.md) - Module structure, tech stack, local setup, adding new data sources, and testing commands.
+- [**Design Guidelines (`docs/DESIGN.md`)**](docs/DESIGN.md) - TRMNL Material 3 / Material 3 Expressive design system.
+- [**Play Store Checklist (`docs/PLAY_STORE_CHECKLIST.md`)**](docs/PLAY_STORE_CHECKLIST.md) - Permission audit, declarations, and Data Safety answers.
+- [**Release Signing (`keystore/RELEASE.md`)**](keystore/RELEASE.md) - CI/CD keystore configuration for signed builds.
 
 ---
 
