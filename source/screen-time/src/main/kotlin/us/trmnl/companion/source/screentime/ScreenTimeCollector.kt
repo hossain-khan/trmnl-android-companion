@@ -2,7 +2,6 @@ package us.trmnl.companion.source.screentime
 
 import dev.zacsweers.metro.Inject
 import us.trmnl.companion.core.model.CollectResult
-import us.trmnl.companion.core.sync.ContentHasher
 import java.time.Instant
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
@@ -92,12 +91,7 @@ class ScreenTimeCollector(
                         ),
                 )
 
-            val (jsonPayload, byteSize) = ScreenTimePayloadSerializer.encodeWithinLimit(request)
-            CollectResult.Success(
-                jsonPayload = jsonPayload,
-                byteSize = byteSize,
-                contentHash = ContentHasher.sha256Hex(jsonPayload),
-            )
+            ScreenTimePayloadSerializer.encodeWithinLimit(request)
         } catch (e: SecurityException) {
             CollectResult.PermissionDenied
         } catch (e: Exception) {

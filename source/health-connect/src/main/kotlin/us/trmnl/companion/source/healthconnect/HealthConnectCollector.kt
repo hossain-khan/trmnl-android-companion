@@ -2,7 +2,6 @@ package us.trmnl.companion.source.healthconnect
 
 import dev.zacsweers.metro.Inject
 import us.trmnl.companion.core.model.CollectResult
-import us.trmnl.companion.core.sync.ContentHasher
 import java.time.Instant
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
@@ -100,12 +99,7 @@ class HealthConnectCollector(
                     workouts = workouts,
                 )
 
-            val (jsonPayload, byteSize) = HealthPayloadSerializer.encodeWithinLimit(request)
-            CollectResult.Success(
-                jsonPayload = jsonPayload,
-                byteSize = byteSize,
-                contentHash = ContentHasher.sha256Hex(jsonPayload),
-            )
+            HealthPayloadSerializer.encodeWithinLimit(request)
         } catch (e: SecurityException) {
             CollectResult.PermissionDenied
         } catch (e: Exception) {
