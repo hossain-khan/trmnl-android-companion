@@ -27,11 +27,13 @@ class ScreenTimeCollectorTest {
             listOf(
                 UsageEventRecord("system", todayStartMs + 500, UsageEventType.SCREEN_INTERACTIVE),
                 UsageEventRecord("system", todayStartMs + 1_000, UsageEventType.KEYGUARD_HIDDEN),
+                UsageEventRecord("com.example.chat", todayStartMs + 2_000, UsageEventType.NOTIFICATION_INTERRUPTION),
                 UsageEventRecord("com.social.secretapp", todayStartMs + 60_000, UsageEventType.ACTIVITY_RESUMED),
                 UsageEventRecord("com.social.secretapp", todayStartMs + 60_000 + (48 * 60_000L), UsageEventType.ACTIVITY_PAUSED),
                 UsageEventRecord("system", todayStartMs + 3_999_000, UsageEventType.SCREEN_NON_INTERACTIVE),
                 UsageEventRecord("system", todayStartMs + 3_999_500, UsageEventType.SCREEN_INTERACTIVE),
                 UsageEventRecord("system", todayStartMs + 4_000_000, UsageEventType.KEYGUARD_HIDDEN),
+                UsageEventRecord("com.example.mail", todayStartMs + 4_050_000, UsageEventType.NOTIFICATION_INTERRUPTION),
                 UsageEventRecord("com.video.player", todayStartMs + 4_100_000, UsageEventType.ACTIVITY_RESUMED),
                 UsageEventRecord(
                     "system",
@@ -71,6 +73,12 @@ class ScreenTimeCollectorTest {
         assertThat(jsonObj["date"].toString()).isEqualTo("\"2026-12-23\"")
         assertThat(success.jsonPayload).contains("\"todayMinutes\":84")
         assertThat(success.jsonPayload).contains("\"unlocks\":2")
+        assertThat(success.jsonPayload).contains("\"notificationsCount\":2")
+        assertThat(success.jsonPayload).contains("\"last7DaysUnlocks\":[0,0,0,0,0,0,2]")
+        assertThat(success.jsonPayload).contains("\"firstUnlockAt\":")
+        assertThat(success.jsonPayload).contains("\"lastActiveAt\":")
+        assertThat(success.jsonPayload).doesNotContain("com.example.chat")
+        assertThat(success.jsonPayload).doesNotContain("com.example.mail")
         assertThat(success.jsonPayload).contains("\"name\":\"Social\",\"minutes\":48")
         assertThat(success.jsonPayload).contains("\"name\":\"Video\",\"minutes\":36")
     }

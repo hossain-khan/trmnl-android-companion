@@ -18,6 +18,7 @@ enum class UsageEventType {
     SCREEN_INTERACTIVE,
     SCREEN_NON_INTERACTIVE,
     KEYGUARD_HIDDEN,
+    NOTIFICATION_INTERRUPTION,
 }
 
 data class UsageEventRecord(
@@ -127,10 +128,15 @@ internal class AndroidUsageEventReader(
 
             UsageEvents.Event.KEYGUARD_HIDDEN -> UsageEventType.KEYGUARD_HIDDEN
 
+            EVENT_NOTIFICATION_INTERRUPTION -> UsageEventType.NOTIFICATION_INTERRUPTION
+
             else -> null
         }
 
     companion object {
         const val CATEGORY_OTHER = "Other"
+
+        // AOSP UsageEvents.Event.NOTIFICATION_INTERRUPTION = 12 (hidden @SystemApi constant)
+        private const val EVENT_NOTIFICATION_INTERRUPTION = 12
     }
 }

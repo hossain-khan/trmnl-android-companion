@@ -32,7 +32,11 @@ class ScreenTimeCollector(
 
         return try {
             val last7DaysMinutes = mutableListOf<Int>()
+            val last7DaysUnlocks = mutableListOf<Int>()
             var todayUnlocks = 0
+            var todayNotifications = 0
+            var todayFirstUnlockMs: Long? = null
+            var todayLastActiveMs: Long? = null
             val todayPackageDurationsMs = mutableMapOf<String, Long>()
 
             for (daysAgo in 6 downTo 0) {
@@ -52,9 +56,13 @@ class ScreenTimeCollector(
                 val events = reader.readEvents(dayStartMs, dayEndMs)
                 val summary = aggregateDay(events, dayEndMs)
                 last7DaysMinutes.add(msToClampedMinutes(summary.totalDurationMs))
+                last7DaysUnlocks.add(summary.unlocks.coerceIn(0, MAX_UNLOCKS))
 
                 if (daysAgo == 0) {
                     todayUnlocks = summary.unlocks.coerceIn(0, MAX_UNLOCKS)
+                    todayNotifications = summary.notificationsCount.coerceIn(0, MAX_NOTIFICATIONS)
+                    todayFirstUnlockMs = summary.firstUnlockMs
+                    todayLastActiveMs = summary.lastActiveMs
                     todayPackageDurationsMs.putAll(summary.durationByPackageMs)
                 }
             }
@@ -69,7 +77,17 @@ class ScreenTimeCollector(
                         ScreenTimePayload(
                             todayMinutes = last7DaysMinutes.last(),
                             unlocks = todayUnlocks,
+                            notificationsCount = todayNotifications,
                             last7DaysMinutes = last7DaysMinutes,
+                            last7DaysUnlocks = last7DaysUnlocks,
+                            firstUnlockAt =
+                                todayFirstUnlockMs?.let {
+                                    Instant.ofEpochMilli(it).atZone(zoneId).format(DateTimeFormatter.ISO_OFFSET_DATE_TIME)
+                                },
+                            lastActiveAt =
+                                todayLastActiveMs?.let {
+                                    Instant.ofEpochMilli(it).atZone(zoneId).format(DateTimeFormatter.ISO_OFFSET_DATE_TIME)
+                                },
                             categories = categories.ifEmpty { null },
                         ),
                 )
@@ -92,6 +110,9 @@ class ScreenTimeCollector(
         dayEndMs: Long,
     ): DaySummary {
         var unlocks = 0
+        var notificationsCount = 0
+        var firstUnlockMs: Long? = null
+        var lastActiveMs: Long? = null
         var screenInteractive = false
         var activePackage: String? = null
         var activeStartMs: Long? = null
@@ -103,11 +124,18 @@ class ScreenTimeCollector(
                     screenInteractive = true
                 }
 
+                UsageEventType.NOTIFICATION_INTERRUPTION -> {
+                    notificationsCount++
+                }
+
                 UsageEventType.KEYGUARD_HIDDEN -> {
                     // Android 17+ also emits KEYGUARD_HIDDEN paired with SCREEN_NON_INTERACTIVE;
                     // only count genuine unlocks while the screen is interactive.
                     if (screenInteractive) {
                         unlocks++
+                        if (firstUnlockMs == null) {
+                            firstUnlockMs = event.timestampMs
+                        }
                     }
                 }
 
@@ -124,6 +152,7 @@ class ScreenTimeCollector(
                     } else {
                         activePackage = event.packageName
                         activeStartMs = event.timestampMs
+                        lastActiveMs = event.timestampMs
                     }
                 }
 
@@ -135,6 +164,7 @@ class ScreenTimeCollector(
                             (durationByPackageMs[prevPkg] ?: 0L) + (event.timestampMs - prevStart)
                         activePackage = null
                         activeStartMs = null
+                        lastActiveMs = event.timestampMs
                     }
                 }
 
@@ -144,6 +174,7 @@ class ScreenTimeCollector(
                     if (prevPkg != null && prevStart != null && event.timestampMs > prevStart) {
                         durationByPackageMs[prevPkg] =
                             (durationByPackageMs[prevPkg] ?: 0L) + (event.timestampMs - prevStart)
+                        lastActiveMs = event.timestampMs
                     }
                     activePackage = null
                     activeStartMs = null
@@ -157,11 +188,15 @@ class ScreenTimeCollector(
         if (openPkg != null && openStart != null && dayEndMs > openStart) {
             durationByPackageMs[openPkg] =
                 (durationByPackageMs[openPkg] ?: 0L) + (dayEndMs - openStart)
+            lastActiveMs = dayEndMs
         }
 
         return DaySummary(
             totalDurationMs = durationByPackageMs.values.sum(),
             unlocks = unlocks,
+            notificationsCount = notificationsCount,
+            firstUnlockMs = firstUnlockMs,
+            lastActiveMs = lastActiveMs,
             durationByPackageMs = durationByPackageMs,
         )
     }
@@ -207,12 +242,16 @@ class ScreenTimeCollector(
     private data class DaySummary(
         val totalDurationMs: Long,
         val unlocks: Int,
+        val notificationsCount: Int,
+        val firstUnlockMs: Long?,
+        val lastActiveMs: Long?,
         val durationByPackageMs: Map<String, Long>,
     )
 
     companion object {
         private const val MAX_MINUTES_PER_DAY = 1_440
         private const val MAX_UNLOCKS = 5_000
+        private const val MAX_NOTIFICATIONS = 10_000
         private const val MAX_CATEGORIES = 7
         private const val MAX_CATEGORY_NAME_LENGTH = 32
         private const val MAX_TIMEZONE_LENGTH = 64

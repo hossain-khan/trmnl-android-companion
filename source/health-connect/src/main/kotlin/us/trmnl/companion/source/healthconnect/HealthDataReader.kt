@@ -223,14 +223,22 @@ internal class AndroidHealthDataReader(
         val response =
             client.aggregate(
                 AggregateRequest(
-                    metrics = setOf(HeartRateRecord.BPM_MIN, HeartRateRecord.BPM_MAX),
+                    metrics = setOf(HeartRateRecord.BPM_MIN, HeartRateRecord.BPM_MAX, HeartRateRecord.BPM_AVG),
                     timeRangeFilter = TimeRangeFilter.between(start, end),
                 ),
             )
-        val minBpm = response[HeartRateRecord.BPM_MIN]?.toInt()?.coerceIn(MIN_BPM, MAX_RESTING_BPM)
+        val minBpm = response[HeartRateRecord.BPM_MIN]?.toInt()?.coerceIn(MIN_BPM, MAX_PEAK_BPM)
         val maxBpm = response[HeartRateRecord.BPM_MAX]?.toInt()?.coerceIn(MIN_BPM, MAX_PEAK_BPM)
-        if (minBpm == null && maxBpm == null) return null
-        return HeartRatePayload(restingBpm = minBpm, peakBpm = maxBpm)
+        val avgBpm = response[HeartRateRecord.BPM_AVG]?.toInt()?.coerceIn(MIN_BPM, MAX_PEAK_BPM)
+        if (minBpm == null && maxBpm == null && avgBpm == null) return null
+        // Do not report HeartRateRecord.BPM_MIN as restingBpm (it is often a deep-sleep low);
+        // true restingBpm comes from RestingHeartRateRecord once READ_RESTING_HEART_RATE is added.
+        return HeartRatePayload(
+            minBpm = minBpm,
+            maxBpm = maxBpm,
+            avgBpm = avgBpm,
+            peakBpm = maxBpm,
+        )
     }
 
     override suspend fun readLatestHrvRmssdMs(
@@ -314,7 +322,6 @@ internal class AndroidHealthDataReader(
         private const val MAX_CALORIES_KCAL = 25_000
         private const val MAX_MINUTES_PER_DAY = 1_440
         private const val MIN_BPM = 20
-        private const val MAX_RESTING_BPM = 240
         private const val MAX_PEAK_BPM = 260
         private const val MAX_HRV_MS = 500.0
         private const val MAX_WORKOUTS = 7

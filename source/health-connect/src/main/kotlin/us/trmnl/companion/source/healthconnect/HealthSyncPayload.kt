@@ -19,9 +19,14 @@ data class HealthSyncRequest(
     val capturedAt: String? = null,
     val steps: StepsPayload? = null,
     val activeCaloriesKcal: Int? = null,
+    val totalCaloriesKcal: Int? = null,
+    val distanceMeters: Int? = null,
+    val floorsClimbed: Int? = null,
     val sleep: SleepPayload? = null,
     val heartRate: HeartRatePayload? = null,
     val hrvRmssdMs: Double? = null,
+    val spo2Percent: Double? = null,
+    val respiratoryRateBpm: Double? = null,
     val workouts: List<WorkoutPayload>? = null,
 )
 
@@ -48,6 +53,9 @@ data class SleepStagesPayload(
 @Serializable
 data class HeartRatePayload(
     val restingBpm: Int? = null,
+    val minBpm: Int? = null,
+    val maxBpm: Int? = null,
+    val avgBpm: Int? = null,
     val peakBpm: Int? = null,
 )
 
@@ -56,6 +64,7 @@ data class WorkoutPayload(
     val type: String,
     val durationMinutes: Int,
     val caloriesKcal: Int? = null,
+    val distanceMeters: Int? = null,
 )
 
 internal object HealthPayloadSerializer {

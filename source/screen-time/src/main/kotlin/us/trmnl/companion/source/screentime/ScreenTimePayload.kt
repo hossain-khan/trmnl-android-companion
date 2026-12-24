@@ -22,7 +22,11 @@ data class ScreenTimeSyncRequest(
 data class ScreenTimePayload(
     val todayMinutes: Int,
     val unlocks: Int? = null,
+    val notificationsCount: Int? = null,
     val last7DaysMinutes: List<Int>? = null,
+    val last7DaysUnlocks: List<Int>? = null,
+    val firstUnlockAt: String? = null,
+    val lastActiveAt: String? = null,
     val categories: List<ScreenTimeCategoryPayload>? = null,
 )
 
