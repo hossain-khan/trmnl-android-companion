@@ -1,19 +1,21 @@
-<?xml version="1.0" encoding="utf-8"?><!--
-   Sample data extraction rules file; uncomment and customize as necessary.
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+   Data extraction rules for Android 12+ (API 31+).
    See https://developer.android.com/about/versions/12/backup-restore#xml-changes
-   for details.
+
+   Exclude device-bound Tink keyset, encrypted pairing credentials, and per-device sync state
+   from both cloud backup and device-to-device transfer so each phone pairs cleanly with its
+   own revocable device token and Android Keystore key.
 -->
 <data-extraction-rules>
     <cloud-backup>
-        <!-- TODO: Use <include> and <exclude> to control what is backed up.
-        <include .../>
-        <exclude .../>
-        -->
+        <exclude domain="sharedpref" path="trmnl_companion_tink_prefs.xml" />
+        <exclude domain="file" path="datastore/companion_credentials.enc" />
+        <exclude domain="file" path="datastore/companion_sync_prefs.preferences_pb" />
     </cloud-backup>
-    <!--
     <device-transfer>
-        <include .../>
-        <exclude .../>
+        <exclude domain="sharedpref" path="trmnl_companion_tink_prefs.xml" />
+        <exclude domain="file" path="datastore/companion_credentials.enc" />
+        <exclude domain="file" path="datastore/companion_sync_prefs.preferences_pb" />
     </device-transfer>
-    -->
 </data-extraction-rules>

@@ -1,13 +1,13 @@
-<?xml version="1.0" encoding="utf-8"?><!--
-   Sample backup rules file; uncomment and customize as necessary.
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+   Auto Backup rules for Android 9–11 (API 28–30).
    See https://developer.android.com/guide/topics/data/autobackup
-   for details.
-   Note: This file is ignored for devices older that API 31
-   See https://developer.android.com/about/versions/12/backup-restore
+
+   Exclude device-bound Tink keyset, encrypted pairing credentials, and per-device sync state
+   so each phone pairs cleanly with its own revocable device token and Android Keystore key.
 -->
 <full-backup-content>
-    <!--
-   <include domain="sharedpref" path="."/>
-   <exclude domain="sharedpref" path="device.xml"/>
--->
+    <exclude domain="sharedpref" path="trmnl_companion_tink_prefs.xml" />
+    <exclude domain="file" path="datastore/companion_credentials.enc" />
+    <exclude domain="file" path="datastore/companion_sync_prefs.preferences_pb" />
 </full-backup-content>
