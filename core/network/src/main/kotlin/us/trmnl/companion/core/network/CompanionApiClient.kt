@@ -11,6 +11,9 @@ import us.trmnl.companion.core.model.CompanionDefaults
 import us.trmnl.companion.core.model.SyncSourceId
 import java.io.IOException
 
+/**
+ * Result of calling the pairing endpoint (`/api/v1/pair`).
+ */
 sealed interface PairApiResult {
     data class Success(
         val deviceId: String,
@@ -32,6 +35,9 @@ sealed interface PairApiResult {
     ) : PairApiResult
 }
 
+/**
+ * Result of pushing a source summary payload to `/api/v1/{source}/sync`.
+ */
 sealed interface SyncApiResult {
     data class Success(
         val date: String,
@@ -62,6 +68,9 @@ sealed interface SyncApiResult {
     ) : SyncApiResult
 }
 
+/**
+ * High-level API client for pairing and syncing compact daily summaries to the TRMNL gateway.
+ */
 interface CompanionApiClient {
     suspend fun pair(
         baseUrl: String,

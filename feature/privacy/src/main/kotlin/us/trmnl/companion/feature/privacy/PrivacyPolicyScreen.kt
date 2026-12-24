@@ -42,6 +42,10 @@ import us.trmnl.companion.core.ui.components.TrmnlStatusBanner
 import us.trmnl.companion.core.ui.theme.TrmnlTheme
 import us.trmnl.companion.core.ui.R as UiR
 
+/**
+ * Circuit screen presenting privacy policy disclosures for Health Connect and Screen Time access.
+ * Also serves as the system target for Health Connect permission rationale intents.
+ */
 @Serializable
 @CircuitSerializable(AppScope::class)
 data object PrivacyPolicyScreen : Screen {

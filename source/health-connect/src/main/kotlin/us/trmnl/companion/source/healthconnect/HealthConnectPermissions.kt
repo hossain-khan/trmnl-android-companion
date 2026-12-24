@@ -8,6 +8,9 @@ import androidx.health.connect.client.records.HeartRateVariabilityRmssdRecord
 import androidx.health.connect.client.records.SleepSessionRecord
 import androidx.health.connect.client.records.StepsRecord
 
+/**
+ * Read-only Health Connect permission constants requested by the Health Connect sync source.
+ */
 object HealthConnectPermissions {
     val READ_STEPS: String = HealthPermission.getReadPermission(StepsRecord::class)
     val READ_SLEEP: String = HealthPermission.getReadPermission(SleepSessionRecord::class)

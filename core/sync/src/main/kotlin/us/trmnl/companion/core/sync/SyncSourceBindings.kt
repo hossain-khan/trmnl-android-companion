@@ -7,6 +7,9 @@ import dev.zacsweers.metro.ContributesTo
 import dev.zacsweers.metro.Multibinds
 import kotlin.reflect.KClass
 
+/**
+ * Declares multibinding containers for pluggable [SyncSource] plugins and WorkManager worker factories.
+ */
 @ContributesTo(AppScope::class)
 @BindingContainer
 interface SyncSourceBindings {

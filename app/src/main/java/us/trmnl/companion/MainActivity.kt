@@ -31,6 +31,10 @@ import us.trmnl.companion.feature.dashboard.DashboardScreen
 import us.trmnl.companion.feature.pairing.PairingScreen
 import us.trmnl.companion.feature.privacy.PrivacyPolicyScreen
 
+/**
+ * Single-activity host for the Circuit nav stack, handling pairing deep links and Health Connect
+ * permission rationale intents.
+ */
 @ActivityKey
 @ContributesIntoMap(AppScope::class, binding = binding<Activity>())
 class MainActivity(

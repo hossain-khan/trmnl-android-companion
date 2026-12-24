@@ -64,6 +64,10 @@ import us.trmnl.companion.core.ui.theme.TrmnlTheme
 import java.time.Instant
 import us.trmnl.companion.core.ui.R as UiR
 
+/**
+ * Circuit settings screen for Usage Access disclosures, permission status, and local JSON
+ * snapshot verification.
+ */
 @Serializable
 @CircuitSerializable(AppScope::class)
 data object ScreenTimeSettingsScreen : Screen {

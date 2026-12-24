@@ -17,6 +17,9 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.map
 import java.util.concurrent.TimeUnit
 
+/**
+ * Schedules periodic and immediate WorkManager sync jobs and exposes running state for manual syncs.
+ */
 interface SyncScheduler {
     fun observeManualSyncRunning(): Flow<Boolean>
 

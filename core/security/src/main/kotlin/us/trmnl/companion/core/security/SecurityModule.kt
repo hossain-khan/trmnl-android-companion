@@ -17,6 +17,9 @@ import dev.zacsweers.metro.Provides
 import dev.zacsweers.metro.SingleIn
 import us.trmnl.companion.core.di.ApplicationContext
 
+/**
+ * Metro bindings providing a Tink AES-256-GCM encrypted DataStore-backed [CredentialStore].
+ */
 @ContributesTo(AppScope::class)
 @BindingContainer
 object SecurityModule {

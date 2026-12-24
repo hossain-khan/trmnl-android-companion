@@ -8,6 +8,9 @@ import us.trmnl.companion.core.model.PairingCredentials
 import java.io.InputStream
 import java.io.OutputStream
 
+/**
+ * DataStore serializer for nullable [PairingCredentials], wrapped by Tink `AeadSerializer` at rest.
+ */
 internal object PairingCredentialsSerializer : Serializer<PairingCredentials?> {
     private val json =
         Json {

@@ -7,6 +7,9 @@ import dev.zacsweers.metrox.android.MetroAppComponentProviders
 import dev.zacsweers.metrox.android.MetroApplication
 import us.trmnl.companion.di.AppGraph
 
+/**
+ * Application entry point providing the Metro DI graph and custom WorkManager factory.
+ */
 class TRMNLCompanionApp :
     Application(),
     MetroApplication,

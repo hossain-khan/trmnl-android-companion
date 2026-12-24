@@ -4,6 +4,9 @@ import androidx.work.ListenableWorker
 import dev.zacsweers.metro.MapKey
 import kotlin.reflect.KClass
 
+/**
+ * Metro map key binding a [ListenableWorker] class to its [WorkerInstanceFactory].
+ */
 @MapKey
 @Target(AnnotationTarget.CLASS, AnnotationTarget.FUNCTION, AnnotationTarget.PROPERTY)
 @Retention(AnnotationRetention.RUNTIME)

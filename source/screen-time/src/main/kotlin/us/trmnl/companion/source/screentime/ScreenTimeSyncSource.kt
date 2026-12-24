@@ -11,6 +11,9 @@ import us.trmnl.companion.core.model.SyncSourceId
 import us.trmnl.companion.core.sync.SyncSource
 import java.time.Instant
 
+/**
+ * [SyncSource] plugin for daily Screen Time usage summaries (`< 2 KB`).
+ */
 @SingleIn(AppScope::class)
 @ContributesIntoSet(AppScope::class, binding = binding<SyncSource>())
 internal class ScreenTimeSyncSource(

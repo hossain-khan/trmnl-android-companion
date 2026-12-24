@@ -74,6 +74,10 @@ import us.trmnl.companion.core.ui.theme.TrmnlMonoTextStyle
 import us.trmnl.companion.core.ui.theme.TrmnlTheme
 import us.trmnl.companion.core.ui.R as UiR
 
+/**
+ * Circuit screen for pairing a TRMNL display via Google Code Scanner QR or manual 8-character code,
+ * and for managing or disconnecting an already-paired device.
+ */
 @Serializable
 @CircuitSerializable(AppScope::class)
 data class PairingScreen(

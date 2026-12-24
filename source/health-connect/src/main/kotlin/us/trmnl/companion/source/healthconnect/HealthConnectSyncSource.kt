@@ -11,6 +11,9 @@ import us.trmnl.companion.core.model.SyncSourceId
 import us.trmnl.companion.core.sync.SyncSource
 import java.time.Instant
 
+/**
+ * [SyncSource] plugin for Health Connect daily wellness summaries (`< 4 KB`).
+ */
 @SingleIn(AppScope::class)
 @ContributesIntoSet(AppScope::class, binding = binding<SyncSource>())
 internal class HealthConnectSyncSource(

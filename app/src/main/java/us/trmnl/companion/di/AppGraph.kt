@@ -10,6 +10,9 @@ import dev.zacsweers.metro.Provides
 import dev.zacsweers.metrox.android.MetroAppComponentProviders
 import us.trmnl.companion.core.di.ApplicationContext
 
+/**
+ * Root Metro dependency graph for [AppScope], exposing Circuit and WorkManager entry points.
+ */
 @DependencyGraph(scope = AppScope::class)
 interface AppGraph : MetroAppComponentProviders {
     val circuit: Circuit

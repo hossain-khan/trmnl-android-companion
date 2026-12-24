@@ -14,6 +14,9 @@ import retrofit2.converter.kotlinx.serialization.asConverterFactory
 import us.trmnl.companion.core.model.CompanionDefaults
 import java.util.concurrent.TimeUnit
 
+/**
+ * Metro bindings for strict `kotlinx.serialization` JSON, OkHttp, Retrofit, and [CompanionApiService].
+ */
 @ContributesTo(AppScope::class)
 @BindingContainer
 object NetworkingModule {

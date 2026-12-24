@@ -20,6 +20,9 @@ import us.trmnl.companion.core.di.ApplicationContext
 import us.trmnl.companion.core.model.SourceSyncMetadata
 import us.trmnl.companion.core.model.SyncSourceId
 
+/**
+ * Stores per-source enablement toggles, last-sync metadata, content hashes, and unpair notices.
+ */
 interface SyncPreferencesRepository {
     val unpairedReason: Flow<String?>
 
@@ -44,6 +47,9 @@ interface SyncPreferencesRepository {
     suspend fun setUnpairedReason(reason: String?)
 }
 
+/**
+ * Metro bindings providing the Preferences DataStore-backed [SyncPreferencesRepository].
+ */
 @ContributesTo(AppScope::class)
 @BindingContainer
 object SyncPreferencesModule {

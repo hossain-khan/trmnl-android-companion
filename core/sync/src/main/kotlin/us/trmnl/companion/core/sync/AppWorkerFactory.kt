@@ -8,10 +8,16 @@ import dev.zacsweers.metro.AppScope
 import dev.zacsweers.metro.ContributesBinding
 import kotlin.reflect.KClass
 
+/**
+ * Assisted factory contract for Metro-injected WorkManager workers.
+ */
 interface WorkerInstanceFactory<T : ListenableWorker> {
     fun create(params: WorkerParameters): T
 }
 
+/**
+ * Custom [WorkerFactory] that instantiates workers from Metro's multibound [WorkerInstanceFactory] map.
+ */
 @ContributesBinding(AppScope::class)
 internal class AppWorkerFactory(
     private val workerProviders: Map<KClass<out ListenableWorker>, WorkerInstanceFactory<*>>,

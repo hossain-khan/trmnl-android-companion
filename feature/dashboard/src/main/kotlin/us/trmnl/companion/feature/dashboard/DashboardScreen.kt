@@ -82,6 +82,9 @@ import java.time.ZoneId
 import java.time.format.DateTimeFormatter
 import us.trmnl.companion.core.ui.R as UiR
 
+/**
+ * Main Circuit screen displaying pairing status, manual sync controls, and all registered [SyncSource] toggles.
+ */
 @Serializable
 @CircuitSerializable(AppScope::class)
 data object DashboardScreen : Screen {
