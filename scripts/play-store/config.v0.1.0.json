@@ -80,7 +80,8 @@
     "st_ready": "project-resources/screenshots/pixel-11-pro-2026.12.24-v0.1.0-light/13_screen_time_ready.png",
     "st_json": "project-resources/screenshots/pixel-11-pro-2026.12.24-v0.1.0-light/14_screen_time_json.png",
     "privacy": "project-resources/screenshots/pixel-11-pro-2026.12.24-v0.1.0-light/02_privacy_policy.png",
-    "pairing": "project-resources/screenshots/pixel-11-pro-2026.12.24-v0.1.0-light/05_pairing.png"
+    "pairing": "project-resources/screenshots/pixel-11-pro-2026.12.24-v0.1.0-light/05_pairing.png",
+    "sync_settings": "project-resources/screenshots/pixel-11-pro-2026.12.24-v0.1.0-light/18_sync_settings.png"
   },
   "phone_hero": {
     "layout": "phone_panoramic",
@@ -127,6 +128,14 @@
       "headline": "Zero ads. Zero tracking.",
       "subtitle": "No camera permission and no raw app names.",
       "slot": "privacy"
+    },
+    {
+      "filename": "07_sync_settings.png",
+      "theme": "light",
+      "eyebrow": "SYNC SETTINGS",
+      "headline": "Control every sync cycle.",
+      "subtitle": "Pick 30m to 12h cadence, alerts & recent activity.",
+      "slot": "sync_settings"
     }
   ],
   "feature_graphic_variants": [
