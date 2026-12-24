@@ -77,6 +77,7 @@ class SyncTileService : TileService() {
 
     private fun applyTileModel(model: TileModel) {
         val tile = qsTile ?: return
+        tile.label = TILE_LABEL
         tile.state = model.state
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
             tile.subtitle = model.subtitle
@@ -90,6 +91,8 @@ class SyncTileService : TileService() {
     )
 
     internal companion object {
+        const val TILE_LABEL = "TRMNL Sync"
+
         fun resolveTileState(
             isPaired: Boolean,
             isSyncing: Boolean,
