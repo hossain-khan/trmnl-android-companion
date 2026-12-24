@@ -89,5 +89,5 @@ COMPANION_API_BASE_URL=http://10.0.2.2:8787/
 
 ## License
 
-Licensed under the Apache License, Version 2.0 — see [LICENSE](LICENSE).
+Licensed under the MIT License — see [LICENSE](LICENSE).
 Bundled **TRMNL Sans** variable font is licensed under the SIL Open Font License 1.1 — see [docs/licenses/TRMNL_SANS_OFL.txt](docs/licenses/TRMNL_SANS_OFL.txt).
