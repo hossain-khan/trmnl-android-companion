@@ -9,7 +9,7 @@ val TrmnlBurntVermilion = Color(0xFFE05B44)
 val TrmnlDeepTerracotta = Color(0xFFB23A26)
 val TrmnlSoftVermilion = Color(0xFFFF8A75)
 
-// Light scheme — Warm Archival Paper & Charcoal Ink (from trmnl.com lander_v2 + system.css)
+// Light scheme - Warm Archival Paper & Charcoal Ink (from trmnl.com lander_v2 + system.css)
 val PrimaryLight = TrmnlBurntVermilion
 val OnPrimaryLight = Color(0xFFFFFFFF)
 val PrimaryContainerLight = Color(0xFFFDE2DC)
@@ -45,7 +45,7 @@ val SurfaceContainerLight = Color(0xFFEBE7DF)
 val SurfaceContainerHighLight = Color(0xFFE3E1DC)
 val SurfaceContainerHighestLight = Color(0xFFD9D8D5)
 
-// Dark scheme — Warm Obsidian & Cream Ink (from trmnl.com :root.dark scale)
+// Dark scheme - Warm Obsidian & Cream Ink (from trmnl.com :root.dark scale)
 val PrimaryDark = TrmnlSoftVermilion
 val OnPrimaryDark = Color(0xFF3D0E06)
 val PrimaryContainerDark = Color(0xFF8F2B1A)

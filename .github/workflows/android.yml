@@ -65,4 +65,4 @@ jobs:
 
       - if: steps.filter.outputs.src != 'true'
         name: Skip build
-        run: echo "No app-related changes detected — Android CI build skipped."
+        run: echo "No app-related changes detected - Android CI build skipped."

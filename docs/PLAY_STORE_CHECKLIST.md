@@ -38,8 +38,8 @@ TRMNL Companion is intentionally separated from `trmnl-android-buddy` to keep se
 
 ### C. Play Console Data Safety Form
 - **Data collected (only when user pairs & enables the source)**:
-  - *Health & fitness* (Fitness info, Health info — aggregated daily totals only) → Purpose: **App functionality** (rendering user's paired e-ink display). Optional, encrypted in transit (HTTPS), not shared with third parties.
-  - *App activity* (Aggregated daily screen time totals & high-level categories only — no raw app names) → Purpose: **App functionality**. Optional, encrypted in transit (HTTPS), not shared with third parties.
+  - *Health & fitness* (Fitness info, Health info - aggregated daily totals only) → Purpose: **App functionality** (rendering user's paired e-ink display). Optional, encrypted in transit (HTTPS), not shared with third parties.
+  - *App activity* (Aggregated daily screen time totals & high-level categories only - no raw app names) → Purpose: **App functionality**. Optional, encrypted in transit (HTTPS), not shared with third parties.
 - **Data deletion**:
   - Rolling 30-day retention on `wellbeing.trmnl.us`; instant full deletion via in-portal "Delete my data" or uninstalling the TRMNL plugin; instant local credential wipe via **Disconnect This Device**.
 

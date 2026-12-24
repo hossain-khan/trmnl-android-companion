@@ -84,4 +84,4 @@ jobs:
 
       - if: steps.filter.outputs.src != 'true' && github.event_name != 'push'
         name: Skip build
-        run: echo "No relevant changes detected — coverage skipped."
+        run: echo "No relevant changes detected - coverage skipped."

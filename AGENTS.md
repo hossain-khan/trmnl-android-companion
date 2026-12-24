@@ -1,6 +1,6 @@
 # Project Overview
 
-TRMNL Companion — Privacy-first Android companion app using Jetpack Compose (Material 3 Expressive), Circuit UDF (Unidirectional Data Flow), Metro DI, DataStore + Google Tink, and WorkManager to push opt-in daily telemetry summaries to `https://wellbeing.trmnl.us/`.
+TRMNL Companion - Privacy-first Android companion app using Jetpack Compose (Material 3 Expressive), Circuit UDF (Unidirectional Data Flow), Metro DI, DataStore + Google Tink, and WorkManager to push opt-in daily telemetry summaries to `https://wellbeing.trmnl.us/`.
 
 ## Project Structure
 
@@ -44,7 +44,7 @@ Dependency and Gradle versions live in `gradle/libs.versions.toml` and `gradle/w
 ### Metro Dependency Injection
 - **Interface bindings**: Use `@ContributesBinding(AppScope::class)` (`@Inject` is implicit since Metro 0.10.0). Implementation classes can be `internal` because `generateContributionProviders.set(true)` is enabled.
 - **Pluggable `SyncSource`s**: Each `:source:*` module binds its `SyncSource` implementation with `@SingleIn(AppScope::class)` + `@ContributesIntoSet(AppScope::class, binding = binding<SyncSource>())` and provides its own Circuit `settingsScreen`. Source modules must never depend on each other or on `:feature:*`.
-- **Binding modules**: Use `@ContributesTo(AppScope::class)` + `@BindingContainer`. Avoid leaking internal library types (like `DataStore` or `Aead`) onto `:app`'s compile classpath — expose domain interfaces (`CredentialStore`, `SyncPreferencesRepository`) instead.
+- **Binding modules**: Use `@ContributesTo(AppScope::class)` + `@BindingContainer`. Avoid leaking internal library types (like `DataStore` or `Aead`) onto `:app`'s compile classpath - expose domain interfaces (`CredentialStore`, `SyncPreferencesRepository`) instead.
 - **`metrox-android`**: `AppGraph` extends `MetroAppComponentProviders` and `TRMNLCompanionApp` implements `MetroApplication` so `MetroAppComponentFactory` constructor-injects `MainActivity` via `@ActivityKey`.
 - **Qualifiers & map keys**: `@ApplicationContext` (`us.trmnl.companion.core.di`), `@ActivityKey`, and `@WorkerKey`.
 
@@ -61,6 +61,7 @@ Dependency and Gradle versions live in `gradle/libs.versions.toml` and `gradle/w
 
 - **Design System**: Follow [`docs/DESIGN.md`](docs/DESIGN.md) for all new screens, components, and overlays (Warm Paper + Obsidian Dark + TRMNL Vermilion palette, `TrmnlTheme.extendedColors`, bundled `TRMNL Sans`, pill buttons, `12dp`/`16dp` paper-well cards with `1dp` `outlineVariant` borders, and tabular numerals).
 - **Formatting**: Follow official Kotlin conventions; enforced by Kotlinter (`ktlint`).
+- **No em-dashes**: Never use the em-dash character (`—`) anywhere in this project (code, comments, UI copy, docs, scripts, or workflows). Always use a normal ASCII hyphen/dash (`-`) instead.
 - **Material 3**: Always use `androidx.compose.material3.*` (never Material 2). Never hardcode colors (e.g., `Color(0xFF...)`, `Color.Red`); always use `MaterialTheme.colorScheme.*`, `TrmnlTheme.extendedColors.*`, `MaterialTheme.shapes.*`, and `MaterialTheme.typography.*`.
 
 ## Commands & Testing

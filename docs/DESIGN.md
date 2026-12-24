@@ -2,20 +2,20 @@
 
 **Source of Truth:** Extracted & synthesized from [`https://trmnl.com`](https://trmnl.com) (`lander_v2` + `system.css` + `trmnl-sans.css`) and adapted to **Android Material 3 & Material 3 Expressive** (`androidx.compose.material3`).
 
-> **Rule for all contributors and coding agents:** Every new screen, component, overlay, or feature module in TRMNL Companion MUST follow this design guideline. Never hardcode colors (`Color(0xFF...)`) or ad-hoc font styles in feature/source modules — always consume `MaterialTheme.colorScheme`, `MaterialTheme.typography`, `MaterialTheme.shapes`, and the semantic tokens exposed by `:core:ui`.
+> **Rule for all contributors and coding agents:** Every new screen, component, overlay, or feature module in TRMNL Companion MUST follow this design guideline. Never hardcode colors (`Color(0xFF...)`) or ad-hoc font styles in feature/source modules - always consume `MaterialTheme.colorScheme`, `MaterialTheme.typography`, `MaterialTheme.shapes`, and the semantic tokens exposed by `:core:ui`.
 
 ---
 
 ## 1. Visual Theme & Atmosphere
 
-TRMNL Companion should feel like the tactile, calm extension of a physical **TRMNL e-ink display** — **warm, editorial, paper-first, and unhurried**, never flashy or noisy.
+TRMNL Companion should feel like the tactile, calm extension of a physical **TRMNL e-ink display** - **warm, editorial, paper-first, and unhurried**, never flashy or noisy.
 
 - **Paper & Ink Tactility:** Light mode rests on warm archival paper tones (`#F2EFE9`, `#F6F4F0`) rather than sterile `#FFFFFF`, paired with soft charcoal ink (`#22201E`, `#3D3D3E`) instead of harsh `#000000`.
-- **Restrained Brand Energy:** Signature **TRMNL Vermilion Orange (`#F8654B`)** is reserved for primary calls to action, active focus states, and key moments of delight — never flooded across backgrounds.
-- **Editorial Clarity over Heavy Chrome:** Hierarchy comes from generous whitespace, crisp **1dp hairline dividers**, quiet tonal surface shifts ("paper wells"), and tabular numerals — not heavy drop shadows or busy gradients.
+- **Restrained Brand Energy:** Signature **TRMNL Vermilion Orange (`#F8654B`)** is reserved for primary calls to action, active focus states, and key moments of delight - never flooded across backgrounds.
+- **Editorial Clarity over Heavy Chrome:** Hierarchy comes from generous whitespace, crisp **1dp hairline dividers**, quiet tonal surface shifts ("paper wells"), and tabular numerals - not heavy drop shadows or busy gradients.
 - **Calm Dark Mode:** Dark mode uses a grounded **near-black warm obsidian scale** (`#0F0F0E` → `#161615` → `#1E1D1C` → `#282726`) with warm cream ink (`#EFEBE4`), preserving low-glare evening readability.
 - **Material 3 Expressive Motion:** Uses `MaterialExpressiveTheme` with `MotionScheme.expressive()` for tactile spring interactions (toggle switches, sync status transitions, pairing confirmation) while keeping layout structure serene and disciplined.
-- **Sync-Companion Focus (No Duplicated Data Visualization):** This app's job is to pair, grant permissions, and reliably sync compact summaries — **not** to rebuild Health Connect or Digital Wellbeing charts on Android. Charts and rich telemetry visualizations belong on the **TRMNL e-ink display** (and inside the native apps that own the data). Keep the Android UI calm, uncluttered, and focused on clear status and trust.
+- **Sync-Companion Focus (No Duplicated Data Visualization):** This app's job is to pair, grant permissions, and reliably sync compact summaries - **not** to rebuild Health Connect or Digital Wellbeing charts on Android. Charts and rich telemetry visualizations belong on the **TRMNL e-ink display** (and inside the native apps that own the data). Keep the Android UI calm, uncluttered, and focused on clear status and trust.
 
 ---
 
@@ -47,7 +47,7 @@ TRMNL Companion should feel like the tactile, calm extension of a physical **TRM
 
 ### 2.2 Locked Section Accent Tints (Data Source & Category Accents)
 
-TRMNL's design system defines five muted, earthy section tints paired with **Charcoal Ink (`#22201E`)** icons/text — ideal for distinguishing `:source:*` modules (Health Connect, Screen Time, future AnkiDroid / Loop Habits) without clashing:
+TRMNL's design system defines five muted, earthy section tints paired with **Charcoal Ink (`#22201E`)** icons/text - ideal for distinguishing `:source:*` modules (Health Connect, Screen Time, future AnkiDroid / Loop Habits) without clashing:
 
 | Descriptive Name | Hex | Source Token | Suggested Companion Usage |
 |---|---|---|---|
@@ -73,7 +73,7 @@ Used for permission banners, sync status badges, and offline/revoked alerts:
 
 - **Brand-First Default:** `TRMNLCompanionAppTheme` defaults to `dynamicColor = false` so the Warm Paper + Charcoal Ink + TRMNL Vermilion identity is consistent across all Android devices.
 - **Primary Role:**
-  - Light: `primary = #E05B44` (Burnt Vermilion — passes contrast cleanly with white `onPrimary = #FFFFFF` on buttons while staying unmistakably TRMNL Orange), `primaryContainer = #FDE2DC`, `onPrimaryContainer = #4A1208`.
+  - Light: `primary = #E05B44` (Burnt Vermilion - passes contrast cleanly with white `onPrimary = #FFFFFF` on buttons while staying unmistakably TRMNL Orange), `primaryContainer = #FDE2DC`, `onPrimaryContainer = #4A1208`.
   - Dark: `primary = #FF8A75` (Soft Vermilion for dark surfaces), `onPrimary = #3D0E06`, `primaryContainer = #8F2B1A`, `onPrimaryContainer = #FFDAD3`.
 - **Secondary Role (Tactile Ink):**
   - Light: `secondary = #22201E` (Charcoal Ink), `onSecondary = #F6F1EA`, `secondaryContainer = #EBE7DF`, `onSecondaryContainer = #22201E`.
@@ -105,30 +105,30 @@ TRMNL's typography is defined by **airy, lighter display headings** paired with 
 
 ### 4.1 Buttons
 - **Shape:** **Full pill-shaped** (`CircleShape` / `999dp` radius) across all primary, secondary, and outlined actions.
-- **Primary CTA (`Button`):** TRMNL Vermilion (`primary`) fill with crisp white text and zero default shadow. Use sparingly — at most one primary vermilion button per screen (e.g., "Pair Display", "Grant Access", "Sync Now").
+- **Primary CTA (`Button`):** TRMNL Vermilion (`primary`) fill with crisp white text and zero default shadow. Use sparingly - at most one primary vermilion button per screen (e.g., "Pair Display", "Grant Access", "Sync Now").
 - **Secondary Ink Action (`FilledTonalButton` / Ink Button):** Charcoal Ink (`#22201E`) fill with Warm Paper (`#F6F1EA`) text on light mode, or Warm Charcoal (`surfaceContainerHigh`) on dark mode.
 - **Outlined Action (`OutlinedButton`):** Transparent background with a crisp **1dp hairline border** (`outlineVariant`), pill-shaped.
 - **Touch Targets:** Minimum `48dp` height for accessibility, horizontal padding `20dp`.
 
 ### 4.2 Cards & Paper Wells
-- **Corner Roundness:** **Gently rounded corners (`12dp` medium, `16dp` large)** — never overly bubbly (`28dp+`) on dense list cards, and never razor-sharp (`0dp`).
+- **Corner Roundness:** **Gently rounded corners (`12dp` medium, `16dp` large)** - never overly bubbly (`28dp+`) on dense list cards, and never razor-sharp (`0dp`).
 - **Surface & Border:** Prefer flat **Outlined / Tonal Cards** (`surfaceContainerLowest` or `surfaceContainer`) with a **1dp hairline border** (`outlineVariant`) over elevated drop-shadow cards.
 - **Hero Status Card (Pairing Card):** Uses a `TrmnlPaperCard` (`surfaceContainerLowest` + `1dp` `outlineVariant` border) anchored with the theme-aware vector **`TrmnlDisplayIllustration`** (minimalist TRMNL e-ink display frame drawn with Compose `Canvas`), status pill, and full-width pill CTA with a leading vector icon.
-- **Source Cards (`Health Connect`, `Screen Time`):** Feature a **circular tinted vector icon badge** (`TrmnlSectionIconPlate`, `42dp` circle with `20dp` icon) tinted with the source's locked section color (Dusty Rose `#D4B5A8` for Health Connect, Soft Lavender `#CDC6DD` for Screen Time, Warm Sand `#D9C3A0` for Pairing/Display, Muted Sage `#B8B7A2` for Privacy/Retention) and a Charcoal Ink (`#22201E`) icon — never raw text monograms. Tappable cards include a quiet trailing chevron (`TrmnlChevronRight`).
+- **Source Cards (`Health Connect`, `Screen Time`):** Feature a **circular tinted vector icon badge** (`TrmnlSectionIconPlate`, `42dp` circle with `20dp` icon) tinted with the source's locked section color (Dusty Rose `#D4B5A8` for Health Connect, Soft Lavender `#CDC6DD` for Screen Time, Warm Sand `#D9C3A0` for Pairing/Display, Muted Sage `#B8B7A2` for Privacy/Retention) and a Charcoal Ink (`#22201E`) icon - never raw text monograms. Tappable cards include a quiet trailing chevron (`TrmnlChevronRight`).
 - **Metric & Disclosure Rows:** Use a smaller `34dp`–`38dp` circular tinted vector icon badge (at `55%` tint alpha for dense list rows) paired with `1dp` `outlineVariant` `HorizontalDivider`s.
 - **Collapsible Debug Payload (`TrmnlCollapsiblePayloadCard`):** Never show raw JSON expanded by default. Present a quiet `"Verified · X B / Y B"` summary row that expands smoothly on tap for debugging.
 
 ### 4.3 Status Banners ("Line-and-Stop" Pattern)
 - Modeled directly on TRMNL's `msg-*` component:
   - Soft tinted background (`Success` / `Info` / `Warning` / `Error` tint), `12dp` rounded corners, and a **3dp left accent rail** in the matching rail color.
-  - Used for permission rationale callouts, "Foreground-only sync" notices, and "Token revoked — re-pair needed" alerts.
+  - Used for permission rationale callouts, "Foreground-only sync" notices, and "Token revoked - re-pair needed" alerts.
 
 ### 4.4 Inputs & Forms
 - **Text Fields (`OutlinedTextField`):** `12dp` rounded corners, crisp `1dp` hairline unfocused border (`outlineVariant`), transitioning smoothly (`150ms` ease) to a `2dp` TRMNL Vermilion (`primary`) focused border.
 - **Pairing Code Input / Display:** Uses `Sage Code Plate` (`#DCE3D2` light / `#232C26` dark) container with monospace uppercase letters and generous letter-spacing (`2.sp`).
 
 ### 4.5 Navigation & Chrome
-- **Top App Bar (`TopAppBar` / `LargeTopAppBar`):** Blends seamlessly into the Warm Paper (`background`) canvas. Always use `TrmnlBackIconButton` (vector `ic_arrow_back` drawable) for back navigation — never literal `"← Back"` text. Use clean vector icon actions (e.g., `ic_shield` for Privacy) where appropriate.
+- **Top App Bar (`TopAppBar` / `LargeTopAppBar`):** Blends seamlessly into the Warm Paper (`background`) canvas. Always use `TrmnlBackIconButton` (vector `ic_arrow_back` drawable) for back navigation - never literal `"← Back"` text. Use clean vector icon actions (e.g., `ic_shield` for Privacy) where appropriate.
 - **Iconography (`:core:ui/src/main/res/drawable/`):** Prefer lean single-color XML vector drawables (`24dp` viewport, tinted at call site via `MaterialTheme.colorScheme.*` or `TrmnlTheme.extendedColors.sectionIconInk`) rather than pulling in large icon packs.
 - **Live Status Refresh:** Screens showing OS permission state (including `DashboardScreen` and `ScreenTimeSettingsScreen`) must refresh on `Lifecycle.Event.ON_RESUME` so badges update immediately when returning from system Settings.
 - **Edge-to-Edge:** Full edge-to-edge drawing with `enableEdgeToEdge()`, respecting status bar, navigation bar, and IME insets on every screen.
@@ -153,11 +153,11 @@ TRMNL's typography is defined by **airy, lighter display headings** paired with 
 
 ## 6. Checklist Before Merging Any UI Screen
 
-- [ ] Uses `MaterialTheme.colorScheme.*`, `MaterialTheme.typography.*`, and `MaterialTheme.shapes.*` — zero hardcoded hex colors in `:feature:*` or `:source:*`.
+- [ ] Uses `MaterialTheme.colorScheme.*`, `MaterialTheme.typography.*`, and `MaterialTheme.shapes.*` - zero hardcoded hex colors in `:feature:*` or `:source:*`.
 - [ ] Tested visually in both **Light (Warm Paper)** and **Dark (Obsidian)** modes.
 - [ ] All numeric metrics use tabular numerals (`tnum, lnum`).
 - [ ] Cards use `12dp`/`16dp` corners + `1dp` `outlineVariant` borders rather than heavy shadows.
 - [ ] Primary actions use pill-shaped buttons (`CircleShape`) with at most one vermilion primary CTA per screen.
-- [ ] Uses crisp vector icons (`TrmnlSectionIconPlate`, `TrmnlBackIconButton`, `TrmnlChevronRight`) — no text monograms or literal `"← Back"` labels.
+- [ ] Uses crisp vector icons (`TrmnlSectionIconPlate`, `TrmnlBackIconButton`, `TrmnlChevronRight`) - no text monograms or literal `"← Back"` labels.
 - [ ] No duplicated data charts/visualizations; any diagnostic JSON preview is collapsed by default (`TrmnlCollapsiblePayloadCard`).
 - [ ] Edge-to-edge safe (`Scaffold` innerPadding + `imePadding()` on forms).

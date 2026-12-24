@@ -1,4 +1,4 @@
-# Developer Guide — TRMNL Companion
+# Developer Guide - TRMNL Companion
 
 This guide covers the multi-module build conventions, architecture patterns, how to add a new `:source:*` telemetry plugin, and local testing workflows.
 

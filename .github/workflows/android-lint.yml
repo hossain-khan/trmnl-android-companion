@@ -58,4 +58,4 @@ jobs:
 
       - if: steps.filter.outputs.src != 'true'
         name: Skip post-merge check
-        run: echo "No app-related changes detected — post-merge check skipped."
+        run: echo "No app-related changes detected - post-merge check skipped."

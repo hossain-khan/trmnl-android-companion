@@ -146,7 +146,7 @@ fun PrivacyPolicyContent(
                 title = "Minimal Retention & Instant Deletion",
                 body =
                     "Your device authenticates using an encrypted, revocable Bearer token stored with " +
-                        "Android Keystore + Google Tink — no TRMNL account ID is stored on Android. " +
+                        "Android Keystore + Google Tink - no TRMNL account ID is stored on Android. " +
                         "The gateway keeps a rolling 30-day history of daily summaries and wipes all data " +
                         "immediately when you disconnect or uninstall the TRMNL plugin.",
             )

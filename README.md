@@ -16,12 +16,12 @@ Keeping this app separate from [`trmnl-android-buddy`](https://github.com/hossai
 
 ## Features
 
-- **Zero-Permission QR & Deep-Link Pairing** — Scans `trmnlcompanion://pair?code=XXXX-XXXX&api=...` using Google Code Scanner (zero `CAMERA` permission), supports manual 8-character code entry, and works with both `https://wellbeing.trmnl.us` and custom/self-hosted gateways.
-- **Encrypted Credentials at Rest** — Stores revocable device Bearer tokens (`deviceId`, `ingestToken`, `baseUrl`) in **Jetpack DataStore + Google Tink (`AES256_GCM` / Android Keystore)** with automatic corruption recovery. No TRMNL `user_id` or `user_uuid` is ever stored on Android.
-- **Health Connect Source (`:source:health-connect`)** — Read-only, opt-in daily summaries (`< 4 KB`): 7-day steps, sleep with real stages (`awake`, `light`, `deep`, `rem`), resting/peak heart rate, active calories, workouts, and optional HRV, with optional background sync (`READ_HEALTH_DATA_IN_BACKGROUND`) and Android 14+ `VIEW_PERMISSION_USAGE` rationale support.
-- **Screen Time Source (`:source:screen-time`)** — Opt-in `UsageStatsManager` summaries (`< 2 KB`): daily screen time, `KEYGUARD_HIDDEN` unlock count, 7-day rolling trend, and high-level category breakdown (`Social`, `Video`, `Productivity`, `Other`). Never collects notification text, window titles, or raw app histories, and never declares `QUERY_ALL_PACKAGES`.
-- **Battery-Friendly Background Sync** — Shared `WorkManager` worker (`CompanionSyncWorker`) with SHA-256 content-hash deduplication, automatic token wipe on `401 UNAUTHORIZED`, and exponential backoff on `429`/`5xx`.
-- **TRMNL Design Language** — Material 3 Expressive UI styled with Warm Archival Paper (light), Obsidian (dark), TRMNL Vermilion accents, and the bundled **TRMNL Sans** variable font (SIL OFL 1.1).
+- **Zero-Permission QR & Deep-Link Pairing** - Scans `trmnlcompanion://pair?code=XXXX-XXXX&api=...` using Google Code Scanner (zero `CAMERA` permission), supports manual 8-character code entry, and works with both `https://wellbeing.trmnl.us` and custom/self-hosted gateways.
+- **Encrypted Credentials at Rest** - Stores revocable device Bearer tokens (`deviceId`, `ingestToken`, `baseUrl`) in **Jetpack DataStore + Google Tink (`AES256_GCM` / Android Keystore)** with automatic corruption recovery. No TRMNL `user_id` or `user_uuid` is ever stored on Android.
+- **Health Connect Source (`:source:health-connect`)** - Read-only, opt-in daily summaries (`< 4 KB`): 7-day steps, sleep with real stages (`awake`, `light`, `deep`, `rem`), resting/peak heart rate, active calories, workouts, and optional HRV, with optional background sync (`READ_HEALTH_DATA_IN_BACKGROUND`) and Android 14+ `VIEW_PERMISSION_USAGE` rationale support.
+- **Screen Time Source (`:source:screen-time`)** - Opt-in `UsageStatsManager` summaries (`< 2 KB`): daily screen time, `KEYGUARD_HIDDEN` unlock count, 7-day rolling trend, and high-level category breakdown (`Social`, `Video`, `Productivity`, `Other`). Never collects notification text, window titles, or raw app histories, and never declares `QUERY_ALL_PACKAGES`.
+- **Battery-Friendly Background Sync** - Shared `WorkManager` worker (`CompanionSyncWorker`) with SHA-256 content-hash deduplication, automatic token wipe on `401 UNAUTHORIZED`, and exponential backoff on `429`/`5xx`.
+- **TRMNL Design Language** - Material 3 Expressive UI styled with Warm Archival Paper (light), Obsidian (dark), TRMNL Vermilion accents, and the bundled **TRMNL Sans** variable font (SIL OFL 1.1).
 
 ---
 
@@ -86,14 +86,14 @@ COMPANION_API_BASE_URL=http://10.0.2.2:8787/
 
 ## Documentation
 
-- [**Design Guidelines (`docs/DESIGN.md`)**](docs/DESIGN.md) — TRMNL Warm Paper & Obsidian palette, typography, shapes, and Material 3 Expressive component rules.
-- [**Developer Guide (`docs/DEVELOPMENT.md`)**](docs/DEVELOPMENT.md) — Convention plugins, Circuit + Metro patterns, how to add a new `:source:*` module, and emulator testing commands.
-- [**Play Store Checklist (`docs/PLAY_STORE_CHECKLIST.md`)**](docs/PLAY_STORE_CHECKLIST.md) — Permission audit, Health Connect & `PACKAGE_USAGE_STATS` declarations, and Data Safety answers.
-- [**Release Signing (`RELEASE.md`)**](RELEASE.md) — Automated CI/CD keystore configuration for signed APK/AAB builds.
+- [**Design Guidelines (`docs/DESIGN.md`)**](docs/DESIGN.md) - TRMNL Warm Paper & Obsidian palette, typography, shapes, and Material 3 Expressive component rules.
+- [**Developer Guide (`docs/DEVELOPMENT.md`)**](docs/DEVELOPMENT.md) - Convention plugins, Circuit + Metro patterns, how to add a new `:source:*` module, and emulator testing commands.
+- [**Play Store Checklist (`docs/PLAY_STORE_CHECKLIST.md`)**](docs/PLAY_STORE_CHECKLIST.md) - Permission audit, Health Connect & `PACKAGE_USAGE_STATS` declarations, and Data Safety answers.
+- [**Release Signing (`RELEASE.md`)**](RELEASE.md) - Automated CI/CD keystore configuration for signed APK/AAB builds.
 
 ---
 
 ## License
 
-Licensed under the MIT License — see [LICENSE](LICENSE).
-Bundled **TRMNL Sans** variable font is licensed under the SIL Open Font License 1.1 — see [docs/licenses/TRMNL_SANS_OFL.txt](docs/licenses/TRMNL_SANS_OFL.txt).
+Licensed under the MIT License - see [LICENSE](LICENSE).
+Bundled **TRMNL Sans** variable font is licensed under the SIL Open Font License 1.1 - see [docs/licenses/TRMNL_SANS_OFL.txt](docs/licenses/TRMNL_SANS_OFL.txt).

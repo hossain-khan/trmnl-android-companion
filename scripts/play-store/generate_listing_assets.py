@@ -1257,7 +1257,7 @@ def main() -> None:
             sz_path = resolve_path(args.safezone_preview, repo_root)
             sz_path.parent.mkdir(parents=True, exist_ok=True)
             build_safezone_preview(all_fg_files, sz_path)
-            print(f"  ✓ {sz_path} (QA safe-zone overlay — do not upload)")
+            print(f"  ✓ {sz_path} (QA safe-zone overlay - do not upload)")
 
 
 if __name__ == "__main__":
