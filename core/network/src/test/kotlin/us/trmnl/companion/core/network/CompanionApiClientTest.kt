@@ -2,14 +2,13 @@ package us.trmnl.companion.core.network
 
 import com.google.common.truth.Truth.assertThat
 import kotlinx.coroutines.test.runTest
-import kotlinx.serialization.ExperimentalSerializationApi
-import kotlinx.serialization.json.Json
 import okhttp3.Headers
 import okhttp3.MediaType.Companion.toMediaType
 import okhttp3.Protocol
 import okhttp3.Request
 import okhttp3.RequestBody
 import okhttp3.ResponseBody.Companion.toResponseBody
+import okio.Buffer
 import org.junit.Test
 import retrofit2.Response
 import us.trmnl.companion.core.model.CompanionDefaults
@@ -17,13 +16,7 @@ import us.trmnl.companion.core.model.SyncSourceId
 import java.io.IOException
 
 class CompanionApiClientTest {
-    @OptIn(ExperimentalSerializationApi::class)
-    private val json =
-        Json {
-            ignoreUnknownKeys = true
-            encodeDefaults = true
-            explicitNulls = false
-        }
+    private val json = NetworkingModule.provideJson()
 
     @Test
     fun `pair returns success on 201 Created`() =
@@ -140,34 +133,125 @@ class CompanionApiClientTest {
         }
 
     @Test
-    fun `sync enforces per-source max payload size before network call`() =
+    fun `pair accepts exactly 1024 UTF-8 bytes and rejects one byte over`() =
         runTest {
-            var called = false
-            val service =
-                FakeCompanionApiService(
-                    syncHandler = { _, _, _ ->
-                        called = true
-                        Response.success(SyncResponse(ok = true, date = "2026-12-23", nextRecommendedSyncMinutes = 60))
-                    },
+            val prefix = """{"code":"é"""
+            val suffix = """","deviceName":"Pixel 9"}"""
+            val padding = "x".repeat(1_024 - (prefix + suffix).encodeToByteArray().size)
+            val code = "é$padding"
+            val expectedJson = prefix + padding + suffix
+            var calls = 0
+            val client =
+                DefaultCompanionApiClient(
+                    FakeCompanionApiService(
+                        pairHandler = { _, request ->
+                            calls++
+                            val serialized = json.encodeToString(PairRequest.serializer(), request)
+                            assertThat(serialized).isEqualTo(expectedJson)
+                            assertThat(serialized.encodeToByteArray().size).isEqualTo(1_024)
+                            Response.success(201, PairResponse(deviceId = "test-device", ingestToken = "test-token"))
+                        },
+                    ),
+                    json,
                 )
-            val client = DefaultCompanionApiClient(service, json)
-            val oversized = "x".repeat(SyncSourceId.SCREEN_TIME.maxPayloadBytes + 1)
 
-            val result =
-                client.sync(
-                    CompanionDefaults.DEFAULT_BASE_URL,
-                    SyncSourceId.SCREEN_TIME,
-                    "tok",
-                    oversized,
+            assertThat(client.pair(CompanionDefaults.DEFAULT_BASE_URL, code, "  Pixel 9  "))
+                .isEqualTo(PairApiResult.Success("test-device", "test-token"))
+            assertThat(client.pair(CompanionDefaults.DEFAULT_BASE_URL, code + "x", "  Pixel 9  "))
+                .isEqualTo(PairApiResult.Error("PAYLOAD_TOO_LARGE", "Pairing request exceeds the 1024-byte limit."))
+            assertThat(calls).isEqualTo(1)
+        }
+
+    @Test
+    fun `sync accepts each UTF-8 byte limit and rejects one byte over before sending`() =
+        runTest {
+            val limits = mapOf(SyncSourceId.HEALTH_CONNECT to 4_096, SyncSourceId.SCREEN_TIME to 2_048)
+            for ((source, limit) in limits) {
+                val prefix = """{"timezone":"é"""
+                val suffix = """"}"""
+                val payload = prefix + "x".repeat(limit - (prefix + suffix).encodeToByteArray().size) + suffix
+                val oversized = payload.replaceFirst("é", "€")
+                var calls = 0
+                val client =
+                    DefaultCompanionApiClient(
+                        FakeCompanionApiService(
+                            syncHandler = { _, _, requestBody ->
+                                calls++
+                                assertThat(requestBody.contentLength()).isEqualTo(limit.toLong())
+                                val body = Buffer()
+                                requestBody.writeTo(body)
+                                assertThat(body.readUtf8()).isEqualTo(payload)
+                                Response.success(SyncResponse(ok = true, date = "2026-12-23", nextRecommendedSyncMinutes = 60))
+                            },
+                        ),
+                        json,
+                    )
+
+                assertThat(oversized.length).isEqualTo(payload.length)
+                assertThat(client.sync(CompanionDefaults.DEFAULT_BASE_URL, source, "tok", payload))
+                    .isEqualTo(SyncApiResult.Success("2026-12-23", 60))
+                assertThat(client.sync(CompanionDefaults.DEFAULT_BASE_URL, source, "tok", oversized))
+                    .isEqualTo(SyncApiResult.PayloadTooLarge(byteSize = limit + 1, maxBytes = limit))
+                assertThat(calls).isEqualTo(1)
+            }
+        }
+
+    @Test
+    fun `malformed errors fall back to messages based on the HTTP status`() =
+        runTest {
+            val malformed = "{"
+            val client =
+                DefaultCompanionApiClient(
+                    FakeCompanionApiService(
+                        pairHandler = { _, _ -> errorResponse(400, malformed) },
+                        syncHandler = { _, _, _ -> errorResponse(503, malformed) },
+                    ),
+                    json,
                 )
 
-            assertThat(called).isFalse()
-            assertThat(result).isEqualTo(
-                SyncApiResult.PayloadTooLarge(
-                    byteSize = SyncSourceId.SCREEN_TIME.maxPayloadBytes + 1,
-                    maxBytes = SyncSourceId.SCREEN_TIME.maxPayloadBytes,
-                ),
-            )
+            assertThat(client.pair(CompanionDefaults.DEFAULT_BASE_URL, "XXXX-YYYY", "Pixel 9"))
+                .isEqualTo(PairApiResult.Error(null, "Invalid pairing request"))
+            assertThat(client.sync(CompanionDefaults.DEFAULT_BASE_URL, SyncSourceId.SCREEN_TIME, "tok", "{}"))
+                .isEqualTo(SyncApiResult.RetryableError("Server error (HTTP 503)"))
+        }
+
+    @Test
+    fun `rate limits without usable retry headers preserve rate limited results`() =
+        runTest {
+            val headersToTest =
+                listOf(
+                    Headers.headersOf(),
+                    Headers.headersOf("Retry-After", "invalid"),
+                    Headers.headersOf("Retry-After", "9223372036854775808"),
+                )
+            for (headers in headersToTest) {
+                val client =
+                    DefaultCompanionApiClient(
+                        FakeCompanionApiService(
+                            pairHandler = { _, _ -> errorResponse(429, "", headers) },
+                            syncHandler = { _, _, _ -> errorResponse(429, """{"error":{}}""", headers) },
+                        ),
+                        json,
+                    )
+
+                assertThat(client.pair(CompanionDefaults.DEFAULT_BASE_URL, "XXXX-YYYY", "Pixel 9"))
+                    .isEqualTo(PairApiResult.RateLimited(null, "Too many pairing attempts. Try again shortly."))
+                assertThat(client.sync(CompanionDefaults.DEFAULT_BASE_URL, SyncSourceId.SCREEN_TIME, "tok", "{}"))
+                    .isEqualTo(SyncApiResult.RateLimited(null, "Rate limited"))
+            }
+        }
+
+    @Test
+    fun `server payload rejection reports the bytes actually sent`() =
+        runTest {
+            val client =
+                DefaultCompanionApiClient(
+                    FakeCompanionApiService(syncHandler = { _, _, _ -> errorResponse(413, "") }),
+                    json,
+                )
+
+            assertThat(client.sync(CompanionDefaults.DEFAULT_BASE_URL, SyncSourceId.SCREEN_TIME, "tok", """{"timezone":"é"}"""))
+                .isEqualTo(SyncApiResult.PayloadTooLarge(byteSize = 17, maxBytes = 2_048))
         }
 
     @Test
