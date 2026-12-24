@@ -79,7 +79,7 @@ Dependency and Gradle versions live in `gradle/libs.versions.toml` and `gradle/w
 
 - Write unit tests for collectors, serializers, repositories, and presenters covering success, error, and edge cases.
 - Use **Google Truth** (`Truth.assertThat(...)`) for all test assertions (avoid `org.junit.Assert.*`).
-- **Prefer Fakes over Mocks**: create lightweight fake implementations (e.g., `FakeCredentialStore`, `FakeHealthDataReader`, `FakeUsageEventReader`, `FakeNavigator`) instead of using mocking frameworks.
+- **Always use Fakes, never Mocks**: Do NOT add or use mocking frameworks (e.g., Mockito, MockK). Always create lightweight fake implementations (e.g., `FakeCredentialStore`, `FakeHealthDataReader`, `FakeUsageEventReader`, `FakeNavigator`).
 
 ## GitHub CLI (`gh`) Sandbox Workaround
 
