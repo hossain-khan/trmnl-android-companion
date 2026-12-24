@@ -1,0 +1,49 @@
+package us.trmnl.companion.core.sync
+
+import androidx.datastore.preferences.core.PreferenceDataStoreFactory
+import com.google.common.truth.Truth.assertThat
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.test.runTest
+import org.junit.Rule
+import org.junit.Test
+import org.junit.rules.TemporaryFolder
+import us.trmnl.companion.core.model.SyncSourceId
+
+class DataStoreSyncPreferencesRepositoryTest {
+    @get:Rule
+    val tempFolder = TemporaryFolder()
+
+    @Test
+    fun `persists enable toggles sync metadata errors and unpaired reason`() =
+        runTest {
+            val file = tempFolder.newFile("sync_prefs.preferences_pb")
+            val dataStore =
+                PreferenceDataStoreFactory.create(
+                    scope = backgroundScope,
+                    produceFile = { file },
+                )
+            val repo = DataStoreSyncPreferencesRepository(dataStore)
+
+            val initial = repo.observeAllMetadata().first()
+            assertThat(initial[SyncSourceId.HEALTH_CONNECT]?.enabled).isFalse()
+            assertThat(repo.unpairedReason.first()).isNull()
+
+            repo.setSourceEnabled(SyncSourceId.HEALTH_CONNECT, true)
+            repo.recordSyncError(SyncSourceId.HEALTH_CONNECT, "Rate limited")
+            var updated = repo.observeAllMetadata().first()[SyncSourceId.HEALTH_CONNECT]
+            assertThat(updated?.enabled).isTrue()
+            assertThat(updated?.lastError).isEqualTo("Rate limited")
+
+            repo.recordSyncSuccess(SyncSourceId.HEALTH_CONNECT, epochMs = 99_000L, contentHash = "abc123")
+            updated = repo.observeAllMetadata().first()[SyncSourceId.HEALTH_CONNECT]
+            assertThat(updated?.lastSyncEpochMs).isEqualTo(99_000L)
+            assertThat(updated?.lastContentHash).isEqualTo("abc123")
+            assertThat(updated?.lastError).isNull()
+
+            repo.setUnpairedReason("Token revoked")
+            assertThat(repo.unpairedReason.first()).isEqualTo("Token revoked")
+
+            repo.setUnpairedReason(null)
+            assertThat(repo.unpairedReason.first()).isNull()
+        }
+}

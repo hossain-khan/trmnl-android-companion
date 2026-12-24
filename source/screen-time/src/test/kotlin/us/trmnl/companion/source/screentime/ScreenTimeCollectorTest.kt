@@ -78,6 +78,51 @@ class ScreenTimeCollectorTest {
         assertThat(collector.collect(now = now, zoneId = zone)).isEqualTo(CollectResult.PermissionDenied)
     }
 
+    @Test
+    fun `caps category breakdown at max 7 items merging excess into Other`() {
+        val todayStartMs =
+            now
+                .atZone(zone)
+                .toLocalDate()
+                .atStartOfDay(zone)
+                .toInstant()
+                .toEpochMilli()
+
+        val categories =
+            mapOf(
+                "pkg.1" to "Social",
+                "pkg.2" to "Video",
+                "pkg.3" to "Games",
+                "pkg.4" to "Productivity",
+                "pkg.5" to "Audio",
+                "pkg.6" to "News",
+                "pkg.7" to "Maps",
+                "pkg.8" to "Photo",
+            )
+        val events =
+            categories.keys.flatMapIndexed { idx, pkg ->
+                val start = todayStartMs + (idx * 20L * 60_000L)
+                val durationMin = (10 - idx).toLong()
+                listOf(
+                    UsageEventRecord(pkg, start, UsageEventType.ACTIVITY_RESUMED),
+                    UsageEventRecord(pkg, start + durationMin * 60_000L, UsageEventType.ACTIVITY_PAUSED),
+                )
+            }
+        val reader =
+            FakeUsageEventReader(
+                granted = true,
+                eventsForRange = { startMs, _ -> if (startMs == todayStartMs) events else emptyList() },
+                categories = categories,
+            )
+
+        val result = ScreenTimeCollector(reader).collect(now = now, zoneId = zone) as CollectResult.Success
+        assertThat(result.byteSize).isLessThan(SyncSourceId.SCREEN_TIME.maxPayloadBytes)
+        assertThat(result.jsonPayload).contains("\"name\":\"Other\"")
+        // Top 6 + Other = 7 categories max
+        val categoryMatches = Regex("\"name\":").findAll(result.jsonPayload).count()
+        assertThat(categoryMatches).isAtMost(7)
+    }
+
     private class FakeUsageEventReader(
         private val granted: Boolean,
         private val eventsForRange: (Long, Long) -> List<UsageEventRecord> = { _, _ -> emptyList() },

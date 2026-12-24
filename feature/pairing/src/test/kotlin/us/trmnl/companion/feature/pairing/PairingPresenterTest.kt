@@ -93,6 +93,46 @@ class PairingPresenterTest {
             }
         }
 
+    @Test
+    fun `disconnect clears credentials and cancels background sync`() =
+        runTest {
+            val navigator = FakeNavigator(PairingScreen())
+            val store = FakeCredentialStore()
+            store.save(
+                PairingCredentials(
+                    deviceId = "dev-42",
+                    ingestToken = "tc_live_42",
+                    baseUrl = CompanionDefaults.DEFAULT_BASE_URL,
+                    pairedAtEpochMs = 1_000L,
+                ),
+            )
+            val scheduler = FakeSyncScheduler()
+            val presenter =
+                PairingPresenter(
+                    screen = PairingScreen(),
+                    navigator = navigator,
+                    apiClient = FakeCompanionApiClient(PairApiResult.Error(null, "unused")),
+                    credentialStore = store,
+                    syncPreferences = FakeSyncPreferencesRepository(),
+                    syncScheduler = scheduler,
+                )
+
+            presenter.test {
+                var paired = awaitItem()
+                if (paired.pairedDeviceId == null) {
+                    paired = awaitItem()
+                }
+                assertThat(paired.pairedDeviceId).isEqualTo("dev-42")
+
+                paired.eventSink(PairingScreen.Event.Disconnect)
+                val disconnected = awaitItem()
+                assertThat(disconnected.pairedDeviceId).isNull()
+            }
+
+            assertThat(store.credentials.first()).isNull()
+            assertThat(scheduler.cancelled).isTrue()
+        }
+
     private class FakeCredentialStore : CredentialStore {
         private val state = MutableStateFlow<PairingCredentials?>(null)
         override val credentials: Flow<PairingCredentials?> = state
