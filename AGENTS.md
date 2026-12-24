@@ -1,6 +1,6 @@
 # Project Overview
 
-T R M N L Companion — Android app using Jetpack Compose, Circuit UDF (Unidirectional Data Flow), Metro DI, and optional WorkManager.
+TRMNL Companion — Privacy-first Android companion app using Jetpack Compose (Material 3 Expressive), Circuit UDF (Unidirectional Data Flow), Metro DI, DataStore + Google Tink, and WorkManager to push opt-in daily telemetry summaries to `https://wellbeing.trmnl.us/`.
 
 ## Project Structure
 
@@ -9,66 +9,57 @@ trmnl-android-companion/
 ├── build-logic/                 # Composite Gradle convention plugins (AGP 9.5, Compose, Metro, Kotlinter)
 ├── app/                         # Application shell (TRMNLCompanionApp, MainActivity, AppGraph, Manifest)
 ├── core/
-│   ├── model/                   # Pure Kotlin JVM models (SyncSourceId, CollectResult, PairingCredentials)
-│   ├── security/                # Encrypted credential storage (DataStore + Tink) & @ApplicationContext
-│   ├── network/                 # Retrofit + OkHttp Companion API (/api/v1/pair, /api/v1/{source}/sync)
-│   ├── sync/                    # SyncSource SPI, CompanionSyncWorker, SyncScheduler, AppWorkerFactory
-│   └── ui/                      # Material 3 Expressive TRMNL theme, colors, shapes, typography
+│   ├── model/                   # Pure Kotlin JVM models (SyncSourceId, PairingLinkParser, CollectResult, PairingCredentials)
+│   ├── security/                # Encrypted credential storage (DataStore + Tink AEAD) & @ApplicationContext
+│   ├── network/                 # Retrofit + OkHttp CompanionApiClient (/api/v1/pair, /api/v1/{source}/sync)
+│   ├── sync/                    # SyncSource SPI, SyncEngine, SyncPreferencesRepository, CompanionSyncWorker, SyncScheduler
+│   └── ui/                      # Material 3 Expressive TRMNL theme, bundled TRMNL Sans font, shared components
 ├── feature/
-│   ├── dashboard/               # Unified source list & sync status (Circuit screen)
-│   ├── pairing/                 # QR scan + manual 8-char code pairing (Circuit screen)
+│   ├── dashboard/               # Unified source list, toggles & sync status (Circuit screen)
+│   ├── pairing/                 # Google Code Scanner QR + manual 8-char code pairing + Disconnect (Circuit screen)
 │   └── privacy/                 # Privacy policy & OS permission disclosures (Circuit screen)
 ├── source/
-│   ├── health-connect/          # Health Connect SyncSource plugin & settings screen
-│   └── screen-time/             # UsageStatsManager SyncSource plugin & settings screen
-├── docs/DESIGN.md               # TRMNL Material 3 / Material 3 Expressive design guidelines
+│   ├── health-connect/          # Health Connect SyncSource plugin, collector & settings screen
+│   └── screen-time/             # UsageStatsManager SyncSource plugin, collector & settings screen
+├── docs/
+│   ├── DESIGN.md                # TRMNL Material 3 / Material 3 Expressive design guidelines
+│   ├── DEVELOPMENT.md           # Developer guide, adding new :source:* modules, and adb testing tips
+│   └── PLAY_STORE_CHECKLIST.md  # Play Console declarations, Data Safety form, and rollout checklist
 └── gradle/libs.versions.toml    # Centralized dependency & plugin versions
 ```
 
 ## Build & Toolchain
 
 Dependency and Gradle versions live in `gradle/libs.versions.toml` and `gradle/wrapper/gradle-wrapper.properties`:
-- **AGP 9.1+ built-in Kotlin**: Do NOT apply `kotlin-android` or `kotlin-kapt`. Requires Gradle `9.3.1+`. Use `kotlin.compilerOptions {}` (not `android.kotlinOptions {}`) and `android.sourceSets.kotlin {}` for custom source dirs.
-- **Compiler strictness**: `allWarningsAsErrors.set(true)` is enabled in `app/build.gradle.kts` — any Kotlin warning fails the build.
-- **Circuit + Metro codegen**: `enableCircuitCodegen.set(true)` is enabled in `app/build.gradle.kts` (uses Metro's compiler plugin; no KSP/KAPT needed).
+- **AGP 9.5+ built-in Kotlin**: Do NOT apply `kotlin-android` or `kotlin-kapt`. Use `kotlin.compilerOptions {}` (not `android.kotlinOptions {}`) and `android.sourceSets.kotlin {}` for custom source dirs.
+- **Convention plugins (`build-logic/`)**: All library modules use `companion.jvm.library`, `companion.android.library`, `companion.android.compose`, and `companion.metro`, which enforce `allWarningsAsErrors.set(true)`, Kotlinter, `generateContributionProviders.set(true)`, and `enableCircuitCodegen.set(true)` (no KSP/KAPT needed).
 
 ## Architecture Patterns
 
 ### Circuit UDF
 1. **Screens**: `@Serializable` + `@CircuitSerializable(AppScope::class)` types implementing `Screen` (with nested `@Stable`/`@Immutable` `State : CircuitUiState` and `Event : CircuitUiEvent`).
-2. **Presenters**: `@CircuitInject(MyScreen::class, AppScope::class)` with `@Inject` (or `@AssistedInject` when injecting `Navigator` / `Screen`) on a `Presenter<State>` class (or `@Composable` presenter function). Events flow up, state flows down.
+2. **Presenters**: `@CircuitInject(MyScreen::class, AppScope::class)` with `@Inject` (or `@AssistedInject` when injecting `Navigator` / `Screen`) on a `Presenter<State>` class. Events flow up, state flows down.
 3. **UI**: `@CircuitInject(MyScreen::class, AppScope::class) @Composable fun MyContent(state: MyScreen.State, modifier: Modifier = Modifier)`.
-
-```kotlin
-@CircuitInject(HomeScreen::class, AppScope::class)
-@Inject
-class HomePresenter : Presenter<HomeScreen.State> {
-    @Composable
-    override fun present(): HomeScreen.State = HomeScreen.State
-}
-
-@CircuitInject(HomeScreen::class, AppScope::class)
-@Composable
-fun HomeContent(state: HomeScreen.State, modifier: Modifier = Modifier) {
-    // Render Material 3 UI from state
-}
-```
 
 ### Metro Dependency Injection
 - **Interface bindings**: Use `@ContributesBinding(AppScope::class)` (`@Inject` is implicit since Metro 0.10.0). Implementation classes can be `internal` because `generateContributionProviders.set(true)` is enabled.
-- **Concrete classes**: Use `@Inject` constructor injection for non-contributing classes (prefer constructor injection over field injection).
-- **Binding modules**: Use `@ContributesTo(AppScope::class)` + `@BindingContainer` (`object` for `@Provides`-only, or `interface` with `companion object` when combining `@Provides` and `@Multibinds`).
+- **Pluggable `SyncSource`s**: Each `:source:*` module binds its `SyncSource` implementation with `@SingleIn(AppScope::class)` + `@ContributesIntoSet(AppScope::class, binding = binding<SyncSource>())` and provides its own Circuit `settingsScreen`. Source modules must never depend on each other or on `:feature:*`.
+- **Binding modules**: Use `@ContributesTo(AppScope::class)` + `@BindingContainer`. Avoid leaking internal library types (like `DataStore` or `Aead`) onto `:app`'s compile classpath — expose domain interfaces (`CredentialStore`, `SyncPreferencesRepository`) instead.
 - **`metrox-android`**: `AppGraph` extends `MetroAppComponentProviders` and `TRMNLCompanionApp` implements `MetroApplication` so `MetroAppComponentFactory` constructor-injects `MainActivity` via `@ActivityKey`.
-- **Qualifiers & map keys**: `@ApplicationContext` (`dev.zacsweers.metro.Qualifier`), `@ActivityKey`, and `@WorkerKey`.
+- **Qualifiers & map keys**: `@ApplicationContext` (`us.trmnl.companion.core.di`), `@ActivityKey`, and `@WorkerKey`.
 
 ### WorkManager Workers
 1. Annotate the `CoroutineWorker` class with `@AssistedInject` and inject `@ApplicationContext context: Context` and `@Assisted params: WorkerParameters`.
-2. Add a nested `@WorkerKey(MyWorker::class)`, `@ContributesIntoMap(AppScope::class, binding = binding<WorkerInstanceFactory<*>>())`, `@AssistedFactory` `Factory : WorkerInstanceFactory<MyWorker>`.
-3. Enqueue work via `WorkManager`.
+2. Add a nested `@WorkerKey(MyWorker::class)`, `@ContributesIntoMap(AppScope::class, binding = binding<WorkerInstanceFactory<*>>())`, `@AssistedFactory` `interface Factory : WorkerInstanceFactory<MyWorker>`.
+3. Enqueue work via `SyncScheduler` / `WorkManager`.
+
+### Backend API & Privacy Guardrails
+- **Strict API schemas (`wellbeing.trmnl.us`)**: Always serialize with `Json { encodeDefaults = true; explicitNulls = false }`, never include unknown keys, and enforce per-source byte limits (`4096 B` Health Connect, `2048 B` Screen Time, `1024 B` Pair).
+- **Privacy posture**: Never declare `CAMERA` (use Google Code Scanner), `QUERY_ALL_PACKAGES`, or `AD_ID`. Never upload raw package names, notification text, or store TRMNL `user_id`/`user_uuid` on Android.
 
 ## UI & Code Style
 
-- **Design System**: Follow [`docs/DESIGN.md`](docs/DESIGN.md) for all new screens, components, and overlays (Warm Paper + Obsidian Dark + TRMNL Vermilion palette, `TrmnlTheme.extendedColors`, pill buttons, `12dp`/`16dp` cards with `1dp` `outlineVariant` borders, and tabular numerals).
+- **Design System**: Follow [`docs/DESIGN.md`](docs/DESIGN.md) for all new screens, components, and overlays (Warm Paper + Obsidian Dark + TRMNL Vermilion palette, `TrmnlTheme.extendedColors`, bundled `TRMNL Sans`, pill buttons, `12dp`/`16dp` paper-well cards with `1dp` `outlineVariant` borders, and tabular numerals).
 - **Formatting**: Follow official Kotlin conventions; enforced by Kotlinter (`ktlint`).
 - **Material 3**: Always use `androidx.compose.material3.*` (never Material 2). Never hardcode colors (e.g., `Color(0xFF...)`, `Color.Red`); always use `MaterialTheme.colorScheme.*`, `TrmnlTheme.extendedColors.*`, `MaterialTheme.shapes.*`, and `MaterialTheme.typography.*`.
 
@@ -77,19 +68,17 @@ fun HomeContent(state: HomeScreen.State, modifier: Modifier = Modifier) {
 **Always run before committing:**
 ```bash
 ./gradlew formatKotlin
-./gradlew assembleDebug
+./gradlew assembleDebug testDebugUnitTest :core:model:test lintKotlin
 ```
 
-**Verification tasks:**
+**Release / R8 verification:**
 ```bash
-./gradlew lintKotlin           # Check formatting without modifying files
-./gradlew testDebugUnitTest    # Run JVM unit tests (coroutines-test + circuit-test FakeNavigator)
-./gradlew koverVerifyRelease   # Verify minimum 50% coverage on release variant
+./gradlew assembleRelease
 ```
 
-- Write unit tests for repositories and business logic covering success, error, and edge cases.
+- Write unit tests for collectors, serializers, repositories, and presenters covering success, error, and edge cases.
 - Use **Google Truth** (`Truth.assertThat(...)`) for all test assertions (avoid `org.junit.Assert.*`).
-- **Prefer Fakes over Mocks**: create lightweight fake implementations (e.g., `FakeEmailRepository`, `FakeNavigator`) instead of using mocking frameworks.
+- **Prefer Fakes over Mocks**: create lightweight fake implementations (e.g., `FakeCredentialStore`, `FakeHealthDataReader`, `FakeUsageEventReader`, `FakeNavigator`) instead of using mocking frameworks.
 
 ## GitHub CLI (`gh`) Sandbox Workaround
 
