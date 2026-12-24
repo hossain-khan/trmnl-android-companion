@@ -2,14 +2,19 @@ package us.trmnl.companion.feature.privacy
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
+import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Immutable
 import androidx.compose.ui.Modifier
@@ -26,6 +31,9 @@ import dev.zacsweers.metro.Assisted
 import dev.zacsweers.metro.AssistedFactory
 import dev.zacsweers.metro.AssistedInject
 import kotlinx.serialization.Serializable
+import us.trmnl.companion.core.ui.components.TrmnlPaperCard
+import us.trmnl.companion.core.ui.components.TrmnlStatusBanner
+import us.trmnl.companion.core.ui.theme.TrmnlTheme
 
 @Serializable
 @CircuitSerializable(AppScope::class)
@@ -68,12 +76,17 @@ fun PrivacyPolicyContent(
 ) {
     Scaffold(
         modifier = modifier.fillMaxSize(),
+        containerColor = MaterialTheme.colorScheme.background,
         topBar = {
             TopAppBar(
                 title = { Text("Privacy & Disclosures") },
+                colors =
+                    TopAppBarDefaults.topAppBarColors(
+                        containerColor = MaterialTheme.colorScheme.background,
+                    ),
                 navigationIcon = {
                     TextButton(onClick = { state.eventSink(PrivacyPolicyScreen.Event.NavigateBack) }) {
-                        Text("Back")
+                        Text("← Back")
                     }
                 },
             )
@@ -84,21 +97,68 @@ fun PrivacyPolicyContent(
                 Modifier
                     .fillMaxSize()
                     .padding(innerPadding)
-                    .padding(16.dp),
+                    .verticalScroll(rememberScrollState())
+                    .padding(horizontal = 16.dp, vertical = 12.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
-            Text(
-                text = "Privacy-First Telemetry",
-                style = MaterialTheme.typography.titleMedium,
+            TrmnlStatusBanner(
+                title = "Privacy-First Telemetry",
+                message =
+                    "No ads, no third-party analytics, and no data selling. " +
+                        "Only compact daily summaries you explicitly enable are sent to your paired TRMNL display.",
+                colors = TrmnlTheme.extendedColors.info,
             )
-            Text(
-                text =
-                    "TRMNL Companion only reads data sources you explicitly enable. " +
-                        "Compact daily summaries (< 2 KB) are pushed over HTTPS to your paired TRMNL Companion gateway " +
-                        "using a revocable device token. No ads, no third-party analytics, and no raw notification text.",
-                style = MaterialTheme.typography.bodyMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
+
+            TrmnlPaperCard {
+                Text(
+                    text = "Health Connect Access (Read-Only)",
+                    style = MaterialTheme.typography.titleMedium,
+                )
+                Spacer(modifier = Modifier.height(6.dp))
+                Text(
+                    text =
+                        "When enabled, TRMNL Companion reads only the Health Connect categories you grant " +
+                            "(Steps, Sleep stages, Heart Rate, Active Calories, Workouts, and optional HRV). " +
+                            "Data is aggregated locally on your phone into a compact daily JSON summary (< 4 KB) " +
+                            "and sent over HTTPS to your paired TRMNL Companion gateway solely to render your e-ink display. " +
+                            "Optional background read access allows periodic sync via WorkManager without opening the app.",
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
+
+            TrmnlPaperCard {
+                Text(
+                    text = "Screen Time / Usage Access",
+                    style = MaterialTheme.typography.titleMedium,
+                )
+                Spacer(modifier = Modifier.height(6.dp))
+                Text(
+                    text =
+                        "When enabled, Usage Access is used strictly to compute daily total screen time, " +
+                            "device unlock counts, and high-level app category totals (< 2 KB). " +
+                            "Notification text, window contents, and raw app histories are never collected or uploaded.",
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
+
+            TrmnlPaperCard {
+                Text(
+                    text = "Minimal Retention & Instant Deletion",
+                    style = MaterialTheme.typography.titleMedium,
+                )
+                Spacer(modifier = Modifier.height(6.dp))
+                Text(
+                    text =
+                        "Your device authenticates using an encrypted, revocable Bearer token stored with " +
+                            "Android Keystore + Google Tink — no TRMNL account ID is stored on Android. " +
+                            "The gateway keeps a rolling 30-day history of daily summaries and wipes all data " +
+                            "immediately when you disconnect or uninstall the TRMNL plugin.",
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
         }
     }
 }

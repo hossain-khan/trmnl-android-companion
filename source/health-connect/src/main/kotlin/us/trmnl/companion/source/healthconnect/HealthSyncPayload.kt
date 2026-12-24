@@ -1,0 +1,89 @@
+package us.trmnl.companion.source.healthconnect
+
+import kotlinx.serialization.ExperimentalSerializationApi
+import kotlinx.serialization.Serializable
+import kotlinx.serialization.json.Json
+import us.trmnl.companion.core.model.CompanionDefaults
+import us.trmnl.companion.core.model.SyncSourceId
+
+/**
+ * Strict request body for `POST /api/v1/health/sync` per `ANDROID_API.md`.
+ * Unset nullable fields are omitted (`explicitNulls = false`) so partial grants
+ * preserve previously synced fields via server-side COALESCE.
+ */
+@Serializable
+data class HealthSyncRequest(
+    val schemaVersion: Int = CompanionDefaults.SCHEMA_VERSION,
+    val date: String,
+    val timezone: String? = null,
+    val capturedAt: String? = null,
+    val steps: StepsPayload? = null,
+    val activeCaloriesKcal: Int? = null,
+    val sleep: SleepPayload? = null,
+    val heartRate: HeartRatePayload? = null,
+    val hrvRmssdMs: Double? = null,
+    val workouts: List<WorkoutPayload>? = null,
+)
+
+@Serializable
+data class StepsPayload(
+    val today: Int,
+    val last7Days: List<Int>? = null,
+)
+
+@Serializable
+data class SleepPayload(
+    val totalMinutes: Int,
+    val stages: SleepStagesPayload? = null,
+)
+
+@Serializable
+data class SleepStagesPayload(
+    val awake: Int,
+    val light: Int,
+    val deep: Int,
+    val rem: Int,
+)
+
+@Serializable
+data class HeartRatePayload(
+    val restingBpm: Int? = null,
+    val peakBpm: Int? = null,
+)
+
+@Serializable
+data class WorkoutPayload(
+    val type: String,
+    val durationMinutes: Int,
+    val caloriesKcal: Int? = null,
+)
+
+internal object HealthPayloadSerializer {
+    @OptIn(ExperimentalSerializationApi::class)
+    private val json =
+        Json {
+            encodeDefaults = true
+            explicitNulls = false
+        }
+
+    /**
+     * Serializes [request] and guarantees the UTF-8 payload stays within
+     * [SyncSourceId.HEALTH_CONNECT.maxPayloadBytes] (4096 B), trimming optional
+     * workouts if necessary.
+     */
+    fun encodeWithinLimit(request: HealthSyncRequest): Pair<String, Int> {
+        val maxBytes = SyncSourceId.HEALTH_CONNECT.maxPayloadBytes
+        var current = request
+        var encoded = json.encodeToString(HealthSyncRequest.serializer(), current)
+        var size = encoded.encodeToByteArray().size
+
+        while (size > maxBytes && !current.workouts.isNullOrEmpty()) {
+            val trimmed = current.workouts.dropLast(1).ifEmpty { null }
+            current = current.copy(workouts = trimmed)
+            encoded = json.encodeToString(HealthSyncRequest.serializer(), current)
+            size = encoded.encodeToByteArray().size
+        }
+
+        return encoded to size
+    }
+}

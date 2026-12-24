@@ -29,6 +29,7 @@ import us.trmnl.companion.core.model.PairingLinkParser
 import us.trmnl.companion.core.ui.theme.TRMNLCompanionAppTheme
 import us.trmnl.companion.feature.dashboard.DashboardScreen
 import us.trmnl.companion.feature.pairing.PairingScreen
+import us.trmnl.companion.feature.privacy.PrivacyPolicyScreen
 
 @ActivityKey
 @ContributesIntoMap(AppScope::class, binding = binding<Activity>())
@@ -43,6 +44,10 @@ class MainActivity(
         }
         super.onCreate(savedInstanceState)
 
+        val action = intent?.action
+        val openPrivacyFromSystem =
+            action == ACTION_SHOW_HEALTH_PERMISSIONS_RATIONALE ||
+                action == ACTION_VIEW_PERMISSION_USAGE
         val deepLinkPairing =
             intent?.dataString?.let { raw ->
                 PairingLinkParser.parseDeepLink(raw, allowHttp = BuildConfig.DEBUG)
@@ -53,18 +58,26 @@ class MainActivity(
                 CircuitCompositionLocals(circuit) {
                     val navStack = rememberSaveableNavStack(root = DashboardScreen)
                     val navigator = rememberCircuitNavigator(navStack)
+                    var handledLaunchIntent by rememberSaveable { mutableStateOf(false) }
 
-                    var handledDeepLink by rememberSaveable { mutableStateOf(false) }
+                    LaunchedEffect(deepLinkPairing, openPrivacyFromSystem, handledLaunchIntent) {
+                        if (!handledLaunchIntent) {
+                            when {
+                                openPrivacyFromSystem -> {
+                                    handledLaunchIntent = true
+                                    navigator.goTo(PrivacyPolicyScreen)
+                                }
 
-                    LaunchedEffect(deepLinkPairing, handledDeepLink) {
-                        if (deepLinkPairing != null && !handledDeepLink) {
-                            handledDeepLink = true
-                            navigator.goTo(
-                                PairingScreen(
-                                    prefilledCode = deepLinkPairing.code,
-                                    prefilledApiUrl = deepLinkPairing.apiBaseUrl,
-                                ),
-                            )
+                                deepLinkPairing != null -> {
+                                    handledLaunchIntent = true
+                                    navigator.goTo(
+                                        PairingScreen(
+                                            prefilledCode = deepLinkPairing.code,
+                                            prefilledApiUrl = deepLinkPairing.apiBaseUrl,
+                                        ),
+                                    )
+                                }
+                            }
                         }
                     }
 
@@ -83,5 +96,12 @@ class MainActivity(
                 }
             }
         }
+    }
+
+    companion object {
+        private const val ACTION_SHOW_HEALTH_PERMISSIONS_RATIONALE =
+            "androidx.health.ACTION_SHOW_PERMISSIONS_RATIONALE"
+        private const val ACTION_VIEW_PERMISSION_USAGE =
+            "android.intent.action.VIEW_PERMISSION_USAGE"
     }
 }

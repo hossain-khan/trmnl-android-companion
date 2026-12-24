@@ -13,15 +13,37 @@ import java.time.Instant
 
 @SingleIn(AppScope::class)
 @ContributesIntoSet(AppScope::class, binding = binding<SyncSource>())
-internal class HealthConnectSyncSource : SyncSource {
+internal class HealthConnectSyncSource(
+    private val reader: HealthDataReader,
+    private val collector: HealthConnectCollector,
+) : SyncSource {
     override val id: SyncSourceId = SyncSourceId.HEALTH_CONNECT
     override val displayName: String = "Health Connect"
     override val description: String = "Steps, sleep stages, heart rate, active energy, workouts & HRV."
     override val defaultIntervalHours: Long = 2L
     override val settingsScreen: Screen = HealthConnectSettingsScreen
 
-    override suspend fun checkStatus(): SourceStatus = SourceStatus.PermissionRequired
+    override suspend fun checkStatus(): SourceStatus =
+        when (reader.getAvailability()) {
+            HealthAvailability.Unavailable -> {
+                SourceStatus.Unavailable("Health Connect not supported")
+            }
 
-    override suspend fun collectSnapshot(now: Instant): CollectResult =
-        CollectResult.Skipped("Health Connect collector will be wired in Phase 2")
+            HealthAvailability.ProviderUpdateRequired -> {
+                SourceStatus.Unavailable("Install or update Health Connect")
+            }
+
+            HealthAvailability.Available -> {
+                val perms = reader.getPermissionsSnapshot()
+                val hasAnyForeground = perms.grantedPermissions.any { it in HealthConnectPermissions.FOREGROUND_PERMISSIONS }
+                val hasBackground = HealthConnectPermissions.READ_BACKGROUND in perms.grantedPermissions
+                when {
+                    !hasAnyForeground -> SourceStatus.PermissionRequired
+                    perms.supportsBackgroundRead && !hasBackground -> SourceStatus.BackgroundPermissionMissing
+                    else -> SourceStatus.Ready
+                }
+            }
+        }
+
+    override suspend fun collectSnapshot(now: Instant): CollectResult = collector.collect(now)
 }
