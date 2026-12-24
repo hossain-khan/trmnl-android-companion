@@ -25,6 +25,66 @@ Keeping this app separate from [`trmnl-android-buddy`](https://github.com/hossai
 
 ---
 
+## Screenshots
+
+Screens automatically switch between Light Mode and Dark Mode based on your GitHub theme.
+
+<table>
+  <tr>
+    <th align="center">1. Pair Display</th>
+    <th align="center">2. Dashboard</th>
+    <th align="center">3. Health Connect</th>
+    <th align="center">4. Screen Time</th>
+    <th align="center">5. Verify Payload</th>
+  </tr>
+  <tr>
+    <td align="center">
+      <picture>
+        <source media="(prefers-color-scheme: dark)" srcset="project-resources/screenshots/pixel-11-pro-2026.12.24-v0.1.0-dark/11_pairing_empty.png" />
+        <source media="(prefers-color-scheme: light)" srcset="project-resources/screenshots/pixel-11-pro-2026.12.24-v0.1.0-light/05_pairing.png" />
+        <img alt="Pair TRMNL Display screen" src="project-resources/screenshots/pixel-11-pro-2026.12.24-v0.1.0-light/05_pairing.png" width="160" />
+      </picture>
+    </td>
+    <td align="center">
+      <picture>
+        <source media="(prefers-color-scheme: dark)" srcset="project-resources/screenshots/pixel-11-pro-2026.12.24-v0.1.0-dark/01_dashboard_paired.png" />
+        <source media="(prefers-color-scheme: light)" srcset="project-resources/screenshots/pixel-11-pro-2026.12.24-v0.1.0-light/17_dashboard_synced.png" />
+        <img alt="Connected Dashboard screen" src="project-resources/screenshots/pixel-11-pro-2026.12.24-v0.1.0-light/17_dashboard_synced.png" width="160" />
+      </picture>
+    </td>
+    <td align="center">
+      <picture>
+        <source media="(prefers-color-scheme: dark)" srcset="project-resources/screenshots/pixel-11-pro-2026.12.24-v0.1.0-dark/04_health_connect_ready.png" />
+        <source media="(prefers-color-scheme: light)" srcset="project-resources/screenshots/pixel-11-pro-2026.12.24-v0.1.0-light/16_health_connect_ready.png" />
+        <img alt="Health Connect settings screen" src="project-resources/screenshots/pixel-11-pro-2026.12.24-v0.1.0-light/16_health_connect_ready.png" width="160" />
+      </picture>
+    </td>
+    <td align="center">
+      <picture>
+        <source media="(prefers-color-scheme: dark)" srcset="project-resources/screenshots/pixel-11-pro-2026.12.24-v0.1.0-dark/06_screen_time_ready.png" />
+        <source media="(prefers-color-scheme: light)" srcset="project-resources/screenshots/pixel-11-pro-2026.12.24-v0.1.0-light/13_screen_time_ready.png" />
+        <img alt="Screen Time settings screen" src="project-resources/screenshots/pixel-11-pro-2026.12.24-v0.1.0-light/13_screen_time_ready.png" width="160" />
+      </picture>
+    </td>
+    <td align="center">
+      <picture>
+        <source media="(prefers-color-scheme: dark)" srcset="project-resources/screenshots/pixel-11-pro-2026.12.24-v0.1.0-dark/05_health_connect_json.png" />
+        <source media="(prefers-color-scheme: light)" srcset="project-resources/screenshots/pixel-11-pro-2026.12.24-v0.1.0-light/12_health_connect_json.png" />
+        <img alt="Verified JSON payload preview" src="project-resources/screenshots/pixel-11-pro-2026.12.24-v0.1.0-light/12_health_connect_json.png" width="160" />
+      </picture>
+    </td>
+  </tr>
+  <tr>
+    <td align="center"><sub>Scan QR or enter 8-char code</sub></td>
+    <td align="center"><sub>Status, toggles &amp; last sync</sub></td>
+    <td align="center"><sub>Read-only wellness access</sub></td>
+    <td align="center"><sub>Categories only, no app names</sub></td>
+    <td align="center"><sub>Inspect compact JSON before sync</sub></td>
+  </tr>
+</table>
+
+---
+
 ## Architecture & Module Structure
 
 Designed around a pluggable **`SyncSource`** SPI wired via **Metro DI (`@ContributesIntoSet`)** and **Circuit UDF**: adding a new data source means adding one `:source:<name>` module with zero changes to `:core:*` or `:feature:*`.
