@@ -11,7 +11,7 @@ plugins {
 }
 
 android {
-    namespace = "dev.hossain.compose.example"
+    namespace = "us.trmnl.companion"
     compileSdk {
         version = release(libs.versions.compileSdk.get().toInt()) {
             minorApiLevel = libs.versions.compileSdkMinor.get().toInt()
@@ -19,7 +19,7 @@ android {
     }
 
     defaultConfig {
-        applicationId = "dev.hossain.compose.example"
+        applicationId = "us.trmnl.companion"
         minSdk = libs.versions.minSdk.get().toInt()
         targetSdk = libs.versions.targetSdk.get().toInt()
         versionCode = 15

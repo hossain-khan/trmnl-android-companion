@@ -1,13 +1,13 @@
 # Project Overview
 
-Android app template using Jetpack Compose, Circuit UDF (Unidirectional Data Flow), Metro DI, and optional WorkManager.
+T R M N L Companion — Android app using Jetpack Compose, Circuit UDF (Unidirectional Data Flow), Metro DI, and optional WorkManager.
 
 ## Project Structure
 
 ```
-android-compose-app-template/
-├── app/src/main/java/dev/hossain/compose/example/
-│   ├── CircuitApp.kt            # Application class (Metro graph + WorkManager config)
+TRMNLCompanion/
+├── app/src/main/java/us/trmnl/companion/
+│   ├── TRMNLCompanionApp.kt            # Application class (Metro graph + WorkManager config)
 │   ├── MainActivity.kt          # Single-activity Circuit host
 │   ├── circuit/                 # Circuit screens, presenters, and overlays
 │   │   ├── ExampleComposeEmailScreen.kt
@@ -18,8 +18,7 @@ android-compose-app-template/
 │   ├── di/                      # Metro dependency graph and binding containers
 │   ├── work/                    # WorkManager workers
 │   └── ui/theme/                # Material 3 theme, colors, typography
-├── gradle/libs.versions.toml    # Centralized dependency & plugin versions
-└── setup-project.sh             # Template customization script
+└── gradle/libs.versions.toml    # Centralized dependency & plugin versions
 ```
 
 ## Build & Toolchain
@@ -55,7 +54,7 @@ fun HomeContent(state: HomeScreen.State, modifier: Modifier = Modifier) {
 - **Interface bindings**: Use `@ContributesBinding(AppScope::class)` (`@Inject` is implicit since Metro 0.10.0). Implementation classes can be `internal` because `generateContributionProviders.set(true)` is enabled.
 - **Concrete classes**: Use `@Inject` constructor injection for non-contributing classes (prefer constructor injection over field injection).
 - **Binding modules**: Use `@ContributesTo(AppScope::class)` + `@BindingContainer` (`object` for `@Provides`-only, or `interface` with `companion object` when combining `@Provides` and `@Multibinds`).
-- **`metrox-android`**: `AppGraph` extends `MetroAppComponentProviders` and `CircuitApp` implements `MetroApplication` so `MetroAppComponentFactory` constructor-injects `MainActivity` via `@ActivityKey`.
+- **`metrox-android`**: `AppGraph` extends `MetroAppComponentProviders` and `TRMNLCompanionApp` implements `MetroApplication` so `MetroAppComponentFactory` constructor-injects `MainActivity` via `@ActivityKey`.
 - **Qualifiers & map keys**: `@ApplicationContext` (`dev.zacsweers.metro.Qualifier`), `@ActivityKey`, and `@WorkerKey`.
 
 ### WorkManager Workers
@@ -91,5 +90,5 @@ fun HomeContent(state: HomeScreen.State, modifier: Modifier = Modifier) {
 
 If `gh` fails in an agent sandbox due to remote URL parsing (especially with SSH remotes):
 ```bash
-zsh -f -c 'gh pr create --repo hossain-khan/android-compose-app-template ...'
+zsh -f -c 'gh pr create --repo hossain-khan/trmnl-android-companion ...'
 ```
