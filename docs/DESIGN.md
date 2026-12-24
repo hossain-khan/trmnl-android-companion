@@ -8,14 +8,14 @@
 
 ## 1. Visual Theme & Atmosphere
 
-TRMNL Companion should feel like the tactile, calm extension of a physical **TRMNL e-ink display** - **warm, editorial, paper-first, and unhurried**, never flashy or noisy.
+TRMNL Companion should feel like the tactile, calm extension of a physical **TRMNL e-paper display** - **warm, editorial, paper-first, and unhurried**, never flashy or noisy.
 
 - **Paper & Ink Tactility:** Light mode rests on warm archival paper tones (`#F2EFE9`, `#F6F4F0`) rather than sterile `#FFFFFF`, paired with soft charcoal ink (`#22201E`, `#3D3D3E`) instead of harsh `#000000`.
 - **Restrained Brand Energy:** Signature **TRMNL Vermilion Orange (`#F8654B`)** is reserved for primary calls to action, active focus states, and key moments of delight - never flooded across backgrounds.
 - **Editorial Clarity over Heavy Chrome:** Hierarchy comes from generous whitespace, crisp **1dp hairline dividers**, quiet tonal surface shifts ("paper wells"), and tabular numerals - not heavy drop shadows or busy gradients.
 - **Calm Dark Mode:** Dark mode uses a grounded **near-black warm obsidian scale** (`#0F0F0E` → `#161615` → `#1E1D1C` → `#282726`) with warm cream ink (`#EFEBE4`), preserving low-glare evening readability.
 - **Material 3 Expressive Motion:** Uses `MaterialExpressiveTheme` with `MotionScheme.expressive()` for tactile spring interactions (toggle switches, sync status transitions, pairing confirmation) while keeping layout structure serene and disciplined.
-- **Sync-Companion Focus (No Duplicated Data Visualization):** This app's job is to pair, grant permissions, and reliably sync compact summaries - **not** to rebuild Health Connect or Digital Wellbeing charts on Android. Charts and rich telemetry visualizations belong on the **TRMNL e-ink display** (and inside the native apps that own the data). Keep the Android UI calm, uncluttered, and focused on clear status and trust.
+- **Sync-Companion Focus (No Duplicated Data Visualization):** This app's job is to pair, grant permissions, and reliably sync compact summaries - **not** to rebuild Health Connect or Digital Wellbeing charts on Android. Charts and rich telemetry visualizations belong on the **TRMNL e-paper display** (and inside the native apps that own the data). Keep the Android UI calm, uncluttered, and focused on clear status and trust.
 
 ---
 
@@ -113,7 +113,7 @@ TRMNL's typography is defined by **airy, lighter display headings** paired with 
 ### 4.2 Cards & Paper Wells
 - **Corner Roundness:** **Gently rounded corners (`12dp` medium, `16dp` large)** - never overly bubbly (`28dp+`) on dense list cards, and never razor-sharp (`0dp`).
 - **Surface & Border:** Prefer flat **Outlined / Tonal Cards** (`surfaceContainerLowest` or `surfaceContainer`) with a **1dp hairline border** (`outlineVariant`) over elevated drop-shadow cards.
-- **Hero Status Card (Pairing Card):** Uses a `TrmnlPaperCard` (`surfaceContainerLowest` + `1dp` `outlineVariant` border) anchored with the theme-aware vector **`TrmnlDisplayIllustration`** (minimalist TRMNL e-ink display frame drawn with Compose `Canvas`), status pill, and full-width pill CTA with a leading vector icon.
+- **Hero Status Card (Pairing Card):** Uses a `TrmnlPaperCard` (`surfaceContainerLowest` + `1dp` `outlineVariant` border) anchored with the theme-aware vector **`TrmnlDisplayIllustration`** (minimalist TRMNL e-paper display frame drawn with Compose `Canvas`), status pill, and full-width pill CTA with a leading vector icon.
 - **Source Cards (`Health Connect`, `Screen Time`):** Feature a **circular tinted vector icon badge** (`TrmnlSectionIconPlate`, `42dp` circle with `20dp` icon) tinted with the source's locked section color (Dusty Rose `#D4B5A8` for Health Connect, Soft Lavender `#CDC6DD` for Screen Time, Warm Sand `#D9C3A0` for Pairing/Display, Muted Sage `#B8B7A2` for Privacy/Retention) and a Charcoal Ink (`#22201E`) icon - never raw text monograms. Tappable cards include a quiet trailing chevron (`TrmnlChevronRight`).
 - **Metric & Disclosure Rows:** Use a smaller `34dp`–`38dp` circular tinted vector icon badge (at `55%` tint alpha for dense list rows) paired with `1dp` `outlineVariant` `HorizontalDivider`s.
 - **Collapsible Debug Payload (`TrmnlCollapsiblePayloadCard`):** Never show raw JSON expanded by default. Present a quiet `"Verified · X B / Y B"` summary row that expands smoothly on tap for debugging.

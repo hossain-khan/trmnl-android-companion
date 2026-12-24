@@ -248,7 +248,7 @@ fun ScreenTimeSettingsContent(
                 Text(
                     text =
                         "TRMNL Companion uses Android Usage Access strictly to compute your daily screen time total, " +
-                            "unlock count, 7-day trend, and high-level category breakdown for your paired TRMNL e-ink display. " +
+                            "unlock count, 7-day trend, and high-level category breakdown for your paired TRMNL e-paper display. " +
                             "Individual app names, notification contents, and window titles are never uploaded.",
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,

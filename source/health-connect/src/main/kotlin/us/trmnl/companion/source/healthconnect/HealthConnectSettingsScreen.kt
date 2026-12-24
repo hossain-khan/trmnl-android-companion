@@ -323,7 +323,7 @@ fun HealthConnectSettingsContent(
                 Text(
                     text =
                         "TRMNL Companion reads only the categories you select below to build a compact daily summary " +
-                            "for your paired TRMNL e-ink display. Raw health records stay on your device.",
+                            "for your paired TRMNL e-paper display. Raw health records stay on your device.",
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )

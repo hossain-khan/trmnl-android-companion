@@ -24,21 +24,21 @@ TRMNL Companion is intentionally separated from `trmnl-android-buddy` to keep se
 - **Requested permissions (all read-only, opt-in)**:
   - `READ_STEPS`, `READ_SLEEP`, `READ_HEART_RATE`, `READ_ACTIVE_CALORIES_BURNED`, `READ_EXERCISE`, `READ_HEART_RATE_VARIABILITY`, `READ_HEALTH_DATA_IN_BACKGROUND`.
 - **Use-case explanation**:
-  > TRMNL Companion lets users optionally display a calm, daily personal wellness summary (steps, sleep stages, resting/peak heart rate, active calories, workouts, and HRV) on their paired TRMNL e-ink display. All permissions are read-only and opt-in. Raw health records are aggregated locally on-device into a compact daily JSON summary (< 4 KB) and transmitted over HTTPS using a revocable device token. Optional background read access allows periodic WorkManager refreshes without opening the app. No health data is used for advertising, analytics, or third-party sharing.
+  > TRMNL Companion lets users optionally display a calm, daily personal wellness summary (steps, sleep stages, resting/peak heart rate, active calories, workouts, and HRV) on their paired TRMNL e-paper display. All permissions are read-only and opt-in. Raw health records are aggregated locally on-device into a compact daily JSON summary (< 4 KB) and transmitted over HTTPS using a revocable device token. Optional background read access allows periodic WorkManager refreshes without opening the app. No health data is used for advertising, analytics, or third-party sharing.
 - **Demo video checklist** (record 45–60s screen recording on a real device):
   1. Launch app → show Dashboard ("Not Paired").
   2. Tap **Pair Display** → pair with QR code or 8-char code.
   3. Tap **Health Connect** → show the **Read-Only Health Disclosure** screen before tapping **Grant Health Permissions**.
   4. Grant read permissions in system Health Connect UI → show live `Granted` pills and **Preview Collected Snapshot**.
-  5. Tap **Sync Now** → show `Last synced` timestamp and the resulting TRMNL e-ink display preview.
+  5. Tap **Sync Now** → show `Last synced` timestamp and the resulting TRMNL e-paper display preview.
 
 ### B. `PACKAGE_USAGE_STATS` (Usage Access) Declaration
 - **Use-case explanation**:
-  > Usage Access is strictly opt-in and used solely to compute daily total screen time, device unlock count, 7-day rolling totals, and high-level category summaries (e.g., Social, Video, Productivity, Other) for the user's paired TRMNL e-ink display. Notification contents, window titles, and raw app histories are never collected or transmitted.
+  > Usage Access is strictly opt-in and used solely to compute daily total screen time, device unlock count, 7-day rolling totals, and high-level category summaries (e.g., Social, Video, Productivity, Other) for the user's paired TRMNL e-paper display. Notification contents, window titles, and raw app histories are never collected or transmitted.
 
 ### C. Play Console Data Safety Form
 - **Data collected (only when user pairs & enables the source)**:
-  - *Health & fitness* (Fitness info, Health info - aggregated daily totals only) → Purpose: **App functionality** (rendering user's paired e-ink display). Optional, encrypted in transit (HTTPS), not shared with third parties.
+  - *Health & fitness* (Fitness info, Health info - aggregated daily totals only) → Purpose: **App functionality** (rendering user's paired e-paper display). Optional, encrypted in transit (HTTPS), not shared with third parties.
   - *App activity* (Aggregated daily screen time totals & high-level categories only - no raw app names) → Purpose: **App functionality**. Optional, encrypted in transit (HTTPS), not shared with third parties.
 - **Data deletion**:
   - Rolling 30-day retention on `wellbeing.trmnl.us`; instant full deletion via in-portal "Delete my data" or uninstalling the TRMNL plugin; instant local credential wipe via **Disconnect This Device**.

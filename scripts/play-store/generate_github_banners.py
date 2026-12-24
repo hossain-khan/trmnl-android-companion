@@ -201,7 +201,7 @@ h1 {{
         <div class="eyebrow"><span class="dot"></span>ANDROID · OPEN SOURCE</div>
       </div>
       <h1>TRMNL Companion</h1>
-      <p class="subtitle">Privacy-first Health Connect &amp; Screen Time summaries for your TRMNL e-ink display.</p>
+      <p class="subtitle">Privacy-first Health Connect &amp; Screen Time summaries for your TRMNL e-paper display.</p>
       <div class="pills">
         <span class="pill">HEALTH CONNECT</span>
         <span class="pill">SCREEN TIME</span>
@@ -307,7 +307,7 @@ h1 {{
         <div class="eyebrow"><span class="dot"></span>TRMNL · ANDROID</div>
       </div>
       <h1>TRMNL<br/>Companion</h1>
-      <p class="subtitle">Privacy-first Health Connect &amp; Screen Time sync for your e-ink display.</p>
+      <p class="subtitle">Privacy-first Health Connect &amp; Screen Time sync for your e-paper display.</p>
       <div class="pills">
         <span class="pill">WELLNESS</span>
         <span class="pill">OPT-IN</span>

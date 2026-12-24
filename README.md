@@ -8,7 +8,7 @@
 
 [![Android CI](https://github.com/hossain-khan/trmnl-android-companion/actions/workflows/android.yml/badge.svg)](https://github.com/hossain-khan/trmnl-android-companion/actions/workflows/android.yml) [![Android Release Build](https://github.com/hossain-khan/trmnl-android-companion/actions/workflows/android-release.yml/badge.svg)](https://github.com/hossain-khan/trmnl-android-companion/actions/workflows/android-release.yml)
 
-A focused, privacy-first Android companion app that pushes opt-in, aggregated personal telemetry to **TRMNL e-ink displays** via a Cloudflare Workers 3P Native Plugin gateway ([`https://wellbeing.trmnl.us`](https://wellbeing.trmnl.us)).
+A focused, privacy-first Android companion app that pushes opt-in, aggregated personal telemetry to **TRMNL e-paper displays** via a Cloudflare Workers 3P Native Plugin gateway ([`https://wellbeing.trmnl.us`](https://wellbeing.trmnl.us)).
 
 Keeping this app separate from [`trmnl-android-buddy`](https://github.com/hossain-khan/trmnl-android-buddy) isolates sensitive Google Play permissions (`Health Connect`, `PACKAGE_USAGE_STATS`) from device management and lets any TRMNL user pair in seconds with a single-use QR code.
 

@@ -7,10 +7,10 @@ TRMNL Companion
 Privacy-first Health Connect & Screen Time summaries for your TRMNL display.
 
 ## Full Description (max 4,000 chars)
-Sync calm, daily wellness and screen time summaries from your Android phone to your TRMNL e-ink display - private by design, with minimal data retention and zero ads.
+Sync calm, daily wellness and screen time summaries from your Android phone to your TRMNL e-paper display - private by design, with minimal data retention and zero ads.
 
 BEFORE YOU INSTALL (REQUIREMENTS)
-- Requires a TRMNL e-ink display with the TRMNL Companion plugin installed.
+- Requires a TRMNL e-paper display with the TRMNL Companion plugin installed.
 - Pair quickly using a single-use QR code or 8-character code from your plugin settings. No TRMNL account password is ever entered or stored in this app.
 
 WHAT IT SYNCS (ALL OPT-IN)

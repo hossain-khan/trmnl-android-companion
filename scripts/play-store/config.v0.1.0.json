@@ -87,7 +87,7 @@
     "theme": "dark",
     "eyebrow": "TRMNL COMPANION",
     "headline": "Daily wellness, calmly synced.",
-    "subtitle": "Opt-in Health Connect and Screen Time summaries for your TRMNL e-ink display.",
+    "subtitle": "Opt-in Health Connect and Screen Time summaries for your TRMNL e-paper display.",
     "right_eyebrow": "LIGHT & DARK",
     "right_headline": "Compact. Private. Automatic.",
     "right_subtitle": "Check permissions once and keep your desk display refreshed in the background.",
@@ -135,7 +135,7 @@
       "layout": "three_phone_fan",
       "eyebrow": "TRMNL · ANDROID",
       "title": "TRMNL Companion",
-      "subtitle": "Privacy-first daily wellness sync for your e-ink display.",
+      "subtitle": "Privacy-first daily wellness sync for your e-paper display.",
       "pills": ["WELLNESS", "OPT-IN", "PRIVATE"],
       "slots": ["hc_ready", "dashboard_synced", "st_ready"],
       "crop_mode": "phone"
@@ -145,7 +145,7 @@
       "layout": "two_phone_staggered",
       "eyebrow": "TRMNL · ANDROID",
       "title": "TRMNL Companion",
-      "subtitle": "Privacy-first daily wellness sync for your e-ink display.",
+      "subtitle": "Privacy-first daily wellness sync for your e-paper display.",
       "pills": ["WELLNESS", "OPT-IN", "PRIVATE"],
       "slots": ["dashboard_synced", "dashboard_dark"],
       "crop_mode": "phone"
@@ -155,7 +155,7 @@
       "layout": "centered_spotlight",
       "eyebrow": "TRMNL · ANDROID",
       "title": "TRMNL Companion",
-      "subtitle": "Privacy-first daily wellness sync for your e-ink display.",
+      "subtitle": "Privacy-first daily wellness sync for your e-paper display.",
       "pills": ["WELLNESS", "OPT-IN", "PRIVATE"]
     }
   ]

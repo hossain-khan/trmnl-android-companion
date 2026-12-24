@@ -130,7 +130,7 @@ fun PrivacyPolicyContent(
                     "When enabled, TRMNL Companion reads only the Health Connect categories you grant " +
                         "(Steps, Sleep stages, Heart Rate, Active Calories, Workouts, and optional HRV). " +
                         "Data is aggregated locally on your phone into a compact daily JSON summary (< 4 KB) " +
-                        "and sent over HTTPS to your paired TRMNL Companion gateway solely to render your e-ink display. " +
+                        "and sent over HTTPS to your paired TRMNL Companion gateway solely to render your e-paper display. " +
                         "Optional background read access allows periodic sync via WorkManager without opening the app.",
             )
 

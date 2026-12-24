@@ -236,7 +236,7 @@ fun TrmnlStatusBanner(
 }
 
 /**
- * Minimalist vector spot illustration of a TRMNL e-ink display frame.
+ * Minimalist vector spot illustration of a TRMNL e-paper display frame.
  * Adapts automatically to Light (Warm Paper) and Dark (Obsidian) themes.
  */
 @Composable
@@ -269,7 +269,7 @@ fun TrmnlDisplayIllustration(
             cornerRadius = bezelRadius,
         )
 
-        // E-ink paper screen
+        // E-paper paper screen
         val screenSize = Size(size.width - screenInset * 2, size.height - screenInset * 2)
         drawRoundRect(
             color = screenColor,
