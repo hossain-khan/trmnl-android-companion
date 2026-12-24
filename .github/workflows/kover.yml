@@ -44,8 +44,8 @@ jobs:
         if: steps.filter.outputs.src == 'true' || github.event_name == 'push'
         uses: actions/setup-java@v6
         with:
-          java-version: '25.0.5+8.0.LTS'
-          distribution: 'temurin'
+          java-version: '21'
+          distribution: 'zulu'
 
       - name: Setup Gradle
         if: steps.filter.outputs.src == 'true' || github.event_name == 'push'

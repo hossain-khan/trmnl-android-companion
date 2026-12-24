@@ -39,8 +39,8 @@ jobs:
         if: steps.filter.outputs.src == 'true'
         uses: actions/setup-java@v6
         with:
-          java-version: '25.0.5+8.0.LTS'
-          distribution: 'temurin'
+          java-version: '21'
+          distribution: 'zulu'
 
       # Automatic gradle caching using `actions/cache@v4`
       # https://github.com/gradle/actions/tree/main/setup-gradle
