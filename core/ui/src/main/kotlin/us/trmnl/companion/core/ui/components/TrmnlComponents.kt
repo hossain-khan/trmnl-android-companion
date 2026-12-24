@@ -46,11 +46,21 @@ import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import dev.hossain.highlight.ui.CodeBlockStyle
+import dev.hossain.highlight.ui.HighlightThemeProvider
+import dev.hossain.highlight.ui.SyntaxHighlightedCode
+import dev.hossain.highlight.ui.rememberAlucardLightTheme
+import dev.hossain.highlight.ui.rememberDraculaDarkTheme
+import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonElement
 import us.trmnl.companion.core.ui.R
 import us.trmnl.companion.core.ui.theme.StatusColorTriplet
-import us.trmnl.companion.core.ui.theme.TrmnlMonoTextStyle
 import us.trmnl.companion.core.ui.theme.TrmnlTheme
 
 /**
@@ -308,8 +318,32 @@ fun TrmnlDisplayIllustration(
     }
 }
 
+private val TrmnlCodeTextStyle =
+    TextStyle(
+        fontFamily = FontFamily.Monospace,
+        fontWeight = FontWeight.Normal,
+        fontSize = 12.sp,
+        lineHeight = 18.sp,
+        letterSpacing = 0.sp,
+    )
+
+private val PrettyJson =
+    Json {
+        prettyPrint = true
+        prettyPrintIndent = "  "
+    }
+
+private fun formatJsonForDisplay(rawJson: String): String =
+    runCatching {
+        val element = PrettyJson.decodeFromString(JsonElement.serializer(), rawJson)
+        PrettyJson.encodeToString(JsonElement.serializer(), element)
+    }.getOrDefault(rawJson)
+
 /**
  * Quiet, collapsible debug payload preview card so users aren't confronted with raw JSON by default.
+ *
+ * Renders the JSON payload with `dev.hossain:compose-highlight` only while expanded so the
+ * underlying Highlight.js WebView is created lazily and destroyed on collapse or exit.
  */
 @Composable
 fun TrmnlCollapsiblePayloadCard(
@@ -319,6 +353,7 @@ fun TrmnlCollapsiblePayloadCard(
 ) {
     var expanded by remember { mutableStateOf(false) }
     val extendedColors = TrmnlTheme.extendedColors
+    val formattedPayload = remember(payloadText) { formatJsonForDisplay(payloadText) }
 
     Column(modifier = modifier.fillMaxWidth()) {
         Row(
@@ -338,7 +373,7 @@ fun TrmnlCollapsiblePayloadCard(
                     color = MaterialTheme.colorScheme.onSurface,
                 )
                 Text(
-                    text = if (expanded) "Tap to hide raw JSON payload" else "Tap to inspect raw JSON payload",
+                    text = if (expanded) "Tap to hide JSON payload" else "Tap to inspect JSON payload",
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
@@ -361,16 +396,23 @@ fun TrmnlCollapsiblePayloadCard(
         ) {
             Column {
                 Spacer(modifier = Modifier.height(6.dp))
-                Text(
-                    text = payloadText,
-                    style = TrmnlMonoTextStyle,
-                    modifier =
-                        Modifier
-                            .fillMaxWidth()
-                            .clip(MaterialTheme.shapes.small)
-                            .background(extendedColors.codePlate)
-                            .padding(12.dp),
-                )
+                HighlightThemeProvider(
+                    lightHighlightTheme = rememberAlucardLightTheme(),
+                    darkHighlightTheme = rememberDraculaDarkTheme(),
+                ) {
+                    SyntaxHighlightedCode(
+                        code = formattedPayload,
+                        language = "json",
+                        style =
+                            CodeBlockStyle.Compact.copy(
+                                shape = MaterialTheme.shapes.small,
+                                textStyle = TrmnlCodeTextStyle,
+                                fallbackBackgroundColor = extendedColors.codePlate,
+                                fallbackTextColor = MaterialTheme.colorScheme.onSurface,
+                            ),
+                        modifier = Modifier.fillMaxWidth(),
+                    )
+                }
             }
         }
     }

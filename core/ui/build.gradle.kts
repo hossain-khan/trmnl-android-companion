@@ -9,4 +9,6 @@ android {
 
 dependencies {
     api(projects.core.model)
+    implementation(libs.compose.highlight)
+    implementation(libs.kotlinx.serialization.json)
 }
