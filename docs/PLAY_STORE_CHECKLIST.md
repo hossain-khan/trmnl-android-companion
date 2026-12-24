@@ -14,7 +14,7 @@ TRMNL Companion is intentionally separated from `trmnl-android-buddy` to keep se
   - `androidx.health.ACTION_SHOW_PERMISSIONS_RATIONALE` wired to `MainActivity` → `PrivacyPolicyScreen`.
   - Mandatory Android 14+ `<activity-alias>` `ViewPermissionUsageActivity` (`VIEW_PERMISSION_USAGE` + `HEALTH_PERMISSIONS` + `START_VIEW_PERMISSION_USAGE`) wired to `PrivacyPolicyScreen`.
 - [x] **Strict payload limits**: Health Connect `<= 4096 B`, Screen Time `<= 2048 B`, Pair `<= 1024 B`, `explicitNulls = false`.
-- [x] **R8 release build verified**: `./gradlew assembleRelease` (`app-release.apk`, ~4.8 MB).
+- [x] **R8 release build verified**: `./gradlew assembleRelease` (`app-release.apk`, ~5.4 MB).
 
 ---
 
@@ -24,17 +24,17 @@ TRMNL Companion is intentionally separated from `trmnl-android-buddy` to keep se
 - **Requested permissions (all read-only, opt-in)**:
   - `READ_STEPS`, `READ_SLEEP`, `READ_HEART_RATE`, `READ_ACTIVE_CALORIES_BURNED`, `READ_EXERCISE`, `READ_HEART_RATE_VARIABILITY`, `READ_HEALTH_DATA_IN_BACKGROUND`.
 - **Use-case explanation**:
-  > TRMNL Companion lets users optionally display a calm, daily personal wellness summary (steps, sleep stages, resting/peak heart rate, active calories, workouts, and HRV) on their paired TRMNL e-paper display. All permissions are read-only and opt-in. Raw health records are aggregated locally on-device into a compact daily JSON summary (< 4 KB) and transmitted over HTTPS using a revocable device token. Optional background read access allows periodic WorkManager refreshes without opening the app. No health data is used for advertising, analytics, or third-party sharing.
-- **Demo video checklist** (record 45–60s screen recording on a real device):
-  1. Launch app → show Dashboard ("Not Paired").
-  2. Tap **Pair Display** → pair with QR code or 8-char code.
-  3. Tap **Health Connect** → show the **Read-Only Health Disclosure** screen before tapping **Grant Health Permissions**.
-  4. Grant read permissions in system Health Connect UI → show live `Granted` pills and **Preview Collected Snapshot**.
-  5. Tap **Sync Now** → show `Last synced` timestamp and the resulting TRMNL e-paper display preview.
+  > TRMNL Companion lets users optionally display a calm, daily personal wellness summary (steps, sleep stages, min/max/avg heart rate, active calories, workouts, and HRV) on their paired TRMNL e-paper display. All permissions are read-only and opt-in. Raw health records are aggregated locally on-device into a compact daily JSON summary (< 4 KB) and transmitted over HTTPS using a revocable device token. Optional background read access allows periodic WorkManager refreshes without opening the app. No health data is used for advertising, analytics, or third-party sharing.
+- **Demo video checklist** (one single 45-60s screen recording on a real device covers all declared read permissions):
+  1. Launch app -> show Dashboard ("Not Paired").
+  2. Tap **Pair Display** -> pair with QR code or 8-char code.
+  3. Tap **Health Connect** -> show the **Read-Only Health Disclosure** screen before tapping **Grant Health Permissions**.
+  4. Grant read permissions in system Health Connect UI -> show live `Granted` pills and **Verify Snapshot**.
+  5. Tap **Sync Now** -> show `Last synced` timestamp and the resulting TRMNL e-paper display preview.
 
 ### B. `PACKAGE_USAGE_STATS` (Usage Access) Declaration
 - **Use-case explanation**:
-  > Usage Access is strictly opt-in and used solely to compute daily total screen time, device unlock count, 7-day rolling totals, and high-level category summaries (e.g., Social, Video, Productivity, Other) for the user's paired TRMNL e-paper display. Notification contents, window titles, and raw app histories are never collected or transmitted.
+  > Usage Access is strictly opt-in and used solely to compute daily total screen time, device unlock count, 7-day rolling screen time and unlock trends, daily notification count (integer count only, zero text or sender info), first/last active timestamps, and best-effort high-level category summaries (e.g., Social, Video, Productivity, Other) for the user's paired TRMNL e-paper display. Notification contents, window titles, and raw app histories are never collected or transmitted.
 
 ### C. Play Console Data Safety Form
 - **Data collected (only when user pairs & enables the source)**:
@@ -48,5 +48,5 @@ TRMNL Companion is intentionally separated from `trmnl-android-buddy` to keep se
 ## 3. Pre-Rollout Steps
 
 - [ ] Host public Privacy Policy URL (e.g. `https://wellbeing.trmnl.us/docs` or repo privacy page) and enter it in Play Console **App content → Privacy policy**.
-- [ ] Configure production release signing secrets (`KEYSTORE_FILE`, `KEYSTORE_PASSWORD`, `KEY_ALIAS`) per `RELEASE.md`.
+- [ ] Configure production release signing secrets (`KEYSTORE_FILE`, `KEYSTORE_PASSWORD`, `KEY_ALIAS`) per [`keystore/RELEASE.md`](../keystore/RELEASE.md).
 - [ ] Upload signed AAB (`./gradlew bundleRelease`) to **Internal Testing** track first and verify Health Connect + Usage Access flows on a physical Android 14+ device.
