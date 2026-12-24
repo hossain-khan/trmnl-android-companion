@@ -7,15 +7,12 @@ import org.junit.Test
 import org.junit.runner.RunWith
 
 /**
- * Instrumented test, which will execute on an Android device.
- *
- * See [testing documentation](http://d.android.com/tools/testing).
+ * Verifies the installed application context uses the expected Play Store application ID.
  */
 @RunWith(AndroidJUnit4::class)
-class ExampleInstrumentedTest {
+class AppContextTest {
     @Test
-    fun useAppContext() {
-        // Context of the app under test.
+    fun appContextUsesExpectedPackageName() {
         val appContext = InstrumentationRegistry.getInstrumentation().targetContext
         assertThat(appContext.packageName).isEqualTo("ink.trmnl.android.companion")
     }
