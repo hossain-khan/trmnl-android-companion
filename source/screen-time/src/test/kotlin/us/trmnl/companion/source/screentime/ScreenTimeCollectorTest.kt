@@ -2,6 +2,7 @@ package us.trmnl.companion.source.screentime
 
 import com.google.common.truth.Truth.assertThat
 import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.jsonArray
 import kotlinx.serialization.json.jsonObject
 import org.junit.Test
 import us.trmnl.companion.core.model.CollectResult
@@ -69,6 +70,21 @@ class ScreenTimeCollectorTest {
         assertThat(success.jsonPayload).doesNotContain("null")
 
         val jsonObj = Json.parseToJsonElement(success.jsonPayload).jsonObject
+        assertThat(jsonObj.keys).containsExactly("schemaVersion", "date", "timezone", "capturedAt", "screenTime")
+        val screenTime = jsonObj.getValue("screenTime").jsonObject
+        assertThat(screenTime.keys).containsExactly(
+            "todayMinutes",
+            "unlocks",
+            "notificationsCount",
+            "last7DaysMinutes",
+            "last7DaysUnlocks",
+            "firstUnlockAt",
+            "lastActiveAt",
+            "categories",
+        )
+        for (category in screenTime.getValue("categories").jsonArray) {
+            assertThat(category.jsonObject.keys).containsExactly("name", "minutes")
+        }
         assertThat(jsonObj["schemaVersion"].toString()).isEqualTo("1")
         assertThat(jsonObj["date"].toString()).isEqualTo("\"2026-12-23\"")
         assertThat(success.jsonPayload).contains("\"todayMinutes\":84")

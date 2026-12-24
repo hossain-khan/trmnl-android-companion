@@ -100,6 +100,13 @@ internal class DefaultCompanionApiClient(
         val url = "${baseUrl.trimEnd('/')}/api/v1/pair"
         val sanitizedName = deviceName.trim().ifBlank { "Android Device" }.take(MAX_DEVICE_NAME_LENGTH)
         val request = PairRequest(code = code, deviceName = sanitizedName)
+        val byteSize = json.encodeToString(PairRequest.serializer(), request).encodeToByteArray().size
+        if (byteSize > MAX_PAIR_BYTES) {
+            return PairApiResult.Error(
+                code = "PAYLOAD_TOO_LARGE",
+                message = "Pairing request exceeds the $MAX_PAIR_BYTES-byte limit.",
+            )
+        }
 
         val response =
             try {
