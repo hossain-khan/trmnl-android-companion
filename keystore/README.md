@@ -24,7 +24,7 @@ Once configured:
 
 For example:
 
-<img width="600" alt="Screenshot 2025-11-23 at 7 45 24 PM" src="https://github.com/user-attachments/assets/e79d887e-4a56-486c-869e-4b4a42e3adaa" />
+<img width="600" src="https://github.com/user-attachments/assets/e79d887e-4a56-486c-869e-4b4a42e3adaa" />
 
 
 
@@ -35,4 +35,4 @@ Two GitHub Actions workflows are available for testing and building releases:
 1. **[android-release.yml](https://github.com/hossain-khan/android-compose-app-template/blob/main/.github/workflows/android-release.yml)**: Builds release APK on main branch pushes and GitHub releases
 2. **[test-keystore-apk-signing.yml](https://github.com/hossain-khan/android-compose-app-template/blob/main/.github/workflows/test-keystore-apk-signing.yml)**: Validates keystore configuration and APK signing
 
-See [RELEASE.md](../RELEASE.md) for details on how to setup the workflows with secrets.
+See [RELEASE.md](RELEASE.md) for details on how to setup the workflows with secrets.
