@@ -23,7 +23,10 @@ import java.util.concurrent.TimeUnit
 interface SyncScheduler {
     fun observeManualSyncRunning(): Flow<Boolean>
 
-    fun schedulePeriodicSync(intervalMinutes: Long = DEFAULT_INTERVAL_MINUTES)
+    fun schedulePeriodicSync(
+        intervalMinutes: Long = DEFAULT_INTERVAL_MINUTES,
+        replace: Boolean = false,
+    )
 
     fun triggerImmediateSync()
 
@@ -52,7 +55,10 @@ internal class WorkManagerSyncScheduler(
                 }
             }
 
-    override fun schedulePeriodicSync(intervalMinutes: Long) {
+    override fun schedulePeriodicSync(
+        intervalMinutes: Long,
+        replace: Boolean,
+    ) {
         val clampedMinutes = intervalMinutes.coerceAtLeast(SyncScheduler.MIN_INTERVAL_MINUTES)
         val request =
             PeriodicWorkRequestBuilder<CompanionSyncWorker>(
@@ -65,9 +71,15 @@ internal class WorkManagerSyncScheduler(
                     TimeUnit.MINUTES,
                 ).build()
 
+        val policy =
+            if (replace) {
+                ExistingPeriodicWorkPolicy.UPDATE
+            } else {
+                ExistingPeriodicWorkPolicy.KEEP
+            }
         workManager.enqueueUniquePeriodicWork(
             SyncScheduler.PERIODIC_WORK_NAME,
-            ExistingPeriodicWorkPolicy.KEEP,
+            policy,
             request,
         )
     }

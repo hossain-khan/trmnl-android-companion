@@ -76,6 +76,7 @@ data object ScreenTimeSettingsScreen : Screen {
     data class SnapshotPreview(
         val statusLine: String,
         val payloadText: String,
+        val summaryLine: String? = null,
     )
 
     @Immutable
@@ -134,6 +135,7 @@ class ScreenTimeSettingsPresenter(
                                     statusLine =
                                         "Verified · ${result.byteSize} B / ${SyncSourceId.SCREEN_TIME.maxPayloadBytes} B",
                                     payloadText = result.jsonPayload,
+                                    summaryLine = ScreenTimePayloadSerializer.formatSummary(result.jsonPayload),
                                 )
                         }
 
@@ -342,6 +344,17 @@ fun ScreenTimeSettingsContent(
                         )
                     }
                     state.snapshotPreview?.let { preview ->
+                        preview.summaryLine?.let { summary ->
+                            Spacer(modifier = Modifier.height(10.dp))
+                            Text(
+                                text = summary,
+                                style =
+                                    MaterialTheme.typography.bodyMedium.copy(
+                                        fontFeatureSettings = "tnum",
+                                    ),
+                                color = MaterialTheme.colorScheme.onSurface,
+                            )
+                        }
                         Spacer(modifier = Modifier.height(8.dp))
                         TrmnlCollapsiblePayloadCard(
                             statusLine = preview.statusLine,

@@ -47,16 +47,28 @@ class SyncEngineTest {
             // Second periodic run with identical hash is deduplicated
             val secondRun = engine.runSync(isManual = false, now = Instant.ofEpochMilli(6_000L))
             assertThat(secondRun).isEqualTo(
-                SyncRunOutcome.Completed(syncedCount = 0, skippedCount = 1, nextRecommendedSyncMinutes = null),
+                SyncRunOutcome.Completed(
+                    syncedCount = 0,
+                    skippedCount = 1,
+                    nextRecommendedSyncMinutes = null,
+                    unchangedCount = 1,
+                ),
             )
             assertThat(api.syncCalls).isEqualTo(1)
 
-            // Manual run bypasses dedup
+            // Manual run bypasses dedup while reporting unchanged status for UI feedback
             val manualRun = engine.runSync(isManual = true, now = Instant.ofEpochMilli(7_000L))
             assertThat(manualRun).isEqualTo(
-                SyncRunOutcome.Completed(syncedCount = 1, skippedCount = 0, nextRecommendedSyncMinutes = 60),
+                SyncRunOutcome.Completed(
+                    syncedCount = 1,
+                    skippedCount = 0,
+                    nextRecommendedSyncMinutes = 60,
+                    unchangedCount = 1,
+                ),
             )
             assertThat(api.syncCalls).isEqualTo(2)
+            assertThat(prefs.lastManualSyncSummary.first()).isEqualTo("Up to date - no new changes")
+            assertThat(prefs.syncHistory.first()).hasSize(3)
         }
 
     @Test
@@ -84,9 +96,17 @@ class SyncEngineTest {
                     setOf(enabledSource, disabledSource),
                 )
 
-            val expected = SyncRunOutcome.Completed(syncedCount = 1, skippedCount = 1, nextRecommendedSyncMinutes = 60)
-            assertThat(engine.runSync(isManual = false)).isEqualTo(expected)
-            assertThat(engine.runSync(isManual = true)).isEqualTo(expected)
+            val firstExpected =
+                SyncRunOutcome.Completed(syncedCount = 1, skippedCount = 1, nextRecommendedSyncMinutes = 60)
+            val secondExpected =
+                SyncRunOutcome.Completed(
+                    syncedCount = 1,
+                    skippedCount = 1,
+                    nextRecommendedSyncMinutes = 60,
+                    unchangedCount = 1,
+                )
+            assertThat(engine.runSync(isManual = false)).isEqualTo(firstExpected)
+            assertThat(engine.runSync(isManual = true)).isEqualTo(secondExpected)
             assertThat(enabledSource.collectionCount).isEqualTo(2)
             assertThat(disabledSource.collectionCount).isEqualTo(0)
             assertThat(api.uploadedSourceIds).containsExactly(enabledSource.id, enabledSource.id)

@@ -7,6 +7,7 @@ import us.trmnl.companion.core.model.CollectResult
 import us.trmnl.companion.core.model.PairingCredentials
 import us.trmnl.companion.core.model.SourceStatus
 import us.trmnl.companion.core.model.SourceSyncMetadata
+import us.trmnl.companion.core.model.SyncLogEntry
 import us.trmnl.companion.core.model.SyncSourceId
 import us.trmnl.companion.core.network.CompanionApiClient
 import us.trmnl.companion.core.network.PairApiResult
@@ -33,6 +34,11 @@ internal class FakeSyncPreferencesRepository(
     enabled: Set<SyncSourceId> = emptySet(),
 ) : SyncPreferencesRepository {
     private val reasonFlow = MutableStateFlow<String?>(null)
+    private val intervalFlow = MutableStateFlow(SyncScheduler.DEFAULT_INTERVAL_MINUTES)
+    private val historyFlow = MutableStateFlow<List<SyncLogEntry>>(emptyList())
+    private val alertsEnabledFlow = MutableStateFlow(false)
+    private val manualSummaryFlow = MutableStateFlow<String?>(null)
+    private val failuresFlow = MutableStateFlow<Map<SyncSourceId, Int>>(emptyMap())
     private val metaFlow =
         MutableStateFlow(
             SyncSourceId.entries.associateWith { id ->
@@ -41,8 +47,14 @@ internal class FakeSyncPreferencesRepository(
         )
 
     override val unpairedReason: Flow<String?> = reasonFlow
+    override val syncIntervalMinutes: Flow<Long> = intervalFlow
+    override val syncHistory: Flow<List<SyncLogEntry>> = historyFlow
+    override val staleSyncAlertsEnabled: Flow<Boolean> = alertsEnabledFlow
+    override val lastManualSyncSummary: Flow<String?> = manualSummaryFlow
 
     override fun observeAllMetadata(): Flow<Map<SyncSourceId, SourceSyncMetadata>> = metaFlow
+
+    override fun observeConsecutiveFailures(): Flow<Map<SyncSourceId, Int>> = failuresFlow
 
     override suspend fun setSourceEnabled(
         sourceId: SyncSourceId,
@@ -83,6 +95,29 @@ internal class FakeSyncPreferencesRepository(
     override suspend fun setUnpairedReason(reason: String?) {
         reasonFlow.value = reason
     }
+
+    override suspend fun setSyncIntervalMinutes(minutes: Long) {
+        intervalFlow.value = minutes
+    }
+
+    override suspend fun appendSyncLog(entry: SyncLogEntry) {
+        historyFlow.value =
+            (listOf(entry) + historyFlow.value).take(SyncPreferencesRepository.MAX_SYNC_HISTORY_ENTRIES)
+    }
+
+    override suspend fun clearSyncHistory() {
+        historyFlow.value = emptyList()
+        manualSummaryFlow.value = null
+        failuresFlow.value = emptyMap()
+    }
+
+    override suspend fun setStaleSyncAlertsEnabled(enabled: Boolean) {
+        alertsEnabledFlow.value = enabled
+    }
+
+    override suspend fun setLastManualSyncSummary(summary: String?) {
+        manualSummaryFlow.value = summary
+    }
 }
 
 internal class FakeCompanionApiClient(
@@ -113,12 +148,28 @@ internal class FakeSyncScheduler : SyncScheduler {
 
     override fun observeManualSyncRunning(): Flow<Boolean> = MutableStateFlow(false)
 
-    override fun schedulePeriodicSync(intervalMinutes: Long) = Unit
+    override fun schedulePeriodicSync(
+        intervalMinutes: Long,
+        replace: Boolean,
+    ) = Unit
 
     override fun triggerImmediateSync() = Unit
 
     override fun cancelAll() {
         cancelled = true
+    }
+}
+
+internal class FakeStaleSyncNotifier : StaleSyncNotifier {
+    var evaluateCalls = 0
+    var cleared = false
+
+    override suspend fun evaluateAndNotify(now: Instant) {
+        evaluateCalls++
+    }
+
+    override fun clearNotification() {
+        cleared = true
     }
 }
 

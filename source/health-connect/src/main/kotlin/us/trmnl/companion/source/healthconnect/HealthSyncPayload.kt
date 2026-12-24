@@ -77,6 +77,8 @@ internal object HealthPayloadSerializer {
             explicitNulls = false
         }
 
+    private val decodeJson = Json { ignoreUnknownKeys = true }
+
     /**
      * Serializes [request] and guarantees the UTF-8 payload stays within
      * [SyncSourceId.HEALTH_CONNECT.maxPayloadBytes] (4096 B), trimming optional
@@ -102,5 +104,35 @@ internal object HealthPayloadSerializer {
             byteSize = size,
             contentHash = ContentHasher.sha256Hex(summary),
         )
+    }
+
+    /**
+     * Formats a concise plain-language summary from a serialized [HealthSyncRequest] payload,
+     * omitting absent optional metrics.
+     */
+    fun formatSummary(jsonPayload: String): String? {
+        val request =
+            runCatching {
+                decodeJson.decodeFromString(HealthSyncRequest.serializer(), jsonPayload)
+            }.getOrNull() ?: return null
+        val parts =
+            buildList {
+                request.steps?.today?.let { add("%,d steps".format(it)) }
+                request.activeCaloriesKcal?.let { add("%,d kcal".format(it)) }
+                request.sleep?.totalMinutes?.let { minutes ->
+                    val hours = minutes / 60
+                    val rem = minutes % 60
+                    add(if (hours > 0) "${hours}h ${rem}m sleep" else "${rem}m sleep")
+                }
+                request.heartRate?.let { hr ->
+                    val bpm = hr.restingBpm ?: hr.avgBpm
+                    if (bpm != null) add("$bpm bpm")
+                }
+                request.hrvRmssdMs?.let { add("%.0f ms HRV".format(it)) }
+                request.workouts?.size?.takeIf { it > 0 }?.let { count ->
+                    add(if (count == 1) "1 workout" else "$count workouts")
+                }
+            }
+        return parts.takeIf { it.isNotEmpty() }?.joinToString(" · ")
     }
 }

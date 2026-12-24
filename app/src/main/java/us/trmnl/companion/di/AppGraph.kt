@@ -9,15 +9,19 @@ import dev.zacsweers.metro.DependencyGraph
 import dev.zacsweers.metro.Provides
 import dev.zacsweers.metrox.android.MetroAppComponentProviders
 import us.trmnl.companion.core.di.ApplicationContext
+import us.trmnl.companion.core.security.CredentialStore
+import us.trmnl.companion.core.sync.SyncScheduler
 
 /**
- * Root Metro dependency graph for [AppScope], exposing Circuit and WorkManager entry points.
+ * Root Metro dependency graph for [AppScope], exposing Circuit, WorkManager, and sync entry points.
  */
 @DependencyGraph(scope = AppScope::class)
 interface AppGraph : MetroAppComponentProviders {
     val circuit: Circuit
     val workManager: WorkManager
     val workerFactory: WorkerFactory
+    val credentialStore: CredentialStore
+    val syncScheduler: SyncScheduler
 
     @Provides
     fun providesWorkManager(

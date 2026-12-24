@@ -113,7 +113,13 @@ class CompanionSyncWorkerTest {
                     appContext: Context,
                     workerClassName: String,
                     workerParameters: WorkerParameters,
-                ): ListenableWorker = CompanionSyncWorker(appContext, workerParameters, engine)
+                ): ListenableWorker =
+                    CompanionSyncWorker(
+                        appContext,
+                        workerParameters,
+                        engine,
+                        FakeStaleSyncNotifier(),
+                    )
             }
 
         return TestListenableWorkerBuilder<CompanionSyncWorker>(RuntimeEnvironment.getApplication(), inputData = input)
