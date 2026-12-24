@@ -3,10 +3,12 @@ package us.trmnl.companion.source.healthconnect
 import android.content.Context
 import androidx.health.connect.client.HealthConnectClient
 import androidx.health.connect.client.HealthConnectFeatures
+import androidx.health.connect.client.aggregate.AggregationResult
 import androidx.health.connect.client.records.ActiveCaloriesBurnedRecord
 import androidx.health.connect.client.records.ExerciseSessionRecord
 import androidx.health.connect.client.records.HeartRateRecord
 import androidx.health.connect.client.records.HeartRateVariabilityRmssdRecord
+import androidx.health.connect.client.records.Record
 import androidx.health.connect.client.records.SleepSessionRecord
 import androidx.health.connect.client.records.StepsRecord
 import androidx.health.connect.client.request.AggregateRequest
@@ -14,7 +16,9 @@ import androidx.health.connect.client.request.ReadRecordsRequest
 import androidx.health.connect.client.time.TimeRangeFilter
 import dev.zacsweers.metro.AppScope
 import dev.zacsweers.metro.ContributesBinding
+import dev.zacsweers.metro.Inject
 import dev.zacsweers.metro.SingleIn
+import kotlinx.coroutines.CancellationException
 import us.trmnl.companion.core.di.ApplicationContext
 import java.time.Duration
 import java.time.Instant
@@ -73,21 +77,54 @@ interface HealthDataReader {
     ): List<WorkoutPayload>
 }
 
+internal interface HealthRecordClient {
+    suspend fun getGrantedPermissions(): Set<String>
+
+    fun supportsBackgroundRead(): Boolean
+
+    suspend fun aggregate(request: AggregateRequest): AggregationResult
+
+    suspend fun <T : Record> readRecords(request: ReadRecordsRequest<T>): List<T>
+}
+
+private class PlatformHealthRecordClient(
+    private val client: HealthConnectClient,
+) : HealthRecordClient {
+    override suspend fun getGrantedPermissions(): Set<String> = client.permissionController.getGrantedPermissions()
+
+    override fun supportsBackgroundRead(): Boolean =
+        client.features.getFeatureStatus(HealthConnectFeatures.FEATURE_READ_HEALTH_DATA_IN_BACKGROUND) ==
+            HealthConnectFeatures.FEATURE_STATUS_AVAILABLE
+
+    override suspend fun aggregate(request: AggregateRequest): AggregationResult = client.aggregate(request)
+
+    override suspend fun <T : Record> readRecords(request: ReadRecordsRequest<T>): List<T> = client.readRecords(request).records
+}
+
 @SingleIn(AppScope::class)
 @ContributesBinding(AppScope::class)
 internal class AndroidHealthDataReader(
-    @ApplicationContext private val context: Context,
+    private val sdkStatus: () -> Int,
+    private val createClient: () -> HealthRecordClient,
 ) : HealthDataReader {
+    @Inject
+    constructor(
+        @ApplicationContext context: Context,
+    ) : this(
+        sdkStatus = { HealthConnectClient.getSdkStatus(context) },
+        createClient = { PlatformHealthRecordClient(HealthConnectClient.getOrCreate(context)) },
+    )
+
     override fun getAvailability(): HealthAvailability =
-        when (HealthConnectClient.getSdkStatus(context)) {
+        when (sdkStatus()) {
             HealthConnectClient.SDK_AVAILABLE -> HealthAvailability.Available
             HealthConnectClient.SDK_UNAVAILABLE_PROVIDER_UPDATE_REQUIRED -> HealthAvailability.ProviderUpdateRequired
             else -> HealthAvailability.Unavailable
         }
 
-    private fun clientOrNull(): HealthConnectClient? =
+    private fun clientOrNull(): HealthRecordClient? =
         if (getAvailability() == HealthAvailability.Available) {
-            HealthConnectClient.getOrCreate(context)
+            createClient()
         } else {
             null
         }
@@ -98,12 +135,15 @@ internal class AndroidHealthDataReader(
                 grantedPermissions = emptySet(),
                 supportsBackgroundRead = false,
             )
-        val granted = runCatching { client.permissionController.getGrantedPermissions() }.getOrDefault(emptySet())
-        val supportsBg =
-            runCatching {
-                client.features.getFeatureStatus(HealthConnectFeatures.FEATURE_READ_HEALTH_DATA_IN_BACKGROUND) ==
-                    HealthConnectFeatures.FEATURE_STATUS_AVAILABLE
-            }.getOrDefault(false)
+        val granted =
+            try {
+                client.getGrantedPermissions()
+            } catch (e: CancellationException) {
+                throw e
+            } catch (_: Exception) {
+                emptySet()
+            }
+        val supportsBg = runCatching { client.supportsBackgroundRead() }.getOrDefault(false)
         return HealthPermissionsSnapshot(
             grantedPermissions = granted,
             supportsBackgroundRead = supportsBg,
@@ -149,13 +189,12 @@ internal class AndroidHealthDataReader(
     ): SleepPayload? {
         val client = clientOrNull() ?: return null
         val records =
-            client
-                .readRecords(
-                    ReadRecordsRequest(
-                        recordType = SleepSessionRecord::class,
-                        timeRangeFilter = TimeRangeFilter.between(start, end),
-                    ),
-                ).records
+            client.readRecords(
+                ReadRecordsRequest(
+                    recordType = SleepSessionRecord::class,
+                    timeRangeFilter = TimeRangeFilter.between(start, end),
+                ),
+            )
         if (records.isEmpty()) return null
 
         var totalMinutes = 0
@@ -247,13 +286,12 @@ internal class AndroidHealthDataReader(
     ): Double? {
         val client = clientOrNull() ?: return null
         val records =
-            client
-                .readRecords(
-                    ReadRecordsRequest(
-                        recordType = HeartRateVariabilityRmssdRecord::class,
-                        timeRangeFilter = TimeRangeFilter.between(start, end),
-                    ),
-                ).records
+            client.readRecords(
+                ReadRecordsRequest(
+                    recordType = HeartRateVariabilityRmssdRecord::class,
+                    timeRangeFilter = TimeRangeFilter.between(start, end),
+                ),
+            )
         val latest = records.maxByOrNull { it.time } ?: return null
         val clamped = latest.heartRateVariabilityMillis.coerceIn(0.0, MAX_HRV_MS)
         return (clamped * 10.0).roundToInt() / 10.0
@@ -265,13 +303,12 @@ internal class AndroidHealthDataReader(
     ): List<WorkoutPayload> {
         val client = clientOrNull() ?: return emptyList()
         val records =
-            client
-                .readRecords(
-                    ReadRecordsRequest(
-                        recordType = ExerciseSessionRecord::class,
-                        timeRangeFilter = TimeRangeFilter.between(start, end),
-                    ),
-                ).records
+            client.readRecords(
+                ReadRecordsRequest(
+                    recordType = ExerciseSessionRecord::class,
+                    timeRangeFilter = TimeRangeFilter.between(start, end),
+                ),
+            )
         return records
             .sortedByDescending { it.endTime }
             .take(MAX_WORKOUTS)
