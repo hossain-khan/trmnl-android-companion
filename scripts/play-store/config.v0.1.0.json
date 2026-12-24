@@ -68,7 +68,7 @@
     }
   },
   "crop": {
-    "phone": { "top": 0.068, "bottom": 0.028 },
+    "phone": { "top": 0.055, "bottom": 0.020 },
     "tablet": { "top": 0.032, "bottom": 0.024 },
     "tablet_fullscreen": { "top": 0.0, "bottom": 0.0 }
   },
