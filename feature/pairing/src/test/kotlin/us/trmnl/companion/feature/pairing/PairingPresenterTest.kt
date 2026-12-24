@@ -194,6 +194,8 @@ class PairingPresenterTest {
         var periodicScheduled = false
         var cancelled = false
 
+        override fun observeManualSyncRunning(): Flow<Boolean> = MutableStateFlow(false)
+
         override fun schedulePeriodicSync(intervalMinutes: Long) {
             periodicScheduled = true
         }

@@ -29,6 +29,7 @@ import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -48,9 +49,11 @@ import dev.zacsweers.metro.AppScope
 import dev.zacsweers.metro.Assisted
 import dev.zacsweers.metro.AssistedFactory
 import dev.zacsweers.metro.AssistedInject
+import kotlinx.coroutines.launch
 import kotlinx.serialization.Serializable
 import us.trmnl.companion.core.model.CollectResult
 import us.trmnl.companion.core.model.SyncSourceId
+import us.trmnl.companion.core.sync.SyncPreferencesRepository
 import us.trmnl.companion.core.ui.components.TrmnlBackIconButton
 import us.trmnl.companion.core.ui.components.TrmnlCollapsiblePayloadCard
 import us.trmnl.companion.core.ui.components.TrmnlPaperCard
@@ -92,12 +95,14 @@ class ScreenTimeSettingsPresenter(
     @Assisted private val navigator: Navigator,
     private val reader: UsageEventReader,
     private val collector: ScreenTimeCollector,
+    private val syncPreferences: SyncPreferencesRepository,
 ) : Presenter<ScreenTimeSettingsScreen.State> {
     @Composable
     override fun present(): ScreenTimeSettingsScreen.State {
         var hasUsageAccess by remember { mutableStateOf(reader.hasUsageAccessPermission()) }
         var snapshotPreview by remember { mutableStateOf<ScreenTimeSettingsScreen.SnapshotPreview?>(null) }
         var snapshotError by remember { mutableStateOf<String?>(null) }
+        val scope = rememberCoroutineScope()
 
         return ScreenTimeSettingsScreen.State(
             hasUsageAccess = hasUsageAccess,
@@ -106,7 +111,13 @@ class ScreenTimeSettingsPresenter(
         ) { event ->
             when (event) {
                 ScreenTimeSettingsScreen.Event.RefreshPermission -> {
-                    hasUsageAccess = reader.hasUsageAccessPermission()
+                    val nowGranted = reader.hasUsageAccessPermission()
+                    if (!hasUsageAccess && nowGranted) {
+                        scope.launch {
+                            syncPreferences.setSourceEnabled(SyncSourceId.SCREEN_TIME, true)
+                        }
+                    }
+                    hasUsageAccess = nowGranted
                 }
 
                 ScreenTimeSettingsScreen.Event.TestSnapshot -> {

@@ -112,6 +112,8 @@ class DashboardPresenterTest {
     private class FakeSyncScheduler : SyncScheduler {
         var immediateSyncCount = 0
 
+        override fun observeManualSyncRunning(): Flow<Boolean> = MutableStateFlow(false)
+
         override fun schedulePeriodicSync(intervalMinutes: Long) = Unit
 
         override fun triggerImmediateSync() {

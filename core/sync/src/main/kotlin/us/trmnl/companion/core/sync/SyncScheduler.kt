@@ -3,17 +3,23 @@ package us.trmnl.companion.core.sync
 import androidx.work.BackoffPolicy
 import androidx.work.Constraints
 import androidx.work.ExistingPeriodicWorkPolicy
+import androidx.work.ExistingWorkPolicy
 import androidx.work.NetworkType
 import androidx.work.OneTimeWorkRequestBuilder
 import androidx.work.PeriodicWorkRequestBuilder
+import androidx.work.WorkInfo
 import androidx.work.WorkManager
 import androidx.work.workDataOf
 import dev.zacsweers.metro.AppScope
 import dev.zacsweers.metro.ContributesBinding
 import dev.zacsweers.metro.SingleIn
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.map
 import java.util.concurrent.TimeUnit
 
 interface SyncScheduler {
+    fun observeManualSyncRunning(): Flow<Boolean>
+
     fun schedulePeriodicSync(intervalMinutes: Long = DEFAULT_INTERVAL_MINUTES)
 
     fun triggerImmediateSync()
@@ -25,6 +31,7 @@ interface SyncScheduler {
         const val MIN_INTERVAL_MINUTES = 15L
         const val INITIAL_BACKOFF_MINUTES = 5L
         const val PERIODIC_WORK_NAME = "companion_periodic_sync"
+        const val MANUAL_WORK_NAME = "companion_manual_sync"
     }
 }
 
@@ -33,6 +40,15 @@ interface SyncScheduler {
 internal class WorkManagerSyncScheduler(
     private val workManager: WorkManager,
 ) : SyncScheduler {
+    override fun observeManualSyncRunning(): Flow<Boolean> =
+        workManager
+            .getWorkInfosForUniqueWorkFlow(SyncScheduler.MANUAL_WORK_NAME)
+            .map { infos ->
+                infos.any { info ->
+                    info.state == WorkInfo.State.ENQUEUED || info.state == WorkInfo.State.RUNNING
+                }
+            }
+
     override fun schedulePeriodicSync(intervalMinutes: Long) {
         val clampedMinutes = intervalMinutes.coerceAtLeast(SyncScheduler.MIN_INTERVAL_MINUTES)
         val request =
@@ -63,11 +79,16 @@ internal class WorkManagerSyncScheduler(
                     SyncScheduler.INITIAL_BACKOFF_MINUTES,
                     TimeUnit.MINUTES,
                 ).build()
-        workManager.enqueue(request)
+        workManager.enqueueUniqueWork(
+            SyncScheduler.MANUAL_WORK_NAME,
+            ExistingWorkPolicy.KEEP,
+            request,
+        )
     }
 
     override fun cancelAll() {
         workManager.cancelUniqueWork(SyncScheduler.PERIODIC_WORK_NAME)
+        workManager.cancelUniqueWork(SyncScheduler.MANUAL_WORK_NAME)
     }
 
     private fun connectedConstraints(): Constraints =

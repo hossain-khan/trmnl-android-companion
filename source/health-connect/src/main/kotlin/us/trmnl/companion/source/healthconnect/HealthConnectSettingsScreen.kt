@@ -50,6 +50,7 @@ import kotlinx.coroutines.launch
 import kotlinx.serialization.Serializable
 import us.trmnl.companion.core.model.CollectResult
 import us.trmnl.companion.core.model.SyncSourceId
+import us.trmnl.companion.core.sync.SyncPreferencesRepository
 import us.trmnl.companion.core.ui.components.TrmnlBackIconButton
 import us.trmnl.companion.core.ui.components.TrmnlCollapsiblePayloadCard
 import us.trmnl.companion.core.ui.components.TrmnlPaperCard
@@ -102,11 +103,13 @@ class HealthConnectSettingsPresenter(
     @Assisted private val navigator: Navigator,
     private val reader: HealthDataReader,
     private val collector: HealthConnectCollector,
+    private val syncPreferences: SyncPreferencesRepository,
 ) : Presenter<HealthConnectSettingsScreen.State> {
     @Composable
     override fun present(): HealthConnectSettingsScreen.State {
         val availability = remember { reader.getAvailability() }
         var refreshTrigger by remember { mutableIntStateOf(0) }
+        var hadForegroundPermission by remember { mutableStateOf<Boolean?>(null) }
         var snapshot by remember {
             mutableStateOf(HealthPermissionsSnapshot(emptySet(), supportsBackgroundRead = false))
         }
@@ -115,7 +118,14 @@ class HealthConnectSettingsPresenter(
         val scope = rememberCoroutineScope()
 
         LaunchedEffect(refreshTrigger) {
-            snapshot = reader.getPermissionsSnapshot()
+            val latest = reader.getPermissionsSnapshot()
+            val nowHasForeground =
+                latest.grantedPermissions.any { it in HealthConnectPermissions.FOREGROUND_PERMISSIONS }
+            if (hadForegroundPermission == false && nowHasForeground) {
+                syncPreferences.setSourceEnabled(SyncSourceId.HEALTH_CONNECT, true)
+            }
+            hadForegroundPermission = nowHasForeground
+            snapshot = latest
         }
 
         val granted = snapshot.grantedPermissions
@@ -278,7 +288,7 @@ fun HealthConnectSettingsContent(
                 TrmnlStatusBanner(
                     title = "Foreground Sync Only",
                     message =
-                        "Grant optional background read access so WorkManager can refresh your TRMNL display automatically.",
+                        "Grant optional background read access so your TRMNL display can refresh automatically in the background.",
                     colors = extendedColors.warning,
                 )
             }

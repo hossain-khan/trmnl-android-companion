@@ -231,6 +231,8 @@ class SyncEngineTest {
     private class FakeSyncScheduler : SyncScheduler {
         var cancelled = false
 
+        override fun observeManualSyncRunning(): Flow<Boolean> = MutableStateFlow(false)
+
         override fun schedulePeriodicSync(intervalMinutes: Long) = Unit
 
         override fun triggerImmediateSync() = Unit

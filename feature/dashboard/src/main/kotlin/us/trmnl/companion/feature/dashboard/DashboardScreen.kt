@@ -15,12 +15,15 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.Button
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.SnackbarHost
+import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
@@ -28,9 +31,11 @@ import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.Immutable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -96,6 +101,8 @@ data object DashboardScreen : Screen {
     data class State(
         val pairingState: PairingState,
         val unpairedReason: String?,
+        val isSyncing: Boolean,
+        val syncMessage: String?,
         val sources: List<SourceItem>,
         val eventSink: (Event) -> Unit,
     ) : CircuitUiState
@@ -106,6 +113,8 @@ data object DashboardScreen : Screen {
         data object OpenPrivacy : Event
 
         data object TriggerSyncNow : Event
+
+        data object DismissSyncMessage : Event
 
         data object RefreshStatuses : Event
 
@@ -133,8 +142,25 @@ class DashboardPresenter(
         val credentials by credentialStore.credentials.collectAsState(initial = null)
         val unpairedReason by syncPreferences.unpairedReason.collectAsState(initial = null)
         val metadataMap by syncPreferences.observeAllMetadata().collectAsState(initial = emptyMap())
+        val isSyncing by syncScheduler.observeManualSyncRunning().collectAsState(initial = false)
         var refreshTrigger by remember { mutableIntStateOf(0) }
+        var wasSyncing by remember { mutableStateOf(false) }
+        var syncMessage by remember { mutableStateOf<String?>(null) }
         val scope = rememberCoroutineScope()
+
+        LaunchedEffect(isSyncing, metadataMap) {
+            if (wasSyncing && !isSyncing) {
+                val hasEnabledError = metadataMap.values.any { it.enabled && it.lastError != null }
+                val hasAnyEnabled = metadataMap.values.any { it.enabled }
+                syncMessage =
+                    when {
+                        hasEnabledError -> "Sync finished with an error. Check source details."
+                        !hasAnyEnabled -> "Enable a data source to sync."
+                        else -> "Synced to TRMNL display"
+                    }
+            }
+            wasSyncing = isSyncing
+        }
 
         val pairingState =
             remember(credentials, unpairedReason) {
@@ -179,6 +205,8 @@ class DashboardPresenter(
         return DashboardScreen.State(
             pairingState = pairingState,
             unpairedReason = unpairedReason,
+            isSyncing = isSyncing,
+            syncMessage = syncMessage,
             sources = sourceItems,
         ) { event ->
             when (event) {
@@ -191,7 +219,12 @@ class DashboardPresenter(
                 }
 
                 DashboardScreen.Event.TriggerSyncNow -> {
+                    syncMessage = null
                     syncScheduler.triggerImmediateSync()
+                }
+
+                DashboardScreen.Event.DismissSyncMessage -> {
+                    syncMessage = null
                 }
 
                 DashboardScreen.Event.RefreshStatuses -> {
@@ -237,6 +270,13 @@ fun DashboardContent(
 ) {
     val extendedColors = TrmnlTheme.extendedColors
     val lifecycleOwner = LocalLifecycleOwner.current
+    val snackbarHostState = remember { SnackbarHostState() }
+
+    LaunchedEffect(state.syncMessage) {
+        val message = state.syncMessage ?: return@LaunchedEffect
+        snackbarHostState.showSnackbar(message)
+        state.eventSink(DashboardScreen.Event.DismissSyncMessage)
+    }
 
     DisposableEffect(lifecycleOwner) {
         val observer =
@@ -252,6 +292,7 @@ fun DashboardContent(
     Scaffold(
         modifier = modifier.fillMaxSize(),
         containerColor = MaterialTheme.colorScheme.background,
+        snackbarHost = { SnackbarHost(hostState = snackbarHostState) },
         topBar = {
             TopAppBar(
                 title = { Text("TRMNL Companion") },
@@ -292,6 +333,7 @@ fun DashboardContent(
             item(key = "pairing_card") {
                 PairingStatusCard(
                     pairingState = state.pairingState,
+                    isSyncing = state.isSyncing,
                     onOpenPairing = { state.eventSink(DashboardScreen.Event.OpenPairing) },
                     onSyncNow = { state.eventSink(DashboardScreen.Event.TriggerSyncNow) },
                 )
@@ -322,6 +364,7 @@ fun DashboardContent(
 @Composable
 private fun PairingStatusCard(
     pairingState: PairingState,
+    isSyncing: Boolean,
     onOpenPairing: () -> Unit,
     onSyncNow: () -> Unit,
 ) {
@@ -397,16 +440,27 @@ private fun PairingStatusCard(
                 ) {
                     Button(
                         onClick = onSyncNow,
+                        enabled = !isSyncing,
                         shape = CircleShape,
                         modifier = Modifier.weight(1f),
                     ) {
-                        Icon(
-                            painter = painterResource(UiR.drawable.ic_sync),
-                            contentDescription = null,
-                            modifier = Modifier.size(18.dp),
-                        )
-                        Spacer(modifier = Modifier.width(8.dp))
-                        Text("Sync Now")
+                        if (isSyncing) {
+                            CircularProgressIndicator(
+                                modifier = Modifier.size(18.dp),
+                                strokeWidth = 2.dp,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
+                            Spacer(modifier = Modifier.width(8.dp))
+                            Text("Syncing…")
+                        } else {
+                            Icon(
+                                painter = painterResource(UiR.drawable.ic_sync),
+                                contentDescription = null,
+                                modifier = Modifier.size(18.dp),
+                            )
+                            Spacer(modifier = Modifier.width(8.dp))
+                            Text("Sync Now")
+                        }
                     }
                     OutlinedButton(
                         onClick = onOpenPairing,
