@@ -121,7 +121,7 @@ internal class AndroidStaleSyncNotifier(
         val notification =
             NotificationCompat
                 .Builder(context, StaleSyncNotifier.CHANNEL_ID)
-                .setSmallIcon(android.R.drawable.stat_notify_sync)
+                .setSmallIcon(R.drawable.ic_stat_trmnl)
                 .setContentTitle("TRMNL sync needs attention")
                 .setContentText(message)
                 .setStyle(NotificationCompat.BigTextStyle().bigText(message))
