@@ -18,6 +18,7 @@ import dev.zacsweers.metro.AppScope
 import dev.zacsweers.metro.ContributesBinding
 import dev.zacsweers.metro.Inject
 import dev.zacsweers.metro.SingleIn
+import kotlinx.coroutines.CancellationException
 import us.trmnl.companion.core.di.ApplicationContext
 import java.time.Duration
 import java.time.Instant
@@ -134,7 +135,14 @@ internal class AndroidHealthDataReader(
                 grantedPermissions = emptySet(),
                 supportsBackgroundRead = false,
             )
-        val granted = runCatching { client.getGrantedPermissions() }.getOrDefault(emptySet())
+        val granted =
+            try {
+                client.getGrantedPermissions()
+            } catch (e: CancellationException) {
+                throw e
+            } catch (_: Exception) {
+                emptySet()
+            }
         val supportsBg = runCatching { client.supportsBackgroundRead() }.getOrDefault(false)
         return HealthPermissionsSnapshot(
             grantedPermissions = granted,

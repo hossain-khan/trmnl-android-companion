@@ -92,7 +92,9 @@ private class AndroidUsageEventPlatform(
         return sequence {
             val event = UsageEvents.Event()
             while (usageEvents.getNextEvent(event)) {
-                yield(PlatformUsageEvent(event.packageName, event.timeStamp, event.eventType))
+                if (mapUsageEventType(event.eventType) != null) {
+                    yield(PlatformUsageEvent(event.packageName, event.timeStamp, event.eventType))
+                }
             }
         }
     }
@@ -120,7 +122,7 @@ internal class AndroidUsageEventReader(
             .queryEvents(startMs, endMs)
             .orEmpty()
             .mapNotNull { event ->
-                val mappedType = mapEventType(event.eventType) ?: return@mapNotNull null
+                val mappedType = mapUsageEventType(event.eventType) ?: return@mapNotNull null
                 UsageEventRecord(event.packageName.orEmpty(), event.timestampMs, mappedType)
             }.toList()
 
@@ -141,32 +143,32 @@ internal class AndroidUsageEventReader(
         }
     }
 
-    @Suppress("DEPRECATION")
-    private fun mapEventType(eventType: Int): UsageEventType? =
-        when (eventType) {
-            UsageEvents.Event.ACTIVITY_RESUMED,
-            UsageEvents.Event.MOVE_TO_FOREGROUND,
-            -> UsageEventType.ACTIVITY_RESUMED
-
-            UsageEvents.Event.ACTIVITY_PAUSED,
-            UsageEvents.Event.MOVE_TO_BACKGROUND,
-            -> UsageEventType.ACTIVITY_PAUSED
-
-            UsageEvents.Event.SCREEN_INTERACTIVE -> UsageEventType.SCREEN_INTERACTIVE
-
-            UsageEvents.Event.SCREEN_NON_INTERACTIVE -> UsageEventType.SCREEN_NON_INTERACTIVE
-
-            UsageEvents.Event.KEYGUARD_HIDDEN -> UsageEventType.KEYGUARD_HIDDEN
-
-            EVENT_NOTIFICATION_INTERRUPTION -> UsageEventType.NOTIFICATION_INTERRUPTION
-
-            else -> null
-        }
-
     companion object {
         const val CATEGORY_OTHER = "Other"
-
-        // AOSP UsageEvents.Event.NOTIFICATION_INTERRUPTION = 12 (hidden @SystemApi constant)
-        private const val EVENT_NOTIFICATION_INTERRUPTION = 12
     }
 }
+
+@Suppress("DEPRECATION")
+internal fun mapUsageEventType(eventType: Int): UsageEventType? =
+    when (eventType) {
+        UsageEvents.Event.ACTIVITY_RESUMED,
+        UsageEvents.Event.MOVE_TO_FOREGROUND,
+        -> UsageEventType.ACTIVITY_RESUMED
+
+        UsageEvents.Event.ACTIVITY_PAUSED,
+        UsageEvents.Event.MOVE_TO_BACKGROUND,
+        -> UsageEventType.ACTIVITY_PAUSED
+
+        UsageEvents.Event.SCREEN_INTERACTIVE -> UsageEventType.SCREEN_INTERACTIVE
+
+        UsageEvents.Event.SCREEN_NON_INTERACTIVE -> UsageEventType.SCREEN_NON_INTERACTIVE
+
+        UsageEvents.Event.KEYGUARD_HIDDEN -> UsageEventType.KEYGUARD_HIDDEN
+
+        EVENT_NOTIFICATION_INTERRUPTION -> UsageEventType.NOTIFICATION_INTERRUPTION
+
+        else -> null
+    }
+
+// AOSP UsageEvents.Event.NOTIFICATION_INTERRUPTION = 12 (hidden @SystemApi constant)
+private const val EVENT_NOTIFICATION_INTERRUPTION = 12
