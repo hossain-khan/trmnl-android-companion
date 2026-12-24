@@ -1,3 +1,9 @@
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="project-resources/github-banner/readme-banner-dark.png" />
+  <source media="(prefers-color-scheme: light)" srcset="project-resources/github-banner/readme-banner-light.png" />
+  <img alt="TRMNL Companion for Android" src="project-resources/github-banner/readme-banner-dark.png" />
+</picture>
+
 # TRMNL Companion (Android)
 
 [![Android CI](https://github.com/hossain-khan/trmnl-android-companion/actions/workflows/android.yml/badge.svg)](https://github.com/hossain-khan/trmnl-android-companion/actions/workflows/android.yml) [![Android Release Build](https://github.com/hossain-khan/trmnl-android-companion/actions/workflows/android-release.yml/badge.svg)](https://github.com/hossain-khan/trmnl-android-companion/actions/workflows/android-release.yml)
