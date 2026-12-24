@@ -1,31 +1,93 @@
-# TRMNLCompanion
+# TRMNL Companion (Android)
 
-An Android app built with:
-- ⚡️ [Circuit](https://github.com/slackhq/circuit) for UI architecture
-- 🏗️ [Metro](https://zacsweers.github.io/metro/) for Dependency Injection
-- 🎨 [Jetpack Compose](https://developer.android.com/jetpack/compose) for UI
-- 📱 Material Design 3
+[![Android CI](https://github.com/hossain-khan/trmnl-android-companion/actions/workflows/android.yml/badge.svg)](https://github.com/hossain-khan/trmnl-android-companion/actions/workflows/android.yml) [![Android Release Build](https://github.com/hossain-khan/trmnl-android-companion/actions/workflows/android-release.yml/badge.svg)](https://github.com/hossain-khan/trmnl-android-companion/actions/workflows/android-release.yml)
 
-## Getting Started
+A focused, privacy-first Android companion app that pushes opt-in, aggregated personal telemetry to **TRMNL e-ink displays** via a Cloudflare Workers 3P Native Plugin gateway ([`https://wellbeing.trmnl.us`](https://wellbeing.trmnl.us)).
 
-1. Open the project in Android Studio
-2. Update your app theme colors using [Theme Builder](https://material-foundation.github.io/material-theme-builder/)
-3. Generate your app icon using [Icon Kitchen](https://icon.kitchen/)
-4. Build and run!
+Keeping this app separate from [`trmnl-android-buddy`](https://github.com/hossain-khan/trmnl-android-buddy) isolates sensitive Google Play permissions (`Health Connect`, `PACKAGE_USAGE_STATS`) from device management and lets any TRMNL user pair in seconds with a single-use QR code.
 
-## Architecture
+---
 
-This app follows the Circuit UDF (Unidirectional Data Flow) architecture with Metro for dependency injection.
+## Features
 
-## GitHub Actions
+- **Zero-Permission QR & Deep-Link Pairing** — Scans `trmnlcompanion://pair?code=XXXX-XXXX&api=...` using Google Code Scanner (zero `CAMERA` permission), supports manual 8-character code entry, and works with both `https://wellbeing.trmnl.us` and custom/self-hosted gateways.
+- **Encrypted Credentials at Rest** — Stores revocable device Bearer tokens (`deviceId`, `ingestToken`, `baseUrl`) in **Jetpack DataStore + Google Tink (`AES256_GCM` / Android Keystore)** with automatic corruption recovery. No TRMNL `user_id` or `user_uuid` is ever stored on Android.
+- **Health Connect Source (`:source:health-connect`)** — Read-only, opt-in daily summaries (`< 4 KB`): 7-day steps, sleep with real stages (`awake`, `light`, `deep`, `rem`), resting/peak heart rate, active calories, workouts, and optional HRV, with optional background sync (`READ_HEALTH_DATA_IN_BACKGROUND`) and Android 14+ `VIEW_PERMISSION_USAGE` rationale support.
+- **Screen Time Source (`:source:screen-time`)** — Opt-in `UsageStatsManager` summaries (`< 2 KB`): daily screen time, `KEYGUARD_HIDDEN` unlock count, 7-day rolling trend, and high-level category breakdown (`Social`, `Video`, `Productivity`, `Other`). Never collects notification text, window titles, or raw app histories, and never declares `QUERY_ALL_PACKAGES`.
+- **Battery-Friendly Background Sync** — Shared `WorkManager` worker (`CompanionSyncWorker`) with SHA-256 content-hash deduplication, automatic token wipe on `401 UNAUTHORIZED`, and exponential backoff on `429`/`5xx`.
+- **TRMNL Design Language** — Material 3 Expressive UI styled with Warm Archival Paper (light), Obsidian (dark), TRMNL Vermilion accents, and the bundled **TRMNL Sans** variable font (SIL OFL 1.1).
 
-This project includes automated workflows:
-- **CI builds** on pull requests and main branch
-- **Android Lint** checks for code quality
-- **Release builds** - Currently uses debug keystore (see builds are signed but not for production)
+---
 
-Note: For production releases with proper signing, you'll need to:
-1. Generate a production keystore
-2. Configure GitHub secrets (KEYSTORE_BASE64, KEYSTORE_PASSWORD, KEY_ALIAS)
-3. The workflows will automatically use production keystore once secrets are set
+## Architecture & Module Structure
 
+Designed around a pluggable **`SyncSource`** SPI wired via **Metro DI (`@ContributesIntoSet`)** and **Circuit UDF**: adding a new data source means adding one `:source:<name>` module with zero changes to `:core:*` or `:feature:*`.
+
+```text
+trmnl-android-companion/
+├── build-logic/                 # Composite Gradle convention plugins (AGP 9.5, Compose, Metro, Kotlinter)
+├── app/                         # Application shell (TRMNLCompanionApp, MainActivity, AppGraph, Manifest)
+├── core/
+│   ├── model/                   # Pure JVM models: SyncSourceId, PairingLinkParser, CollectResult, PairingCredentials
+│   ├── security/                # Jetpack DataStore + Google Tink (Android Keystore AEAD) CredentialStore
+│   ├── network/                 # Retrofit + OkHttp CompanionApiClient (/api/v1/pair, /api/v1/{source}/sync)
+│   ├── sync/                    # SyncSource SPI, SyncEngine, SyncPreferencesRepository, CompanionSyncWorker, SyncScheduler
+│   └── ui/                      # Material 3 Expressive TRMNL theme, bundled TRMNL Sans, shared components
+├── feature/
+│   ├── dashboard/               # Unified source list, pairing status, toggles, and "Sync Now"
+│   ├── pairing/                 # Google Code Scanner QR + manual 8-char code + Disconnect flow
+│   └── privacy/                 # Privacy policy & OS permission disclosures (Health Connect rationale target)
+├── source/
+│   ├── health-connect/          # Health Connect SyncSource plugin, collector & settings screen
+│   └── screen-time/             # UsageStatsManager SyncSource plugin, collector & settings screen
+└── docs/
+    ├── DESIGN.md                # TRMNL Material 3 / Material 3 Expressive design system guidelines
+    ├── DEVELOPMENT.md           # Developer guide, adding new :source:* modules, local testing & adb tips
+    ├── PLAY_STORE_CHECKLIST.md  # Play Console declarations, Data Safety form, and rollout checklist
+    └── licenses/                # Bundled font licenses (TRMNL Sans SIL OFL 1.1)
+```
+
+---
+
+## Quick Start
+
+### Prerequisites
+- JDK 21 (for Gradle 9.9 / AGP 9.5)
+- Android SDK 37 (`compileSdk = 37.1`, `minSdk = 28`)
+
+### Build & Verify
+
+```bash
+# Format Kotlin sources (Kotlinter / ktlint)
+./gradlew formatKotlin
+
+# Build debug & minified R8 release APKs
+./gradlew assembleDebug
+./gradlew assembleRelease
+
+# Run all JVM unit tests & formatting lint
+./gradlew testDebugUnitTest :core:model:test lintKotlin
+```
+
+### Optional: Override Default Gateway URL Locally
+By default the app targets `https://wellbeing.trmnl.us/`. You can override the default `BuildConfig.COMPANION_API_BASE_URL` in `local.properties` (or directly in the Pairing screen under **Custom gateway URL**):
+
+```properties
+COMPANION_API_BASE_URL=http://10.0.2.2:8787/
+```
+
+---
+
+## Documentation
+
+- [**Design Guidelines (`docs/DESIGN.md`)**](docs/DESIGN.md) — TRMNL Warm Paper & Obsidian palette, typography, shapes, and Material 3 Expressive component rules.
+- [**Developer Guide (`docs/DEVELOPMENT.md`)**](docs/DEVELOPMENT.md) — Convention plugins, Circuit + Metro patterns, how to add a new `:source:*` module, and emulator testing commands.
+- [**Play Store Checklist (`docs/PLAY_STORE_CHECKLIST.md`)**](docs/PLAY_STORE_CHECKLIST.md) — Permission audit, Health Connect & `PACKAGE_USAGE_STATS` declarations, and Data Safety answers.
+- [**Release Signing (`RELEASE.md`)**](RELEASE.md) — Automated CI/CD keystore configuration for signed APK/AAB builds.
+
+---
+
+## License
+
+Licensed under the Apache License, Version 2.0 — see [LICENSE](LICENSE).
+Bundled **TRMNL Sans** variable font is licensed under the SIL Open Font License 1.1 — see [docs/licenses/TRMNL_SANS_OFL.txt](docs/licenses/TRMNL_SANS_OFL.txt).
