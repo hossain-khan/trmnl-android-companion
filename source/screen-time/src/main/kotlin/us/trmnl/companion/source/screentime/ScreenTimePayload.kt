@@ -1,0 +1,65 @@
+package us.trmnl.companion.source.screentime
+
+import kotlinx.serialization.ExperimentalSerializationApi
+import kotlinx.serialization.Serializable
+import kotlinx.serialization.json.Json
+import us.trmnl.companion.core.model.CompanionDefaults
+import us.trmnl.companion.core.model.SyncSourceId
+
+/**
+ * Strict request body for `POST /api/v1/screen-time/sync` per `ANDROID_API.md`.
+ */
+@Serializable
+data class ScreenTimeSyncRequest(
+    val schemaVersion: Int = CompanionDefaults.SCHEMA_VERSION,
+    val date: String,
+    val timezone: String? = null,
+    val capturedAt: String? = null,
+    val screenTime: ScreenTimePayload,
+)
+
+@Serializable
+data class ScreenTimePayload(
+    val todayMinutes: Int,
+    val unlocks: Int? = null,
+    val last7DaysMinutes: List<Int>? = null,
+    val categories: List<ScreenTimeCategoryPayload>? = null,
+)
+
+@Serializable
+data class ScreenTimeCategoryPayload(
+    val name: String,
+    val minutes: Int,
+)
+
+internal object ScreenTimePayloadSerializer {
+    @OptIn(ExperimentalSerializationApi::class)
+    private val json =
+        Json {
+            encodeDefaults = true
+            explicitNulls = false
+        }
+
+    /**
+     * Serializes [request] and guarantees the UTF-8 payload stays within
+     * [SyncSourceId.SCREEN_TIME.maxPayloadBytes] (2048 B).
+     */
+    fun encodeWithinLimit(request: ScreenTimeSyncRequest): Pair<String, Int> {
+        val maxBytes = SyncSourceId.SCREEN_TIME.maxPayloadBytes
+        var current = request
+        var encoded = json.encodeToString(ScreenTimeSyncRequest.serializer(), current)
+        var size = encoded.encodeToByteArray().size
+
+        while (size > maxBytes && !current.screenTime.categories.isNullOrEmpty()) {
+            val trimmed =
+                current.screenTime.categories
+                    .dropLast(1)
+                    .ifEmpty { null }
+            current = current.copy(screenTime = current.screenTime.copy(categories = trimmed))
+            encoded = json.encodeToString(ScreenTimeSyncRequest.serializer(), current)
+            size = encoded.encodeToByteArray().size
+        }
+
+        return encoded to size
+    }
+}

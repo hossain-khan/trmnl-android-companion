@@ -1,0 +1,133 @@
+package us.trmnl.companion.source.screentime
+
+import android.app.AppOpsManager
+import android.app.usage.UsageEvents
+import android.app.usage.UsageStatsManager
+import android.content.Context
+import android.content.pm.ApplicationInfo
+import android.os.Build
+import android.os.Process
+import dev.zacsweers.metro.AppScope
+import dev.zacsweers.metro.ContributesBinding
+import dev.zacsweers.metro.SingleIn
+import us.trmnl.companion.core.di.ApplicationContext
+
+enum class UsageEventType {
+    ACTIVITY_RESUMED,
+    ACTIVITY_PAUSED,
+    SCREEN_NON_INTERACTIVE,
+    KEYGUARD_HIDDEN,
+}
+
+data class UsageEventRecord(
+    val packageName: String,
+    val timestampMs: Long,
+    val type: UsageEventType,
+)
+
+/**
+ * Abstraction over [UsageStatsManager], [AppOpsManager], and [android.content.pm.PackageManager]
+ * so [ScreenTimeCollector] can be 100% unit-tested on JVM with synthetic event streams.
+ */
+interface UsageEventReader {
+    fun hasUsageAccessPermission(): Boolean
+
+    fun readEvents(
+        startMs: Long,
+        endMs: Long,
+    ): List<UsageEventRecord>
+
+    fun resolveCategoryName(packageName: String): String
+}
+
+@SingleIn(AppScope::class)
+@ContributesBinding(AppScope::class)
+internal class AndroidUsageEventReader(
+    @ApplicationContext private val context: Context,
+) : UsageEventReader {
+    @Suppress("DEPRECATION")
+    override fun hasUsageAccessPermission(): Boolean {
+        val appOps = context.getSystemService(Context.APP_OPS_SERVICE) as? AppOpsManager ?: return false
+        val mode =
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+                appOps.unsafeCheckOpNoThrow(
+                    AppOpsManager.OPSTR_GET_USAGE_STATS,
+                    Process.myUid(),
+                    context.packageName,
+                )
+            } else {
+                appOps.checkOpNoThrow(
+                    AppOpsManager.OPSTR_GET_USAGE_STATS,
+                    Process.myUid(),
+                    context.packageName,
+                )
+            }
+        return mode == AppOpsManager.MODE_ALLOWED
+    }
+
+    override fun readEvents(
+        startMs: Long,
+        endMs: Long,
+    ): List<UsageEventRecord> {
+        val usageStatsManager =
+            context.getSystemService(Context.USAGE_STATS_SERVICE) as? UsageStatsManager ?: return emptyList()
+        val usageEvents = usageStatsManager.queryEvents(startMs, endMs) ?: return emptyList()
+
+        val results = mutableListOf<UsageEventRecord>()
+        val event = UsageEvents.Event()
+        while (usageEvents.hasNextEvent()) {
+            usageEvents.getNextEvent(event)
+            val mappedType = mapEventType(event.eventType) ?: continue
+            results.add(
+                UsageEventRecord(
+                    packageName = event.packageName.orEmpty(),
+                    timestampMs = event.timeStamp,
+                    type = mappedType,
+                ),
+            )
+        }
+        return results
+    }
+
+    override fun resolveCategoryName(packageName: String): String {
+        if (packageName.isBlank()) return CATEGORY_OTHER
+        val appInfo =
+            runCatching {
+                context.packageManager.getApplicationInfo(packageName, 0)
+            }.getOrNull() ?: return CATEGORY_OTHER
+
+        return when (appInfo.category) {
+            ApplicationInfo.CATEGORY_SOCIAL -> "Social"
+            ApplicationInfo.CATEGORY_VIDEO -> "Video"
+            ApplicationInfo.CATEGORY_GAME -> "Games"
+            ApplicationInfo.CATEGORY_PRODUCTIVITY -> "Productivity"
+            ApplicationInfo.CATEGORY_AUDIO -> "Audio"
+            ApplicationInfo.CATEGORY_NEWS -> "News"
+            ApplicationInfo.CATEGORY_MAPS -> "Maps"
+            ApplicationInfo.CATEGORY_IMAGE -> "Photo"
+            else -> CATEGORY_OTHER
+        }
+    }
+
+    @Suppress("DEPRECATION")
+    private fun mapEventType(eventType: Int): UsageEventType? =
+        when (eventType) {
+            UsageEvents.Event.ACTIVITY_RESUMED,
+            UsageEvents.Event.MOVE_TO_FOREGROUND,
+            -> UsageEventType.ACTIVITY_RESUMED
+
+            UsageEvents.Event.ACTIVITY_PAUSED,
+            UsageEvents.Event.MOVE_TO_BACKGROUND,
+            -> UsageEventType.ACTIVITY_PAUSED
+
+            UsageEvents.Event.SCREEN_NON_INTERACTIVE -> UsageEventType.SCREEN_NON_INTERACTIVE
+
+            UsageEvents.Event.KEYGUARD_HIDDEN -> UsageEventType.KEYGUARD_HIDDEN
+
+            else -> null
+        }
+
+    companion object {
+        const val CATEGORY_OTHER = "Other"
+    }
+}

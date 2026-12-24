@@ -11,11 +11,14 @@ android {
 
 dependencies {
     implementation(projects.core.model)
+    implementation(projects.core.security)
     implementation(projects.core.sync)
     implementation(projects.core.ui)
 
+    implementation(libs.androidx.lifecycle.runtime.ktx)
     implementation(libs.circuit.foundation)
     implementation(libs.circuit.serialization)
+    implementation(libs.kotlinx.serialization.json)
 
     testImplementation(libs.junit)
     testImplementation(libs.truth)
