@@ -46,6 +46,8 @@ internal object ScreenTimePayloadSerializer {
             explicitNulls = false
         }
 
+    private val decodeJson = Json { ignoreUnknownKeys = true }
+
     /**
      * Serializes [request] and guarantees the UTF-8 payload stays within
      * [SyncSourceId.SCREEN_TIME.maxPayloadBytes] (2048 B).
@@ -73,5 +75,24 @@ internal object ScreenTimePayloadSerializer {
             byteSize = size,
             contentHash = ContentHasher.sha256Hex(summary),
         )
+    }
+
+    /**
+     * Formats a concise plain-language summary from a serialized [ScreenTimeSyncRequest] payload,
+     * omitting absent optional metrics.
+     */
+    fun formatSummary(jsonPayload: String): String? {
+        val request =
+            runCatching {
+                decodeJson.decodeFromString(ScreenTimeSyncRequest.serializer(), jsonPayload)
+            }.getOrNull() ?: return null
+        val st = request.screenTime
+        val parts =
+            buildList {
+                add("${st.todayMinutes}m screen time")
+                st.unlocks?.let { add("$it unlocks") }
+                st.notificationsCount?.let { add("$it notifications") }
+            }
+        return parts.takeIf { it.isNotEmpty() }?.joinToString(" · ")
     }
 }

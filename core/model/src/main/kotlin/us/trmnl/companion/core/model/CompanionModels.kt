@@ -102,3 +102,27 @@ data class SourceSyncMetadata(
     val lastContentHash: String? = null,
     val lastError: String? = null,
 )
+
+/**
+ * Outcome recorded for a single source during a local sync run.
+ */
+@Serializable
+enum class SyncLogOutcome {
+    SENT,
+    UNCHANGED,
+    SKIPPED,
+    FAILED,
+}
+
+/**
+ * Compact on-device sync history entry. Never uploaded to the gateway.
+ */
+@Serializable
+data class SyncLogEntry(
+    val timestampEpochMs: Long,
+    val sourceId: SyncSourceId,
+    val outcome: SyncLogOutcome,
+    val byteSize: Int? = null,
+    val isManual: Boolean = false,
+    val message: String? = null,
+)

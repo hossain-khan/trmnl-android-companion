@@ -11,6 +11,7 @@ import org.junit.Test
 import us.trmnl.companion.core.model.CompanionDefaults
 import us.trmnl.companion.core.model.PairingCredentials
 import us.trmnl.companion.core.model.SourceSyncMetadata
+import us.trmnl.companion.core.model.SyncLogEntry
 import us.trmnl.companion.core.model.SyncSourceId
 import us.trmnl.companion.core.network.CompanionApiClient
 import us.trmnl.companion.core.network.PairApiResult
@@ -148,9 +149,19 @@ class PairingPresenterTest {
 
     private class FakeSyncPreferencesRepository : SyncPreferencesRepository {
         private val reason = MutableStateFlow<String?>(null)
+        private val interval = MutableStateFlow(SyncScheduler.DEFAULT_INTERVAL_MINUTES)
+        private val history = MutableStateFlow<List<SyncLogEntry>>(emptyList())
+        private val alerts = MutableStateFlow(false)
+        private val manualSummary = MutableStateFlow<String?>(null)
         override val unpairedReason: Flow<String?> = reason
+        override val syncIntervalMinutes: Flow<Long> = interval
+        override val syncHistory: Flow<List<SyncLogEntry>> = history
+        override val staleSyncAlertsEnabled: Flow<Boolean> = alerts
+        override val lastManualSyncSummary: Flow<String?> = manualSummary
 
         override fun observeAllMetadata(): Flow<Map<SyncSourceId, SourceSyncMetadata>> = MutableStateFlow(emptyMap())
+
+        override fun observeConsecutiveFailures(): Flow<Map<SyncSourceId, Int>> = MutableStateFlow(emptyMap())
 
         override suspend fun setSourceEnabled(
             sourceId: SyncSourceId,
@@ -170,6 +181,26 @@ class PairingPresenterTest {
 
         override suspend fun setUnpairedReason(reason: String?) {
             this.reason.value = reason
+        }
+
+        override suspend fun setSyncIntervalMinutes(minutes: Long) {
+            interval.value = minutes
+        }
+
+        override suspend fun appendSyncLog(entry: SyncLogEntry) {
+            history.value = listOf(entry) + history.value
+        }
+
+        override suspend fun clearSyncHistory() {
+            history.value = emptyList()
+        }
+
+        override suspend fun setStaleSyncAlertsEnabled(enabled: Boolean) {
+            alerts.value = enabled
+        }
+
+        override suspend fun setLastManualSyncSummary(summary: String?) {
+            manualSummary.value = summary
         }
     }
 
@@ -196,7 +227,10 @@ class PairingPresenterTest {
 
         override fun observeManualSyncRunning(): Flow<Boolean> = MutableStateFlow(false)
 
-        override fun schedulePeriodicSync(intervalMinutes: Long) {
+        override fun schedulePeriodicSync(
+            intervalMinutes: Long,
+            replace: Boolean,
+        ) {
             periodicScheduled = true
         }
 

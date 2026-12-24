@@ -80,6 +80,7 @@ data object HealthConnectSettingsScreen : Screen {
     data class SnapshotPreview(
         val statusLine: String,
         val payloadText: String,
+        val summaryLine: String? = null,
     )
 
     @Immutable
@@ -197,6 +198,7 @@ class HealthConnectSettingsPresenter(
                                         statusLine =
                                             "Verified · ${result.byteSize} B / ${SyncSourceId.HEALTH_CONNECT.maxPayloadBytes} B",
                                         payloadText = result.jsonPayload,
+                                        summaryLine = HealthPayloadSerializer.formatSummary(result.jsonPayload),
                                     )
                             }
 
@@ -417,6 +419,17 @@ fun HealthConnectSettingsContent(
                         )
                     }
                     state.snapshotPreview?.let { preview ->
+                        preview.summaryLine?.let { summary ->
+                            Spacer(modifier = Modifier.height(10.dp))
+                            Text(
+                                text = summary,
+                                style =
+                                    MaterialTheme.typography.bodyMedium.copy(
+                                        fontFeatureSettings = "tnum",
+                                    ),
+                                color = MaterialTheme.colorScheme.onSurface,
+                            )
+                        }
                         Spacer(modifier = Modifier.height(8.dp))
                         TrmnlCollapsiblePayloadCard(
                             statusLine = preview.statusLine,

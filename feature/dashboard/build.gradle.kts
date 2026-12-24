@@ -17,6 +17,7 @@ dependencies {
     implementation(projects.feature.pairing)
     implementation(projects.feature.privacy)
 
+    implementation(libs.androidx.activity.compose)
     implementation(libs.androidx.lifecycle.runtime.ktx)
     implementation(libs.circuit.foundation)
     implementation(libs.circuit.serialization)

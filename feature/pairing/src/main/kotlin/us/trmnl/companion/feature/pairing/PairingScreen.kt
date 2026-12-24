@@ -257,6 +257,7 @@ class PairingPresenter(
                     if (isSubmitting) return@State
                     scope.launch {
                         credentialStore.clear()
+                        syncPreferences.clearSyncHistory()
                         syncPreferences.setUnpairedReason(null)
                         syncScheduler.cancelAll()
                     }

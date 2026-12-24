@@ -6,6 +6,7 @@ import androidx.datastore.preferences.core.PreferenceDataStoreFactory
 import androidx.datastore.preferences.core.Preferences
 import androidx.datastore.preferences.core.booleanPreferencesKey
 import androidx.datastore.preferences.core.edit
+import androidx.datastore.preferences.core.intPreferencesKey
 import androidx.datastore.preferences.core.longPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.preferencesDataStoreFile
@@ -16,17 +17,26 @@ import dev.zacsweers.metro.Provides
 import dev.zacsweers.metro.SingleIn
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.map
+import kotlinx.serialization.json.Json
 import us.trmnl.companion.core.di.ApplicationContext
 import us.trmnl.companion.core.model.SourceSyncMetadata
+import us.trmnl.companion.core.model.SyncLogEntry
 import us.trmnl.companion.core.model.SyncSourceId
 
 /**
- * Stores per-source enablement toggles, last-sync metadata, content hashes, and unpair notices.
+ * Stores per-source enablement toggles, last-sync metadata, content hashes, local sync history,
+ * cadence preferences, alert toggles, and unpair notices.
  */
 interface SyncPreferencesRepository {
     val unpairedReason: Flow<String?>
+    val syncIntervalMinutes: Flow<Long>
+    val syncHistory: Flow<List<SyncLogEntry>>
+    val staleSyncAlertsEnabled: Flow<Boolean>
+    val lastManualSyncSummary: Flow<String?>
 
     fun observeAllMetadata(): Flow<Map<SyncSourceId, SourceSyncMetadata>>
+
+    fun observeConsecutiveFailures(): Flow<Map<SyncSourceId, Int>>
 
     suspend fun setSourceEnabled(
         sourceId: SyncSourceId,
@@ -45,6 +55,21 @@ interface SyncPreferencesRepository {
     )
 
     suspend fun setUnpairedReason(reason: String?)
+
+    suspend fun setSyncIntervalMinutes(minutes: Long)
+
+    suspend fun appendSyncLog(entry: SyncLogEntry)
+
+    suspend fun clearSyncHistory()
+
+    suspend fun setStaleSyncAlertsEnabled(enabled: Boolean)
+
+    suspend fun setLastManualSyncSummary(summary: String?)
+
+    companion object {
+        const val MAX_SYNC_HISTORY_ENTRIES = 20
+        val SUPPORTED_INTERVALS_MINUTES = listOf(30L, 60L, 180L, 360L)
+    }
 }
 
 /**
@@ -69,10 +94,30 @@ object SyncPreferencesModule {
 internal class DataStoreSyncPreferencesRepository(
     private val dataStore: DataStore<Preferences>,
 ) : SyncPreferencesRepository {
+    private val json = Json { ignoreUnknownKeys = true }
     private val unpairedReasonKey = stringPreferencesKey("unpaired_reason")
+    private val syncIntervalMinutesKey = longPreferencesKey("sync_interval_minutes")
+    private val syncHistoryKey = stringPreferencesKey("sync_history_json")
+    private val staleSyncAlertsEnabledKey = booleanPreferencesKey("stale_sync_alerts_enabled")
+    private val lastManualSyncSummaryKey = stringPreferencesKey("last_manual_sync_summary")
 
     override val unpairedReason: Flow<String?> =
         dataStore.data.map { prefs -> prefs[unpairedReasonKey] }
+
+    override val syncIntervalMinutes: Flow<Long> =
+        dataStore.data.map { prefs ->
+            (prefs[syncIntervalMinutesKey] ?: SyncScheduler.DEFAULT_INTERVAL_MINUTES)
+                .coerceAtLeast(SyncScheduler.MIN_INTERVAL_MINUTES)
+        }
+
+    override val syncHistory: Flow<List<SyncLogEntry>> =
+        dataStore.data.map { prefs -> decodeHistory(prefs[syncHistoryKey]) }
+
+    override val staleSyncAlertsEnabled: Flow<Boolean> =
+        dataStore.data.map { prefs -> prefs[staleSyncAlertsEnabledKey] ?: false }
+
+    override val lastManualSyncSummary: Flow<String?> =
+        dataStore.data.map { prefs -> prefs[lastManualSyncSummaryKey] }
 
     override fun observeAllMetadata(): Flow<Map<SyncSourceId, SourceSyncMetadata>> =
         dataStore.data.map { prefs ->
@@ -84,6 +129,13 @@ internal class DataStoreSyncPreferencesRepository(
                     lastContentHash = prefs[lastHashKey(id)],
                     lastError = prefs[lastErrorKey(id)],
                 )
+            }
+        }
+
+    override fun observeConsecutiveFailures(): Flow<Map<SyncSourceId, Int>> =
+        dataStore.data.map { prefs ->
+            SyncSourceId.entries.associateWith { id ->
+                prefs[consecutiveFailuresKey(id)] ?: 0
             }
         }
 
@@ -105,6 +157,7 @@ internal class DataStoreSyncPreferencesRepository(
             prefs[lastSyncKey(sourceId)] = epochMs
             prefs[lastHashKey(sourceId)] = contentHash
             prefs.remove(lastErrorKey(sourceId))
+            prefs[consecutiveFailuresKey(sourceId)] = 0
         }
     }
 
@@ -114,6 +167,7 @@ internal class DataStoreSyncPreferencesRepository(
     ) {
         dataStore.edit { prefs ->
             prefs[lastErrorKey(sourceId)] = error
+            prefs[consecutiveFailuresKey(sourceId)] = (prefs[consecutiveFailuresKey(sourceId)] ?: 0) + 1
         }
     }
 
@@ -127,6 +181,51 @@ internal class DataStoreSyncPreferencesRepository(
         }
     }
 
+    override suspend fun setSyncIntervalMinutes(minutes: Long) {
+        dataStore.edit { prefs ->
+            prefs[syncIntervalMinutesKey] = minutes.coerceAtLeast(SyncScheduler.MIN_INTERVAL_MINUTES)
+        }
+    }
+
+    override suspend fun appendSyncLog(entry: SyncLogEntry) {
+        dataStore.edit { prefs ->
+            val current = decodeHistory(prefs[syncHistoryKey])
+            val updated = (listOf(entry) + current).take(SyncPreferencesRepository.MAX_SYNC_HISTORY_ENTRIES)
+            prefs[syncHistoryKey] = json.encodeToString(updated)
+        }
+    }
+
+    override suspend fun clearSyncHistory() {
+        dataStore.edit { prefs ->
+            prefs.remove(syncHistoryKey)
+            prefs.remove(lastManualSyncSummaryKey)
+            SyncSourceId.entries.forEach { id ->
+                prefs.remove(consecutiveFailuresKey(id))
+            }
+        }
+    }
+
+    override suspend fun setStaleSyncAlertsEnabled(enabled: Boolean) {
+        dataStore.edit { prefs ->
+            prefs[staleSyncAlertsEnabledKey] = enabled
+        }
+    }
+
+    override suspend fun setLastManualSyncSummary(summary: String?) {
+        dataStore.edit { prefs ->
+            if (summary == null) {
+                prefs.remove(lastManualSyncSummaryKey)
+            } else {
+                prefs[lastManualSyncSummaryKey] = summary
+            }
+        }
+    }
+
+    private fun decodeHistory(raw: String?): List<SyncLogEntry> {
+        if (raw.isNullOrBlank()) return emptyList()
+        return runCatching { json.decodeFromString<List<SyncLogEntry>>(raw) }.getOrDefault(emptyList())
+    }
+
     private fun enabledKey(id: SyncSourceId) = booleanPreferencesKey("source_${id.apiPath}_enabled")
 
     private fun lastSyncKey(id: SyncSourceId) = longPreferencesKey("source_${id.apiPath}_last_sync")
@@ -134,4 +233,6 @@ internal class DataStoreSyncPreferencesRepository(
     private fun lastHashKey(id: SyncSourceId) = stringPreferencesKey("source_${id.apiPath}_last_hash")
 
     private fun lastErrorKey(id: SyncSourceId) = stringPreferencesKey("source_${id.apiPath}_last_error")
+
+    private fun consecutiveFailuresKey(id: SyncSourceId) = intPreferencesKey("source_${id.apiPath}_consecutive_failures")
 }
