@@ -53,6 +53,29 @@ class HealthConnectCollectorTest {
         }
 
     @Test
+    fun `capture time is sent but only changes in the health summary change its hash`() =
+        runTest {
+            val reader =
+                FakeHealthDataReader(
+                    grantedPermissions = setOf(HealthConnectPermissions.READ_STEPS),
+                    stepsByCall = List(20) { 100 } + 101,
+                )
+            val collector = HealthConnectCollector(reader)
+
+            val first = collector.collect(now, zone) as CollectResult.Success
+            val second = collector.collect(now.plusSeconds(60), zone) as CollectResult.Success
+            val updated = collector.collect(now.plusSeconds(120), zone) as CollectResult.Success
+
+            val firstPayload = Json.parseToJsonElement(first.jsonPayload).jsonObject
+            val secondPayload = Json.parseToJsonElement(second.jsonPayload).jsonObject
+            assertThat(firstPayload.getValue("capturedAt").toString()).isEqualTo("\"2026-12-23T21:00:00-05:00\"")
+            assertThat(secondPayload.getValue("capturedAt").toString()).isEqualTo("\"2026-12-23T21:01:00-05:00\"")
+            assertThat(second.contentHash).isEqualTo(first.contentHash)
+            assertThat(updated.jsonPayload).contains("\"today\":101")
+            assertThat(updated.contentHash).isNotEqualTo(first.contentHash)
+        }
+
+    @Test
     fun `omits ungranted metrics instead of serializing nulls`() =
         runTest {
             val reader =

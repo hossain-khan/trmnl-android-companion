@@ -60,6 +60,39 @@ class SyncEngineTest {
         }
 
     @Test
+    fun `disabled source is never collected or uploaded in periodic or manual sync`() =
+        runTest {
+            val enabledSource =
+                FakeSyncSource(
+                    id = SyncSourceId.HEALTH_CONNECT,
+                    status = SourceStatus.Ready,
+                    collectResult = CollectResult.Success("{}", 2, "health-hash"),
+                )
+            val disabledSource =
+                FakeSyncSource(
+                    id = SyncSourceId.SCREEN_TIME,
+                    status = SourceStatus.Ready,
+                    collectResult = CollectResult.Success("{}", 2, "screen-time-hash"),
+                )
+            val api = FakeCompanionApiClient(SyncApiResult.Success("2026-12-23", 60))
+            val engine =
+                SyncEngine(
+                    FakeCredentialStore(credentials),
+                    FakeSyncPreferencesRepository(enabled = setOf(enabledSource.id)),
+                    api,
+                    FakeSyncScheduler(),
+                    setOf(enabledSource, disabledSource),
+                )
+
+            val expected = SyncRunOutcome.Completed(syncedCount = 1, skippedCount = 1, nextRecommendedSyncMinutes = 60)
+            assertThat(engine.runSync(isManual = false)).isEqualTo(expected)
+            assertThat(engine.runSync(isManual = true)).isEqualTo(expected)
+            assertThat(enabledSource.collectionCount).isEqualTo(2)
+            assertThat(disabledSource.collectionCount).isEqualTo(0)
+            assertThat(api.uploadedSourceIds).containsExactly(enabledSource.id, enabledSource.id)
+        }
+
+    @Test
     fun `401 unauthorized clears credentials cancels work and records unpaired reason`() =
         runTest {
             val store = FakeCredentialStore(credentials)

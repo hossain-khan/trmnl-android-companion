@@ -100,6 +100,22 @@ class ScreenTimeCollectorTest {
     }
 
     @Test
+    fun `screen time hash stays stable across capture times and changes on a new day`() {
+        val collector = ScreenTimeCollector(FakeUsageEventReader(granted = true, eventsForRange = { _, _ -> emptyList() }))
+
+        val first = collector.collect(now, zone) as CollectResult.Success
+        val second = collector.collect(now.plusSeconds(60), zone) as CollectResult.Success
+        val nextDay = collector.collect(now.plusSeconds(86_400), zone) as CollectResult.Success
+
+        val firstPayload = Json.parseToJsonElement(first.jsonPayload).jsonObject
+        val secondPayload = Json.parseToJsonElement(second.jsonPayload).jsonObject
+        assertThat(firstPayload.getValue("capturedAt").toString()).isEqualTo("\"2026-12-23T21:00:00-05:00\"")
+        assertThat(secondPayload.getValue("capturedAt").toString()).isEqualTo("\"2026-12-23T21:01:00-05:00\"")
+        assertThat(second.contentHash).isEqualTo(first.contentHash)
+        assertThat(nextDay.contentHash).isNotEqualTo(first.contentHash)
+    }
+
+    @Test
     fun `returns permission denied when usage access not granted`() {
         val reader = FakeUsageEventReader(granted = false)
         val collector = ScreenTimeCollector(reader)

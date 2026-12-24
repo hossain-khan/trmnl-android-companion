@@ -88,7 +88,8 @@ internal class FakeSyncPreferencesRepository(
 internal class FakeCompanionApiClient(
     private val syncResult: SyncApiResult,
 ) : CompanionApiClient {
-    var syncCalls = 0
+    val uploadedSourceIds = mutableListOf<SyncSourceId>()
+    val syncCalls: Int get() = uploadedSourceIds.size
 
     override suspend fun pair(
         baseUrl: String,
@@ -102,7 +103,7 @@ internal class FakeCompanionApiClient(
         ingestToken: String,
         jsonPayload: String,
     ): SyncApiResult {
-        syncCalls++
+        uploadedSourceIds += sourceId
         return syncResult
     }
 }
@@ -135,5 +136,11 @@ internal class FakeSyncSource(
 
     override suspend fun checkStatus(): SourceStatus = status
 
-    override suspend fun collectSnapshot(now: Instant): CollectResult = collectResult
+    var collectionCount = 0
+        private set
+
+    override suspend fun collectSnapshot(now: Instant): CollectResult {
+        collectionCount++
+        return collectResult
+    }
 }

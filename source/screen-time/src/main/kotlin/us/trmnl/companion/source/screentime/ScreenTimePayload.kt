@@ -3,8 +3,10 @@ package us.trmnl.companion.source.screentime
 import kotlinx.serialization.ExperimentalSerializationApi
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
+import us.trmnl.companion.core.model.CollectResult
 import us.trmnl.companion.core.model.CompanionDefaults
 import us.trmnl.companion.core.model.SyncSourceId
+import us.trmnl.companion.core.sync.ContentHasher
 
 /**
  * Strict request body for `POST /api/v1/screen-time/sync` per `ANDROID_API.md`.
@@ -48,7 +50,7 @@ internal object ScreenTimePayloadSerializer {
      * Serializes [request] and guarantees the UTF-8 payload stays within
      * [SyncSourceId.SCREEN_TIME.maxPayloadBytes] (2048 B).
      */
-    fun encodeWithinLimit(request: ScreenTimeSyncRequest): Pair<String, Int> {
+    fun encodeWithinLimit(request: ScreenTimeSyncRequest): CollectResult.Success {
         val maxBytes = SyncSourceId.SCREEN_TIME.maxPayloadBytes
         var current = request
         var encoded = json.encodeToString(ScreenTimeSyncRequest.serializer(), current)
@@ -64,6 +66,12 @@ internal object ScreenTimePayloadSerializer {
             size = encoded.encodeToByteArray().size
         }
 
-        return encoded to size
+        // Hash the fields that will be uploaded, excluding the capture timestamp.
+        val summary = json.encodeToString(ScreenTimeSyncRequest.serializer(), current.copy(capturedAt = null))
+        return CollectResult.Success(
+            jsonPayload = encoded,
+            byteSize = size,
+            contentHash = ContentHasher.sha256Hex(summary),
+        )
     }
 }

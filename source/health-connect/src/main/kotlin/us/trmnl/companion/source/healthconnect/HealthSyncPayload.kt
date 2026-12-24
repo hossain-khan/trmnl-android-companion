@@ -3,8 +3,10 @@ package us.trmnl.companion.source.healthconnect
 import kotlinx.serialization.ExperimentalSerializationApi
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
+import us.trmnl.companion.core.model.CollectResult
 import us.trmnl.companion.core.model.CompanionDefaults
 import us.trmnl.companion.core.model.SyncSourceId
+import us.trmnl.companion.core.sync.ContentHasher
 
 /**
  * Strict request body for `POST /api/v1/health/sync` per `ANDROID_API.md`.
@@ -80,7 +82,7 @@ internal object HealthPayloadSerializer {
      * [SyncSourceId.HEALTH_CONNECT.maxPayloadBytes] (4096 B), trimming optional
      * workouts if necessary.
      */
-    fun encodeWithinLimit(request: HealthSyncRequest): Pair<String, Int> {
+    fun encodeWithinLimit(request: HealthSyncRequest): CollectResult.Success {
         val maxBytes = SyncSourceId.HEALTH_CONNECT.maxPayloadBytes
         var current = request
         var encoded = json.encodeToString(HealthSyncRequest.serializer(), current)
@@ -93,6 +95,12 @@ internal object HealthPayloadSerializer {
             size = encoded.encodeToByteArray().size
         }
 
-        return encoded to size
+        // Hash the fields that will be uploaded, excluding the capture timestamp.
+        val summary = json.encodeToString(HealthSyncRequest.serializer(), current.copy(capturedAt = null))
+        return CollectResult.Success(
+            jsonPayload = encoded,
+            byteSize = size,
+            contentHash = ContentHasher.sha256Hex(summary),
+        )
     }
 }
