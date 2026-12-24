@@ -41,7 +41,6 @@ class DashboardPresenterTest {
                     syncPreferences = syncPrefs,
                     syncScheduler = scheduler,
                     batteryRestrictionChecker = FakeBatteryRestrictionChecker(),
-                    staleSyncNotifier = FakeStaleSyncNotifier(),
                     syncSources = setOf(fakeSource),
                 )
 
@@ -61,6 +60,9 @@ class DashboardPresenterTest {
 
                 updated.eventSink(DashboardScreen.Event.OpenPairing)
                 assertThat(navigator.awaitNextScreen()).isEqualTo(PairingScreen())
+
+                updated.eventSink(DashboardScreen.Event.OpenSyncSettings)
+                assertThat(navigator.awaitNextScreen()).isEqualTo(SyncSettingsScreen)
 
                 updated.eventSink(DashboardScreen.Event.TriggerSyncNow)
                 assertThat(scheduler.immediateSyncCount).isEqualTo(1)
