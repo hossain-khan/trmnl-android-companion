@@ -696,22 +696,22 @@ def build_feature_graphic_html(
 }
 .fan-phone-screen img { display: block; width: 100%; height: auto; }
 .fan-left {
-  left: 44px; top: 120px; width: 176px;
-  padding: 6px; border-radius: 24px;
+  left: 52px; top: 106px; width: 162px;
+  padding: 4px; border-radius: 22px;
   box-shadow: 0 20px 44px rgba(0,0,0,0.48);
   transform: rotate(-10deg); transform-origin: center center; z-index: 2;
 }
 .fan-left .fan-phone-screen { border-radius: 18px; }
 .fan-right {
-  left: 276px; top: 120px; width: 176px;
-  padding: 6px; border-radius: 24px;
+  left: 284px; top: 106px; width: 162px;
+  padding: 4px; border-radius: 22px;
   box-shadow: 0 20px 44px rgba(0,0,0,0.48);
   transform: rotate(10deg); transform-origin: center center; z-index: 2;
 }
 .fan-right .fan-phone-screen { border-radius: 18px; }
 .fan-center {
-  left: 152px; top: 72px; width: 194px;
-  padding: 7px; border-radius: 26px;
+  left: 160px; top: 58px; width: 178px;
+  padding: 5px; border-radius: 24px;
   box-shadow: 0 32px 70px rgba(0,0,0,0.68), 0 10px 24px rgba(0,0,0,0.48);
   transform: rotate(0deg); z-index: 4;
 }
@@ -743,19 +743,19 @@ def build_feature_graphic_html(
 }
 .stagger-screen img { display: block; width: 100%; height: auto; }
 .stagger-back {
-  left: 68px; top: 96px; width: 176px;
-  padding: 5px; border-radius: 23px;
+  left: 78px; top: 82px; width: 164px;
+  padding: 4px; border-radius: 22px;
   box-shadow: 0 22px 48px rgba(0,0,0,0.48);
   transform: rotate(-6deg); transform-origin: center center; z-index: 2;
 }
 .stagger-back .stagger-screen { border-radius: 18px; }
 .stagger-front {
-  left: 236px; top: 52px; width: 188px;
-  padding: 5px; border-radius: 24px;
+  left: 244px; top: 48px; width: 176px;
+  padding: 4px; border-radius: 24px;
   box-shadow: 0 34px 74px rgba(0,0,0,0.66), 0 12px 26px rgba(0,0,0,0.46);
   transform: rotate(3deg); transform-origin: center center; z-index: 4;
 }
-.stagger-front .stagger-screen { border-radius: 19px; }
+.stagger-front .stagger-screen { border-radius: 20px; }
 """
         device_html = f"""
     <div class="stagger-stage">
@@ -1206,7 +1206,7 @@ def main() -> None:
                 v_html = build_feature_graphic_html(
                     merged, themes, brand, head_links, font_face_css, icon_uri, resolve_fg_uris(merged), repo_root
                 )
-                render_html_to_png(chrome_bin, v_html, 1024, 500, v_png, tmp_dir, scale=2)
+                render_html_to_png(chrome_bin, v_html, 1024, 500, v_png, tmp_dir, scale=3)
                 var_items.append((merged["filename"], v_png))
                 print(f"  ✓ {v_png}")
 
