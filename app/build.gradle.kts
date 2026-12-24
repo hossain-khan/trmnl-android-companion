@@ -138,6 +138,17 @@ kover {
 }
 
 dependencies {
+    kover(projects.core.model)
+    kover(projects.core.security)
+    kover(projects.core.network)
+    kover(projects.core.sync)
+    kover(projects.core.ui)
+    kover(projects.feature.dashboard)
+    kover(projects.feature.pairing)
+    kover(projects.feature.privacy)
+    kover(projects.source.healthConnect)
+    kover(projects.source.screenTime)
+
     implementation(projects.core.model)
     implementation(projects.core.security)
     implementation(projects.core.network)

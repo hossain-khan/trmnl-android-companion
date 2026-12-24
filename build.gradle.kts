@@ -9,3 +9,12 @@ plugins {
     alias(libs.plugins.kotlinter) apply false
     alias(libs.plugins.kotlinx.kover) apply false
 }
+
+subprojects {
+    pluginManager.withPlugin("com.android.library") {
+        pluginManager.apply("org.jetbrains.kotlinx.kover")
+    }
+    pluginManager.withPlugin("org.jetbrains.kotlin.jvm") {
+        pluginManager.apply("org.jetbrains.kotlinx.kover")
+    }
+}
