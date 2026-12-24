@@ -303,7 +303,7 @@ fun DashboardContent(
                 actions = {
                     IconButton(onClick = { state.eventSink(DashboardScreen.Event.OpenPrivacy) }) {
                         Icon(
-                            painter = painterResource(UiR.drawable.ic_shield),
+                            painter = painterResource(UiR.drawable.ic_verified_user_24dp),
                             contentDescription = "Privacy & Disclosures",
                             tint = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
