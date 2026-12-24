@@ -1,0 +1,22 @@
+plugins {
+    alias(libs.plugins.companion.android.library)
+    alias(libs.plugins.companion.metro)
+}
+
+android {
+    namespace = "us.trmnl.companion.core.sync"
+}
+
+dependencies {
+    api(projects.core.model)
+    api(libs.circuit.foundation)
+    implementation(projects.core.network)
+    implementation(projects.core.security)
+    implementation(libs.androidx.datastore.preferences)
+    implementation(libs.androidx.work)
+    implementation(libs.kotlinx.coroutines.core)
+
+    testImplementation(libs.junit)
+    testImplementation(libs.truth)
+    testImplementation(libs.kotlinx.coroutines.test)
+}

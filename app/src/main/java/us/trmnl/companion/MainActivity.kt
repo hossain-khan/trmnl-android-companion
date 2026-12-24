@@ -7,10 +7,12 @@ import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.compose.animation.ExperimentalSharedTransitionApi
-import androidx.compose.foundation.isSystemInDarkTheme
-import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import com.slack.circuit.foundation.Circuit
 import com.slack.circuit.foundation.CircuitCompositionLocals
 import com.slack.circuit.foundation.NavigableCircuitContent
@@ -23,38 +25,15 @@ import dev.zacsweers.metro.AppScope
 import dev.zacsweers.metro.ContributesIntoMap
 import dev.zacsweers.metro.binding
 import dev.zacsweers.metrox.android.ActivityKey
-import us.trmnl.companion.circuit.InboxScreen
-import us.trmnl.companion.data.preferences.ThemeMode
-import us.trmnl.companion.data.preferences.UserPreferencesRepository
-import us.trmnl.companion.ui.theme.TRMNLCompanionAppTheme
+import us.trmnl.companion.core.model.PairingLinkParser
+import us.trmnl.companion.core.ui.theme.TRMNLCompanionAppTheme
+import us.trmnl.companion.feature.dashboard.DashboardScreen
+import us.trmnl.companion.feature.pairing.PairingScreen
 
-/**
- * Main activity for the application, demonstrating Metro constructor injection for Activities.
- *
- * This Activity is injected via constructor using Metro DI, enabled by `metrox-android`'s
- * `MetroAppComponentFactory`.
- *
- * Key Metro features demonstrated:
- * - [ActivityKey]: Map key annotation with implicit class key for multibinding
- * - [ContributesIntoMap]: Contributes this Activity to the multibinding map
- * - [@Inject][dev.zacsweers.metro.Inject]: Marks this class for constructor injection (implicit with `@ContributesIntoMap`)
- * - [binding]: Type-safe binding helper for specifying the bound type
- *
- * The Activity receives its dependencies ([Circuit]) through constructor injection,
- * which is more testable and type-safe than field injection.
- *
- * See https://zacsweers.github.io/metro/latest/injection-types/#constructor-injection for constructor injection.
- * See https://zacsweers.github.io/metro/latest/bindings/#multibindings for multibindings.
- * See https://zacsweers.github.io/metro/latest/aggregation/ for contribution.
- *
- * Note: [@Inject][dev.zacsweers.metro.Inject] is now implicit when using [@ContributesIntoMap][ContributesIntoMap]
- * as of Metro 0.10.0 with `contributesAsInject` enabled by default.
- */
 @ActivityKey
 @ContributesIntoMap(AppScope::class, binding = binding<Activity>())
 class MainActivity(
     private val circuit: Circuit,
-    private val userPreferencesRepository: UserPreferencesRepository,
 ) : ComponentActivity() {
     @OptIn(ExperimentalSharedTransitionApi::class)
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -64,25 +43,32 @@ class MainActivity(
         }
         super.onCreate(savedInstanceState)
 
-        setContent {
-            val themeMode by userPreferencesRepository.themeMode.collectAsState(initial = ThemeMode.SYSTEM)
-            val darkTheme =
-                when (themeMode) {
-                    ThemeMode.LIGHT -> false
-                    ThemeMode.DARK -> true
-                    ThemeMode.SYSTEM -> isSystemInDarkTheme()
-                }
+        val deepLinkPairing =
+            intent?.dataString?.let { raw ->
+                PairingLinkParser.parseDeepLink(raw, allowHttp = BuildConfig.DEBUG)
+            }
 
-            TRMNLCompanionAppTheme(darkTheme = darkTheme) {
-                // See https://slackhq.github.io/circuit/circuit-content/
+        setContent {
+            TRMNLCompanionAppTheme {
                 CircuitCompositionLocals(circuit) {
-                    // See https://slackhq.github.io/circuit/navigation/
-                    val navStack = rememberSaveableNavStack(root = InboxScreen)
+                    val navStack = rememberSaveableNavStack(root = DashboardScreen)
                     val navigator = rememberCircuitNavigator(navStack)
 
-                    // See https://slackhq.github.io/circuit/shared-elements/
+                    var handledDeepLink by rememberSaveable { mutableStateOf(false) }
+
+                    LaunchedEffect(deepLinkPairing, handledDeepLink) {
+                        if (deepLinkPairing != null && !handledDeepLink) {
+                            handledDeepLink = true
+                            navigator.goTo(
+                                PairingScreen(
+                                    prefilledCode = deepLinkPairing.code,
+                                    prefilledApiUrl = deepLinkPairing.apiBaseUrl,
+                                ),
+                            )
+                        }
+                    }
+
                     SharedElementTransitionLayout {
-                        // See https://slackhq.github.io/circuit/overlays/
                         ContentWithOverlays {
                             NavigableCircuitContent(
                                 navigator = navigator,

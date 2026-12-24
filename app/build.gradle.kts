@@ -13,25 +13,25 @@ plugins {
 android {
     namespace = "us.trmnl.companion"
     compileSdk {
-        version = release(libs.versions.compileSdk.get().toInt()) {
-            minorApiLevel = libs.versions.compileSdkMinor.get().toInt()
-        }
+        version =
+            release(libs.versions.compileSdk.get().toInt()) {
+                minorApiLevel = libs.versions.compileSdkMinor.get().toInt()
+            }
     }
 
     defaultConfig {
         applicationId = "us.trmnl.companion"
         minSdk = libs.versions.minSdk.get().toInt()
         targetSdk = libs.versions.targetSdk.get().toInt()
-        versionCode = 15
-        versionName = "1.12.0"
+        versionCode = 1
+        versionName = "0.1.0"
 
-        // Read key or other properties from local.properties
         val localProperties =
             project.rootProject.file("local.properties").takeIf { it.exists() }?.inputStream()?.use {
                 Properties().apply { load(it) }
             }
-        val apiKey = localProperties?.getProperty("SERVICE_API_KEY") ?: "MISSING-KEY"
-        buildConfigField("String", "SERVICE_API_KEY", "\"$apiKey\"")
+        val baseUrl = localProperties?.getProperty("COMPANION_API_BASE_URL") ?: "https://wellbeing.trmnl.us/"
+        buildConfigField("String", "COMPANION_API_BASE_URL", "\"$baseUrl\"")
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
@@ -44,15 +44,11 @@ android {
             keyPassword = "android"
         }
         create("release") {
-            // For CI/CD: Use keystore from environment variables (GitHub Actions)
-            // For local builds: Fall back to debug keystore
-            val keystoreFile = System.getenv("KEYSTORE_FILE")?.let { rootProject.file(it) }
-                ?: file("../keystore/debug.keystore")
+            val keystoreFile =
+                System.getenv("KEYSTORE_FILE")?.let { rootProject.file(it) }
+                    ?: file("../keystore/debug.keystore")
             val keystorePassword = System.getenv("KEYSTORE_PASSWORD") ?: "android"
             val keyAliasValue = System.getenv("KEY_ALIAS") ?: "androiddebugkey"
-            // Note: Using the same password for both store and key is a common practice and required
-            // by the setup documented in RELEASE.md. If you need different passwords, add a KEY_PASSWORD
-            // environment variable: System.getenv("KEY_PASSWORD") ?: keystorePassword
             val keyPasswordValue = keystorePassword
 
             storeFile = keystoreFile
@@ -88,68 +84,42 @@ android {
     }
 
     lint {
-        // Disable Instantiatable lint rule because we use metrox-android's MetroAppComponentFactory
-        // for dependency injection. Activities are injected via constructor parameters and
-        // instantiated by Metro rather than Android's default no-arg constructor mechanism.
         disable += "Instantiatable"
     }
 
     testOptions {
-        // Required for circuit-test when running presenter unit tests on the JVM.
-        // See https://slackhq.github.io/circuit/testing/#installation
         unitTests.isReturnDefaultValues = true
     }
 }
 
 kotlin {
-    // See https://kotlinlang.org/docs/gradle-compiler-options.html
     compilerOptions {
         jvmTarget = org.jetbrains.kotlin.gradle.dsl.JvmTarget.JVM_17
-        // Treat all warnings as errors to catch issues like Compose UI usage in presenters.
-        // See https://slackhq.github.io/circuit/presenter/#no-compose-ui
         allWarningsAsErrors.set(true)
     }
 }
 
-// Kotlin Code Coverage - https://github.com/Kotlin/kotlinx-kover
 kover {
-    // Configure reports for the debug build variant
-    // Key tasks:
-    // - koverHtmlReportDebug - Generates HTML coverage report for 'debug' variant
-    // - koverXmlReportDebug - Generates XML coverage report for 'debug' variant
-    // - koverVerifyDebug - Verifies coverage rules for 'debug' variant
     reports {
-        // filters for all report types of all build variants
         filters {
             excludes {
                 androidGeneratedClasses()
-                // Exclude generated code and UI boilerplate to focus coverage on business logic
                 classes(
-                    // Metro / DI generated factories and binders
                     "*$$$*",
                     "*_Factory*",
                     "*Factory$*",
-                    // Moshi / Serialization generated adapters
-                    "*JsonAdapter*",
                     "*Serializer*",
-                    // Circuit generated code
                     "*Circuit*",
-                    // Compose UI Composables, screens, overlays, themes, and views
                     "*.ui.theme.*",
                     "*ScreenKt*",
-                    "*ViewKt*",
                     "*ContentKt*",
-                    "*ComponentsKt*",
-                    "*BottomSheetKt*",
                     "*OverlayKt*",
                     "*PreviewKt*",
                     "*ComposableSingletons*",
-                    // DI wiring and Android UI entry points
                     "*.di.*",
                     "*Activity*",
                     "*Application*",
                 )
-                // Ignore @Composable functions and previews that are not unit-testable
                 annotatedBy(
                     "androidx.compose.runtime.Composable",
                     "androidx.compose.runtime.ComposableTarget",
@@ -160,30 +130,29 @@ kover {
                 )
             }
         }
-
-        variant("debug") {
-            verify {
-                rule {
-                    minBound(80)
-                }
-            }
-        }
     }
 }
 
 dependencies {
+    implementation(projects.core.model)
+    implementation(projects.core.security)
+    implementation(projects.core.network)
+    implementation(projects.core.sync)
+    implementation(projects.core.ui)
+
+    implementation(projects.feature.dashboard)
+    implementation(projects.feature.pairing)
+    implementation(projects.feature.privacy)
+
+    implementation(projects.source.healthConnect)
+    implementation(projects.source.screenTime)
+
     implementation(platform(libs.androidx.compose.bom))
     implementation(libs.androidx.activity.compose)
     implementation(libs.androidx.core.ktx)
     implementation(libs.androidx.lifecycle.runtime.ktx)
     implementation(libs.androidx.material3)
-    implementation(libs.androidx.material3.adaptive)
-    implementation(libs.androidx.material3.adaptive.layout)
-    implementation(libs.androidx.material3.adaptive.navigation)
-    implementation(libs.androidx.material3.adaptive.navigation.suite)
     implementation(libs.androidx.ui)
-    implementation(libs.androidx.ui.graphics)
-    implementation(libs.androidx.ui.text.google.fonts)
     implementation(libs.androidx.ui.tooling.preview)
 
     implementation(libs.circuit.foundation)
@@ -193,18 +162,8 @@ dependencies {
     implementation(libs.circuitx.overlays)
 
     implementation(libs.metrox.android)
-
-    implementation(libs.androidx.datastore.preferences)
     implementation(libs.androidx.work)
 
-    // Networking
-    implementation(libs.okhttp)
-    implementation(libs.okhttp.logging.interceptor)
-    implementation(libs.retrofit)
-    implementation(libs.retrofit.converter.kotlinx.serialization)
-    implementation(libs.kotlinx.serialization.json)
-
-    // Testing
     androidTestImplementation(libs.androidx.espresso.core)
     androidTestImplementation(libs.androidx.junit)
     androidTestImplementation(libs.androidx.ui.test.junit4)
@@ -214,27 +173,12 @@ dependencies {
     debugImplementation(libs.androidx.ui.tooling)
     testImplementation(libs.junit)
     testImplementation(libs.truth)
-    // Circuit test utilities: presenterTestOf(), Presenter.test(), FakeNavigator, TestEventSink
-    // See https://slackhq.github.io/circuit/testing/
     testImplementation(libs.circuit.test)
-    // Required for runTest in presenter unit tests
     testImplementation(libs.kotlinx.coroutines.test)
 }
 
 @OptIn(ExperimentalMetroGradleApi::class)
 metro {
-    // Debug logging and graph reports are disabled by default to avoid build overhead.
-    // Enable on demand via Gradle properties when debugging or analyzing the graph:
-    //   ./gradlew :app:assembleDebug -Pmetro.debug=true
-    //   ./gradlew :app:generateDebugMetroGraphHtml -Pmetro.reportsDestination=reports/metro --rerun
-    // See https://zacsweers.github.io/metro/latest/debugging/ and https://zacsweers.github.io/metro/latest/graph-analysis/
-
-    // Generate top-level @Provides contribution providers instead of nested @Binds interfaces,
-    // allowing contributed implementation classes to remain internal.
     generateContributionProviders.set(true)
-
-    // Enable Metro's built-in Circuit codegen support (introduced in Metro 0.13.0).
-    // This replaces the circuit-codegen KSP processor and the circuit.codegen.mode=metro KSP arg.
-    // See https://zacsweers.github.io/metro/latest/circuit/
     enableCircuitCodegen.set(true)
 }

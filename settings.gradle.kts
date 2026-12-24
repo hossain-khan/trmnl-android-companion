@@ -1,4 +1,5 @@
 pluginManagement {
+    includeBuild("build-logic")
     repositories {
         google {
             content {
@@ -19,5 +20,18 @@ dependencyResolutionManagement {
     }
 }
 
-rootProject.name = "T R M N L Companion"
+enableFeaturePreview("TYPESAFE_PROJECT_ACCESSORS")
+
+rootProject.name = "trmnl-android-companion"
+
 include(":app")
+include(":core:model")
+include(":core:security")
+include(":core:network")
+include(":core:sync")
+include(":core:ui")
+include(":feature:pairing")
+include(":feature:dashboard")
+include(":feature:privacy")
+include(":source:health-connect")
+include(":source:screen-time")

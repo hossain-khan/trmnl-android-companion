@@ -1,0 +1,458 @@
+package us.trmnl.companion.feature.pairing
+
+import android.os.Build
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.imePadding
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.Button
+import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Scaffold
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.material3.TopAppBar
+import androidx.compose.material3.TopAppBarDefaults
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.Immutable
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.unit.dp
+import com.google.mlkit.vision.barcode.common.Barcode
+import com.google.mlkit.vision.codescanner.GmsBarcodeScannerOptions
+import com.google.mlkit.vision.codescanner.GmsBarcodeScanning
+import com.slack.circuit.codegen.annotations.CircuitInject
+import com.slack.circuit.runtime.CircuitUiEvent
+import com.slack.circuit.runtime.CircuitUiState
+import com.slack.circuit.runtime.Navigator
+import com.slack.circuit.runtime.presenter.Presenter
+import com.slack.circuit.runtime.screen.Screen
+import com.slack.circuit.serialization.CircuitSerializable
+import dev.zacsweers.metro.AppScope
+import dev.zacsweers.metro.Assisted
+import dev.zacsweers.metro.AssistedFactory
+import dev.zacsweers.metro.AssistedInject
+import kotlinx.coroutines.launch
+import kotlinx.serialization.Serializable
+import us.trmnl.companion.core.model.CompanionDefaults
+import us.trmnl.companion.core.model.PairingCredentials
+import us.trmnl.companion.core.model.PairingLinkParser
+import us.trmnl.companion.core.network.CompanionApiClient
+import us.trmnl.companion.core.network.PairApiResult
+import us.trmnl.companion.core.security.CredentialStore
+import us.trmnl.companion.core.sync.SyncPreferencesRepository
+import us.trmnl.companion.core.sync.SyncScheduler
+import us.trmnl.companion.core.ui.components.TrmnlPaperCard
+import us.trmnl.companion.core.ui.components.TrmnlStatusBanner
+import us.trmnl.companion.core.ui.components.TrmnlStatusPill
+import us.trmnl.companion.core.ui.theme.TrmnlMonoTextStyle
+import us.trmnl.companion.core.ui.theme.TrmnlTheme
+
+@Serializable
+@CircuitSerializable(AppScope::class)
+data class PairingScreen(
+    val prefilledCode: String? = null,
+    val prefilledApiUrl: String? = null,
+) : Screen {
+    @Immutable
+    data class State(
+        val pairedDeviceId: String?,
+        val pairedBaseUrl: String?,
+        val pairingCode: String,
+        val serverUrl: String,
+        val showAdvancedUrl: Boolean,
+        val isSubmitting: Boolean,
+        val errorMessage: String?,
+        val eventSink: (Event) -> Unit,
+    ) : CircuitUiState
+
+    sealed interface Event : CircuitUiEvent {
+        data class PairingCodeChanged(
+            val value: String,
+        ) : Event
+
+        data class ServerUrlChanged(
+            val value: String,
+        ) : Event
+
+        data object ToggleAdvancedUrl : Event
+
+        data class QrCodeScanned(
+            val rawValue: String,
+        ) : Event
+
+        data class QrScanFailed(
+            val message: String,
+        ) : Event
+
+        data object SubmitPairing : Event
+
+        data object Disconnect : Event
+
+        data object NavigateBack : Event
+    }
+}
+
+@AssistedInject
+class PairingPresenter(
+    @Assisted private val screen: PairingScreen,
+    @Assisted private val navigator: Navigator,
+    private val apiClient: CompanionApiClient,
+    private val credentialStore: CredentialStore,
+    private val syncPreferences: SyncPreferencesRepository,
+    private val syncScheduler: SyncScheduler,
+) : Presenter<PairingScreen.State> {
+    @Composable
+    override fun present(): PairingScreen.State {
+        val credentials by credentialStore.credentials.collectAsState(initial = null)
+        var pairingCode by remember { mutableStateOf(screen.prefilledCode.orEmpty()) }
+        var serverUrl by remember {
+            mutableStateOf(screen.prefilledApiUrl ?: CompanionDefaults.DEFAULT_BASE_URL)
+        }
+        var showAdvancedUrl by remember {
+            mutableStateOf(
+                screen.prefilledApiUrl != null && screen.prefilledApiUrl != CompanionDefaults.DEFAULT_BASE_URL,
+            )
+        }
+        var isSubmitting by remember { mutableStateOf(false) }
+        var errorMessage by remember { mutableStateOf<String?>(null) }
+        val scope = rememberCoroutineScope()
+
+        return PairingScreen.State(
+            pairedDeviceId = credentials?.deviceId,
+            pairedBaseUrl = credentials?.baseUrl,
+            pairingCode = pairingCode,
+            serverUrl = serverUrl,
+            showAdvancedUrl = showAdvancedUrl,
+            isSubmitting = isSubmitting,
+            errorMessage = errorMessage,
+        ) { event ->
+            when (event) {
+                is PairingScreen.Event.PairingCodeChanged -> {
+                    pairingCode = event.value
+                    errorMessage = null
+                }
+
+                is PairingScreen.Event.ServerUrlChanged -> {
+                    serverUrl = event.value
+                    errorMessage = null
+                }
+
+                PairingScreen.Event.ToggleAdvancedUrl -> {
+                    showAdvancedUrl = !showAdvancedUrl
+                }
+
+                is PairingScreen.Event.QrCodeScanned -> {
+                    val parsed = PairingLinkParser.parseDeepLink(event.rawValue, allowHttp = true)
+                    if (parsed != null) {
+                        androidx.compose.runtime.snapshots.Snapshot.withMutableSnapshot {
+                            pairingCode = parsed.code
+                            serverUrl = parsed.apiBaseUrl
+                            showAdvancedUrl = parsed.apiBaseUrl != CompanionDefaults.DEFAULT_BASE_URL
+                            errorMessage = null
+                        }
+                    } else {
+                        val fallbackCode = PairingLinkParser.normalizeCode(event.rawValue)
+                        if (fallbackCode != null) {
+                            pairingCode = fallbackCode
+                            errorMessage = null
+                        } else {
+                            errorMessage = "QR code is not a valid TRMNL Companion pairing link."
+                        }
+                    }
+                }
+
+                is PairingScreen.Event.QrScanFailed -> {
+                    errorMessage = event.message
+                }
+
+                PairingScreen.Event.SubmitPairing -> {
+                    if (isSubmitting) return@State
+                    val normalizedCode = PairingLinkParser.normalizeCode(pairingCode)
+                    if (normalizedCode == null) {
+                        errorMessage = "Enter a valid 8-character pairing code (e.g. K7M9-P2QR)."
+                        return@State
+                    }
+                    val normalizedUrl = PairingLinkParser.normalizeBaseUrl(serverUrl, allowHttp = true)
+                    if (normalizedUrl == null) {
+                        errorMessage = "Enter a valid https:// gateway URL."
+                        return@State
+                    }
+
+                    isSubmitting = true
+                    errorMessage = null
+                    scope.launch {
+                        val deviceName = (Build.MODEL ?: "Android Device").ifBlank { "Android Device" }
+                        when (val result = apiClient.pair(normalizedUrl, normalizedCode, deviceName)) {
+                            is PairApiResult.Success -> {
+                                credentialStore.save(
+                                    PairingCredentials(
+                                        deviceId = result.deviceId,
+                                        ingestToken = result.ingestToken,
+                                        baseUrl = normalizedUrl,
+                                        pairedAtEpochMs = System.currentTimeMillis(),
+                                    ),
+                                )
+                                syncPreferences.setUnpairedReason(null)
+                                syncScheduler.schedulePeriodicSync()
+                                isSubmitting = false
+                                navigator.pop()
+                            }
+
+                            is PairApiResult.InvalidPairCode -> {
+                                isSubmitting = false
+                                errorMessage = result.message
+                            }
+
+                            is PairApiResult.RateLimited -> {
+                                isSubmitting = false
+                                errorMessage =
+                                    result.retryAfterSeconds?.let {
+                                        "${result.message} Retry in ${it}s."
+                                    } ?: result.message
+                            }
+
+                            is PairApiResult.Error -> {
+                                isSubmitting = false
+                                errorMessage = result.message
+                            }
+                        }
+                    }
+                }
+
+                PairingScreen.Event.Disconnect -> {
+                    if (isSubmitting) return@State
+                    scope.launch {
+                        credentialStore.clear()
+                        syncPreferences.setUnpairedReason(null)
+                        syncScheduler.cancelAll()
+                    }
+                }
+
+                PairingScreen.Event.NavigateBack -> {
+                    navigator.pop()
+                }
+            }
+        }
+    }
+
+    @CircuitInject(PairingScreen::class, AppScope::class)
+    @AssistedFactory
+    fun interface Factory {
+        fun create(
+            screen: PairingScreen,
+            navigator: Navigator,
+        ): PairingPresenter
+    }
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@CircuitInject(PairingScreen::class, AppScope::class)
+@Composable
+fun PairingContent(
+    state: PairingScreen.State,
+    modifier: Modifier = Modifier,
+) {
+    val context = LocalContext.current
+
+    Scaffold(
+        modifier = modifier.fillMaxSize(),
+        containerColor = MaterialTheme.colorScheme.background,
+        topBar = {
+            TopAppBar(
+                title = { Text("Pair TRMNL Display") },
+                colors =
+                    TopAppBarDefaults.topAppBarColors(
+                        containerColor = MaterialTheme.colorScheme.background,
+                    ),
+                navigationIcon = {
+                    TextButton(onClick = { state.eventSink(PairingScreen.Event.NavigateBack) }) {
+                        Text("← Back")
+                    }
+                },
+            )
+        },
+    ) { innerPadding ->
+        Column(
+            modifier =
+                Modifier
+                    .fillMaxSize()
+                    .padding(innerPadding)
+                    .imePadding()
+                    .verticalScroll(rememberScrollState())
+                    .padding(horizontal = 16.dp, vertical = 12.dp),
+            verticalArrangement = Arrangement.spacedBy(16.dp),
+        ) {
+            if (state.pairedDeviceId != null) {
+                TrmnlPaperCard {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                    ) {
+                        Text(
+                            text = "Connected Device",
+                            style = MaterialTheme.typography.titleMedium,
+                        )
+                        TrmnlStatusPill(
+                            text = "Paired",
+                            colors = TrmnlTheme.extendedColors.success,
+                        )
+                    }
+                    Spacer(modifier = Modifier.height(8.dp))
+                    Text(
+                        text = state.pairedDeviceId,
+                        style = TrmnlMonoTextStyle,
+                        color = MaterialTheme.colorScheme.onSurface,
+                    )
+                    state.pairedBaseUrl?.let { url ->
+                        Spacer(modifier = Modifier.height(4.dp))
+                        Text(
+                            text = url,
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    }
+                    Spacer(modifier = Modifier.height(16.dp))
+                    OutlinedButton(
+                        onClick = { state.eventSink(PairingScreen.Event.Disconnect) },
+                        shape = CircleShape,
+                        modifier = Modifier.fillMaxWidth(),
+                    ) {
+                        Text("Disconnect This Device")
+                    }
+                }
+            }
+
+            state.errorMessage?.let { error ->
+                TrmnlStatusBanner(
+                    title = "Pairing issue",
+                    message = error,
+                    colors = TrmnlTheme.extendedColors.errorStatus,
+                )
+            }
+
+            TrmnlPaperCard {
+                Text(
+                    text = "Scan or Enter Code",
+                    style = MaterialTheme.typography.titleMedium,
+                )
+                Spacer(modifier = Modifier.height(6.dp))
+                Text(
+                    text =
+                        "Open your TRMNL Companion plugin settings and scan the single-use QR code, " +
+                            "or type the 8-character code below.",
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+                Spacer(modifier = Modifier.height(16.dp))
+
+                OutlinedButton(
+                    onClick = {
+                        val options =
+                            GmsBarcodeScannerOptions
+                                .Builder()
+                                .setBarcodeFormats(Barcode.FORMAT_QR_CODE)
+                                .enableAutoZoom()
+                                .build()
+                        GmsBarcodeScanning
+                            .getClient(context, options)
+                            .startScan()
+                            .addOnSuccessListener { barcode ->
+                                val raw = barcode.rawValue
+                                if (!raw.isNullOrBlank()) {
+                                    state.eventSink(PairingScreen.Event.QrCodeScanned(raw))
+                                } else {
+                                    state.eventSink(
+                                        PairingScreen.Event.QrScanFailed("QR code did not contain text."),
+                                    )
+                                }
+                            }.addOnFailureListener { e ->
+                                state.eventSink(
+                                    PairingScreen.Event.QrScanFailed(
+                                        e.message ?: "QR scanner unavailable. Enter the 8-character code manually.",
+                                    ),
+                                )
+                            }
+                    },
+                    shape = CircleShape,
+                    modifier = Modifier.fillMaxWidth(),
+                    enabled = !state.isSubmitting,
+                ) {
+                    Text("Scan Pairing QR Code")
+                }
+
+                Spacer(modifier = Modifier.height(16.dp))
+
+                OutlinedTextField(
+                    value = state.pairingCode,
+                    onValueChange = { state.eventSink(PairingScreen.Event.PairingCodeChanged(it)) },
+                    label = { Text("8-Character Code") },
+                    placeholder = { Text("K7M9-P2QR") },
+                    textStyle = TrmnlMonoTextStyle,
+                    singleLine = true,
+                    shape = MaterialTheme.shapes.medium,
+                    modifier = Modifier.fillMaxWidth(),
+                    enabled = !state.isSubmitting,
+                )
+
+                Spacer(modifier = Modifier.height(8.dp))
+
+                TextButton(
+                    onClick = { state.eventSink(PairingScreen.Event.ToggleAdvancedUrl) },
+                ) {
+                    Text(if (state.showAdvancedUrl) "Hide gateway URL" else "Custom gateway URL")
+                }
+
+                if (state.showAdvancedUrl) {
+                    OutlinedTextField(
+                        value = state.serverUrl,
+                        onValueChange = { state.eventSink(PairingScreen.Event.ServerUrlChanged(it)) },
+                        label = { Text("Gateway Server URL") },
+                        singleLine = true,
+                        shape = MaterialTheme.shapes.medium,
+                        modifier = Modifier.fillMaxWidth(),
+                        enabled = !state.isSubmitting,
+                    )
+                    Spacer(modifier = Modifier.height(8.dp))
+                }
+
+                Spacer(modifier = Modifier.height(8.dp))
+
+                Button(
+                    onClick = { state.eventSink(PairingScreen.Event.SubmitPairing) },
+                    shape = CircleShape,
+                    modifier = Modifier.fillMaxWidth(),
+                    enabled = !state.isSubmitting && state.pairingCode.isNotBlank(),
+                ) {
+                    if (state.isSubmitting) {
+                        CircularProgressIndicator(
+                            modifier = Modifier.size(18.dp),
+                            strokeWidth = 2.dp,
+                            color = MaterialTheme.colorScheme.onPrimary,
+                        )
+                    } else {
+                        Text("Connect Device")
+                    }
+                }
+            }
+        }
+    }
+}

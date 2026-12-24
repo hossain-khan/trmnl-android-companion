@@ -5,19 +5,23 @@ T R M N L Companion — Android app using Jetpack Compose, Circuit UDF (Unidirec
 ## Project Structure
 
 ```
-TRMNLCompanion/
-├── app/src/main/java/us/trmnl/companion/
-│   ├── TRMNLCompanionApp.kt            # Application class (Metro graph + WorkManager config)
-│   ├── MainActivity.kt          # Single-activity Circuit host
-│   ├── circuit/                 # Circuit screens, presenters, and overlays
-│   │   ├── ExampleComposeEmailScreen.kt
-│   │   ├── ExampleEmailDetailsScreen.kt
-│   │   ├── ExampleInboxScreen.kt
-│   │   └── overlay/             # Circuit overlays (AppInfoOverlay.kt)
-│   ├── data/                    # Models, network, preferences, repositories
-│   ├── di/                      # Metro dependency graph and binding containers
-│   ├── work/                    # WorkManager workers
-│   └── ui/theme/                # Material 3 theme, colors, typography
+trmnl-android-companion/
+├── build-logic/                 # Composite Gradle convention plugins (AGP 9.5, Compose, Metro, Kotlinter)
+├── app/                         # Application shell (TRMNLCompanionApp, MainActivity, AppGraph, Manifest)
+├── core/
+│   ├── model/                   # Pure Kotlin JVM models (SyncSourceId, CollectResult, PairingCredentials)
+│   ├── security/                # Encrypted credential storage (DataStore + Tink) & @ApplicationContext
+│   ├── network/                 # Retrofit + OkHttp Companion API (/api/v1/pair, /api/v1/{source}/sync)
+│   ├── sync/                    # SyncSource SPI, CompanionSyncWorker, SyncScheduler, AppWorkerFactory
+│   └── ui/                      # Material 3 Expressive TRMNL theme, colors, shapes, typography
+├── feature/
+│   ├── dashboard/               # Unified source list & sync status (Circuit screen)
+│   ├── pairing/                 # QR scan + manual 8-char code pairing (Circuit screen)
+│   └── privacy/                 # Privacy policy & OS permission disclosures (Circuit screen)
+├── source/
+│   ├── health-connect/          # Health Connect SyncSource plugin & settings screen
+│   └── screen-time/             # UsageStatsManager SyncSource plugin & settings screen
+├── docs/DESIGN.md               # TRMNL Material 3 / Material 3 Expressive design guidelines
 └── gradle/libs.versions.toml    # Centralized dependency & plugin versions
 ```
 
@@ -64,8 +68,9 @@ fun HomeContent(state: HomeScreen.State, modifier: Modifier = Modifier) {
 
 ## UI & Code Style
 
+- **Design System**: Follow [`docs/DESIGN.md`](docs/DESIGN.md) for all new screens, components, and overlays (Warm Paper + Obsidian Dark + TRMNL Vermilion palette, `TrmnlTheme.extendedColors`, pill buttons, `12dp`/`16dp` cards with `1dp` `outlineVariant` borders, and tabular numerals).
 - **Formatting**: Follow official Kotlin conventions; enforced by Kotlinter (`ktlint`).
-- **Material 3**: Always use `androidx.compose.material3.*` (never Material 2). Never hardcode colors (e.g., `Color(0xFF...)`, `Color.Red`); always use `MaterialTheme.colorScheme.*` and `MaterialTheme.typography.*`.
+- **Material 3**: Always use `androidx.compose.material3.*` (never Material 2). Never hardcode colors (e.g., `Color(0xFF...)`, `Color.Red`); always use `MaterialTheme.colorScheme.*`, `TrmnlTheme.extendedColors.*`, `MaterialTheme.shapes.*`, and `MaterialTheme.typography.*`.
 
 ## Commands & Testing
 
