@@ -1,9 +1,12 @@
 package us.trmnl.companion.feature.privacy
 
+import androidx.annotation.DrawableRes
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
@@ -12,12 +15,13 @@ import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Immutable
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
 import com.slack.circuit.codegen.annotations.CircuitInject
 import com.slack.circuit.runtime.CircuitUiEvent
@@ -31,9 +35,12 @@ import dev.zacsweers.metro.Assisted
 import dev.zacsweers.metro.AssistedFactory
 import dev.zacsweers.metro.AssistedInject
 import kotlinx.serialization.Serializable
+import us.trmnl.companion.core.ui.components.TrmnlBackIconButton
 import us.trmnl.companion.core.ui.components.TrmnlPaperCard
+import us.trmnl.companion.core.ui.components.TrmnlSectionIconPlate
 import us.trmnl.companion.core.ui.components.TrmnlStatusBanner
 import us.trmnl.companion.core.ui.theme.TrmnlTheme
+import us.trmnl.companion.core.ui.R as UiR
 
 @Serializable
 @CircuitSerializable(AppScope::class)
@@ -74,6 +81,8 @@ fun PrivacyPolicyContent(
     state: PrivacyPolicyScreen.State,
     modifier: Modifier = Modifier,
 ) {
+    val extendedColors = TrmnlTheme.extendedColors
+
     Scaffold(
         modifier = modifier.fillMaxSize(),
         containerColor = MaterialTheme.colorScheme.background,
@@ -85,9 +94,9 @@ fun PrivacyPolicyContent(
                         containerColor = MaterialTheme.colorScheme.background,
                     ),
                 navigationIcon = {
-                    TextButton(onClick = { state.eventSink(PrivacyPolicyScreen.Event.NavigateBack) }) {
-                        Text("← Back")
-                    }
+                    TrmnlBackIconButton(
+                        onClick = { state.eventSink(PrivacyPolicyScreen.Event.NavigateBack) },
+                    )
                 },
             )
         },
@@ -106,59 +115,74 @@ fun PrivacyPolicyContent(
                 message =
                     "No ads, no third-party analytics, and no data selling. " +
                         "Only compact daily summaries you explicitly enable are sent to your paired TRMNL display.",
-                colors = TrmnlTheme.extendedColors.info,
+                colors = extendedColors.info,
             )
 
-            TrmnlPaperCard {
-                Text(
-                    text = "Health Connect Access (Read-Only)",
-                    style = MaterialTheme.typography.titleMedium,
-                )
-                Spacer(modifier = Modifier.height(6.dp))
-                Text(
-                    text =
-                        "When enabled, TRMNL Companion reads only the Health Connect categories you grant " +
-                            "(Steps, Sleep stages, Heart Rate, Active Calories, Workouts, and optional HRV). " +
-                            "Data is aggregated locally on your phone into a compact daily JSON summary (< 4 KB) " +
-                            "and sent over HTTPS to your paired TRMNL Companion gateway solely to render your e-ink display. " +
-                            "Optional background read access allows periodic sync via WorkManager without opening the app.",
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
-            }
+            DisclosureCard(
+                iconRes = UiR.drawable.ic_heart_outline,
+                iconContainerColor = extendedColors.sectionRose,
+                title = "Health Connect Access (Read-Only)",
+                body =
+                    "When enabled, TRMNL Companion reads only the Health Connect categories you grant " +
+                        "(Steps, Sleep stages, Heart Rate, Active Calories, Workouts, and optional HRV). " +
+                        "Data is aggregated locally on your phone into a compact daily JSON summary (< 4 KB) " +
+                        "and sent over HTTPS to your paired TRMNL Companion gateway solely to render your e-ink display. " +
+                        "Optional background read access allows periodic sync via WorkManager without opening the app.",
+            )
 
-            TrmnlPaperCard {
-                Text(
-                    text = "Screen Time / Usage Access",
-                    style = MaterialTheme.typography.titleMedium,
-                )
-                Spacer(modifier = Modifier.height(6.dp))
-                Text(
-                    text =
-                        "When enabled, Usage Access is used strictly to compute daily total screen time, " +
-                            "device unlock counts, and high-level app category totals (< 2 KB). " +
-                            "Notification text, window contents, and raw app histories are never collected or uploaded.",
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
-            }
+            DisclosureCard(
+                iconRes = UiR.drawable.ic_clock,
+                iconContainerColor = extendedColors.sectionLavender,
+                title = "Screen Time / Usage Access",
+                body =
+                    "When enabled, Usage Access is used strictly to compute daily total screen time, " +
+                        "device unlock counts, and high-level app category totals (< 2 KB). " +
+                        "Notification text, window contents, and raw app histories are never collected or uploaded.",
+            )
 
-            TrmnlPaperCard {
-                Text(
-                    text = "Minimal Retention & Instant Deletion",
-                    style = MaterialTheme.typography.titleMedium,
-                )
-                Spacer(modifier = Modifier.height(6.dp))
-                Text(
-                    text =
-                        "Your device authenticates using an encrypted, revocable Bearer token stored with " +
-                            "Android Keystore + Google Tink — no TRMNL account ID is stored on Android. " +
-                            "The gateway keeps a rolling 30-day history of daily summaries and wipes all data " +
-                            "immediately when you disconnect or uninstall the TRMNL plugin.",
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
-            }
+            DisclosureCard(
+                iconRes = UiR.drawable.ic_lock,
+                iconContainerColor = extendedColors.sectionSage,
+                title = "Minimal Retention & Instant Deletion",
+                body =
+                    "Your device authenticates using an encrypted, revocable Bearer token stored with " +
+                        "Android Keystore + Google Tink — no TRMNL account ID is stored on Android. " +
+                        "The gateway keeps a rolling 30-day history of daily summaries and wipes all data " +
+                        "immediately when you disconnect or uninstall the TRMNL plugin.",
+            )
         }
+    }
+}
+
+@Composable
+private fun DisclosureCard(
+    @DrawableRes iconRes: Int,
+    iconContainerColor: Color,
+    title: String,
+    body: String,
+) {
+    TrmnlPaperCard {
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(12.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            TrmnlSectionIconPlate(
+                containerColor = iconContainerColor,
+                iconRes = iconRes,
+                size = 38.dp,
+                iconSize = 18.dp,
+            )
+            Text(
+                text = title,
+                style = MaterialTheme.typography.titleMedium,
+            )
+        }
+        Spacer(modifier = Modifier.height(10.dp))
+        Text(
+            text = body,
+            style = MaterialTheme.typography.bodyMedium,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
     }
 }

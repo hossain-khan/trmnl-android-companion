@@ -9,29 +9,39 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.Button
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
+import androidx.lifecycle.compose.LocalLifecycleOwner
 import com.slack.circuit.codegen.annotations.CircuitInject
 import com.slack.circuit.runtime.CircuitUiEvent
 import com.slack.circuit.runtime.CircuitUiState
@@ -53,6 +63,8 @@ import us.trmnl.companion.core.security.CredentialStore
 import us.trmnl.companion.core.sync.SyncPreferencesRepository
 import us.trmnl.companion.core.sync.SyncScheduler
 import us.trmnl.companion.core.sync.SyncSource
+import us.trmnl.companion.core.ui.components.TrmnlChevronRight
+import us.trmnl.companion.core.ui.components.TrmnlDisplayIllustration
 import us.trmnl.companion.core.ui.components.TrmnlPaperCard
 import us.trmnl.companion.core.ui.components.TrmnlSectionIconPlate
 import us.trmnl.companion.core.ui.components.TrmnlStatusBanner
@@ -63,6 +75,7 @@ import us.trmnl.companion.feature.privacy.PrivacyPolicyScreen
 import java.time.Instant
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
+import us.trmnl.companion.core.ui.R as UiR
 
 @Serializable
 @CircuitSerializable(AppScope::class)
@@ -94,6 +107,8 @@ data object DashboardScreen : Screen {
 
         data object TriggerSyncNow : Event
 
+        data object RefreshStatuses : Event
+
         data class ToggleSourceEnabled(
             val sourceId: SyncSourceId,
             val enabled: Boolean,
@@ -118,6 +133,7 @@ class DashboardPresenter(
         val credentials by credentialStore.credentials.collectAsState(initial = null)
         val unpairedReason by syncPreferences.unpairedReason.collectAsState(initial = null)
         val metadataMap by syncPreferences.observeAllMetadata().collectAsState(initial = emptyMap())
+        var refreshTrigger by remember { mutableIntStateOf(0) }
         val scope = rememberCoroutineScope()
 
         val pairingState =
@@ -135,7 +151,11 @@ class DashboardPresenter(
             }
 
         val sortedSources = remember(syncSources) { syncSources.sortedBy { it.id.ordinal } }
-        val statuses by produceState(initialValue = emptyMap<SyncSourceId, SourceStatus>(), sortedSources) {
+        val statuses by produceState(
+            initialValue = emptyMap<SyncSourceId, SourceStatus>(),
+            sortedSources,
+            refreshTrigger,
+        ) {
             value = sortedSources.associate { source -> source.id to source.checkStatus() }
         }
 
@@ -172,6 +192,10 @@ class DashboardPresenter(
 
                 DashboardScreen.Event.TriggerSyncNow -> {
                     syncScheduler.triggerImmediateSync()
+                }
+
+                DashboardScreen.Event.RefreshStatuses -> {
+                    refreshTrigger++
                 }
 
                 is DashboardScreen.Event.ToggleSourceEnabled -> {
@@ -212,6 +236,18 @@ fun DashboardContent(
     modifier: Modifier = Modifier,
 ) {
     val extendedColors = TrmnlTheme.extendedColors
+    val lifecycleOwner = LocalLifecycleOwner.current
+
+    DisposableEffect(lifecycleOwner) {
+        val observer =
+            LifecycleEventObserver { _, event ->
+                if (event == Lifecycle.Event.ON_RESUME) {
+                    state.eventSink(DashboardScreen.Event.RefreshStatuses)
+                }
+            }
+        lifecycleOwner.lifecycle.addObserver(observer)
+        onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
+    }
 
     Scaffold(
         modifier = modifier.fillMaxSize(),
@@ -224,8 +260,12 @@ fun DashboardContent(
                         containerColor = MaterialTheme.colorScheme.background,
                     ),
                 actions = {
-                    TextButton(onClick = { state.eventSink(DashboardScreen.Event.OpenPrivacy) }) {
-                        Text("Privacy")
+                    IconButton(onClick = { state.eventSink(DashboardScreen.Event.OpenPrivacy) }) {
+                        Icon(
+                            painter = painterResource(UiR.drawable.ic_shield),
+                            contentDescription = "Privacy & Disclosures",
+                            tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
                     }
                 },
             )
@@ -261,7 +301,8 @@ fun DashboardContent(
                 Text(
                     text = "Data Sources",
                     style = MaterialTheme.typography.titleMedium,
-                    modifier = Modifier.padding(top = 12.dp, bottom = 2.dp),
+                    color = MaterialTheme.colorScheme.onBackground,
+                    modifier = Modifier.padding(top = 12.dp, bottom = 2.dp, start = 4.dp),
                 )
             }
 
@@ -285,66 +326,86 @@ private fun PairingStatusCard(
     onSyncNow: () -> Unit,
 ) {
     val extendedColors = TrmnlTheme.extendedColors
+    val isPaired = pairingState is PairingState.Paired
 
     TrmnlPaperCard {
         Row(
             modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.spacedBy(12.dp),
+            horizontalArrangement = Arrangement.SpaceBetween,
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            TrmnlSectionIconPlate(
-                containerColor = extendedColors.sectionSand,
-                label = "TR",
-            )
-            Column(modifier = Modifier.weight(1f)) {
-                Text(
-                    text =
-                        when (pairingState) {
-                            is PairingState.Unpaired -> "Not Paired"
-                            is PairingState.Paired -> "TRMNL Connected"
-                        },
-                    style = MaterialTheme.typography.titleMedium,
+            Column(
+                modifier = Modifier.weight(1f),
+                verticalArrangement = Arrangement.spacedBy(6.dp),
+            ) {
+                TrmnlStatusPill(
+                    text = if (isPaired) "Connected" else "Not Paired",
+                    colors = if (isPaired) extendedColors.success else extendedColors.info,
                 )
                 Text(
                     text =
                         when (pairingState) {
-                            is PairingState.Unpaired -> "Gateway: ${CompanionDefaults.DEFAULT_BASE_URL}"
+                            is PairingState.Unpaired -> "Pair your TRMNL display"
+                            is PairingState.Paired -> "TRMNL Display"
+                        },
+                    style = MaterialTheme.typography.titleLarge,
+                    color = MaterialTheme.colorScheme.onBackground,
+                )
+                Text(
+                    text =
+                        when (pairingState) {
+                            is PairingState.Unpaired -> CompanionDefaults.DEFAULT_BASE_URL
                             is PairingState.Paired -> pairingState.baseUrl
                         },
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
             }
-            TrmnlStatusPill(
-                text = if (pairingState is PairingState.Paired) "Paired" else "Unpaired",
-                colors = if (pairingState is PairingState.Paired) extendedColors.success else extendedColors.info,
-            )
+            Spacer(modifier = Modifier.width(12.dp))
+            TrmnlDisplayIllustration(isConnected = isPaired)
         }
 
-        Spacer(modifier = Modifier.height(14.dp))
+        Spacer(modifier = Modifier.height(16.dp))
 
         when (pairingState) {
             is PairingState.Unpaired -> {
                 Text(
-                    text = "Pair with your TRMNL Companion plugin to push compact, opt-in daily summaries.",
+                    text = "Scan a single-use QR code from your TRMNL plugin settings to start syncing opt-in summaries.",
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
-                Spacer(modifier = Modifier.height(14.dp))
+                Spacer(modifier = Modifier.height(16.dp))
                 Button(
                     onClick = onOpenPairing,
                     shape = CircleShape,
+                    modifier = Modifier.fillMaxWidth(),
                 ) {
+                    Icon(
+                        painter = painterResource(UiR.drawable.ic_qr_code),
+                        contentDescription = null,
+                        modifier = Modifier.size(18.dp),
+                    )
+                    Spacer(modifier = Modifier.width(8.dp))
                     Text("Pair Display")
                 }
             }
 
             is PairingState.Paired -> {
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(10.dp),
+                ) {
                     Button(
                         onClick = onSyncNow,
                         shape = CircleShape,
+                        modifier = Modifier.weight(1f),
                     ) {
+                        Icon(
+                            painter = painterResource(UiR.drawable.ic_sync),
+                            contentDescription = null,
+                            modifier = Modifier.size(18.dp),
+                        )
+                        Spacer(modifier = Modifier.width(8.dp))
                         Text("Sync Now")
                     }
                     OutlinedButton(
@@ -366,10 +427,10 @@ private fun SourceCard(
     onToggleEnabled: (Boolean) -> Unit,
 ) {
     val extendedColors = TrmnlTheme.extendedColors
-    val (plateColor, plateLabel) =
+    val (plateColor, iconRes) =
         when (source.id) {
-            SyncSourceId.HEALTH_CONNECT -> extendedColors.sectionRose to "HC"
-            SyncSourceId.SCREEN_TIME -> extendedColors.sectionLavender to "ST"
+            SyncSourceId.HEALTH_CONNECT -> extendedColors.sectionRose to UiR.drawable.ic_heart_outline
+            SyncSourceId.SCREEN_TIME -> extendedColors.sectionLavender to UiR.drawable.ic_clock
         }
     val (statusText, statusColors) =
         when (val s = source.status) {
@@ -387,15 +448,15 @@ private fun SourceCard(
         ) {
             TrmnlSectionIconPlate(
                 containerColor = plateColor,
-                label = plateLabel,
+                iconRes = iconRes,
             )
             Column(
                 modifier = Modifier.weight(1f),
-                verticalArrangement = Arrangement.spacedBy(2.dp),
+                verticalArrangement = Arrangement.spacedBy(3.dp),
             ) {
                 Text(
                     text = source.displayName,
-                    style = MaterialTheme.typography.titleSmall,
+                    style = MaterialTheme.typography.titleMedium,
                 )
                 TrmnlStatusPill(
                     text = statusText,
@@ -410,30 +471,42 @@ private fun SourceCard(
 
         Spacer(modifier = Modifier.height(10.dp))
 
-        Text(
-            text = source.description,
-            style = MaterialTheme.typography.bodySmall,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-        )
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Column(
+                modifier = Modifier.weight(1f),
+                verticalArrangement = Arrangement.spacedBy(4.dp),
+            ) {
+                Text(
+                    text = source.description,
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
 
-        val footerText =
-            when {
-                source.lastError != null -> "Last error: ${source.lastError}"
-                source.lastSyncLabel != null -> "Last synced ${source.lastSyncLabel}"
-                else -> null
+                val footerText =
+                    when {
+                        source.lastError != null -> "Last error: ${source.lastError}"
+                        source.lastSyncLabel != null -> "Last synced ${source.lastSyncLabel}"
+                        else -> null
+                    }
+                if (footerText != null) {
+                    Text(
+                        text = footerText,
+                        style = MaterialTheme.typography.labelSmall,
+                        color =
+                            if (source.lastError != null) {
+                                MaterialTheme.colorScheme.error
+                            } else {
+                                MaterialTheme.colorScheme.onSurfaceVariant
+                            },
+                    )
+                }
             }
-        if (footerText != null) {
-            Spacer(modifier = Modifier.height(6.dp))
-            Text(
-                text = footerText,
-                style = MaterialTheme.typography.labelSmall,
-                color =
-                    if (source.lastError != null) {
-                        MaterialTheme.colorScheme.error
-                    } else {
-                        MaterialTheme.colorScheme.onSurfaceVariant
-                    },
-            )
+            Spacer(modifier = Modifier.width(8.dp))
+            TrmnlChevronRight()
         }
     }
 }

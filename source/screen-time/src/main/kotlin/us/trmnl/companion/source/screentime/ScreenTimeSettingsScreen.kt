@@ -3,7 +3,6 @@ package us.trmnl.companion.source.screentime
 import android.content.Intent
 import android.net.Uri
 import android.provider.Settings
-import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -22,7 +21,6 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
@@ -34,7 +32,6 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.Lifecycle
@@ -54,20 +51,30 @@ import dev.zacsweers.metro.AssistedInject
 import kotlinx.serialization.Serializable
 import us.trmnl.companion.core.model.CollectResult
 import us.trmnl.companion.core.model.SyncSourceId
+import us.trmnl.companion.core.ui.components.TrmnlBackIconButton
+import us.trmnl.companion.core.ui.components.TrmnlCollapsiblePayloadCard
 import us.trmnl.companion.core.ui.components.TrmnlPaperCard
 import us.trmnl.companion.core.ui.components.TrmnlSectionIconPlate
+import us.trmnl.companion.core.ui.components.TrmnlStatusBanner
 import us.trmnl.companion.core.ui.components.TrmnlStatusPill
-import us.trmnl.companion.core.ui.theme.TrmnlMonoTextStyle
 import us.trmnl.companion.core.ui.theme.TrmnlTheme
 import java.time.Instant
+import us.trmnl.companion.core.ui.R as UiR
 
 @Serializable
 @CircuitSerializable(AppScope::class)
 data object ScreenTimeSettingsScreen : Screen {
     @Immutable
+    data class SnapshotPreview(
+        val statusLine: String,
+        val payloadText: String,
+    )
+
+    @Immutable
     data class State(
         val hasUsageAccess: Boolean,
-        val testSnapshotSummary: String?,
+        val snapshotPreview: SnapshotPreview?,
+        val snapshotError: String?,
         val eventSink: (Event) -> Unit,
     ) : CircuitUiState
 
@@ -89,11 +96,13 @@ class ScreenTimeSettingsPresenter(
     @Composable
     override fun present(): ScreenTimeSettingsScreen.State {
         var hasUsageAccess by remember { mutableStateOf(reader.hasUsageAccessPermission()) }
-        var testSnapshotSummary by remember { mutableStateOf<String?>(null) }
+        var snapshotPreview by remember { mutableStateOf<ScreenTimeSettingsScreen.SnapshotPreview?>(null) }
+        var snapshotError by remember { mutableStateOf<String?>(null) }
 
         return ScreenTimeSettingsScreen.State(
             hasUsageAccess = hasUsageAccess,
-            testSnapshotSummary = testSnapshotSummary,
+            snapshotPreview = snapshotPreview,
+            snapshotError = snapshotError,
         ) { event ->
             when (event) {
                 ScreenTimeSettingsScreen.Event.RefreshPermission -> {
@@ -101,24 +110,32 @@ class ScreenTimeSettingsPresenter(
                 }
 
                 ScreenTimeSettingsScreen.Event.TestSnapshot -> {
-                    testSnapshotSummary =
-                        when (val result = collector.collect(Instant.now())) {
-                            is CollectResult.Success -> {
-                                "Ready · ${result.byteSize} B / ${SyncSourceId.SCREEN_TIME.maxPayloadBytes} B\n${result.jsonPayload}"
-                            }
-
-                            CollectResult.PermissionDenied -> {
-                                "Enable Usage Access in Android Settings first."
-                            }
-
-                            is CollectResult.Skipped -> {
-                                result.reason
-                            }
-
-                            is CollectResult.Error -> {
-                                "Error: ${result.message}"
-                            }
+                    when (val result = collector.collect(Instant.now())) {
+                        is CollectResult.Success -> {
+                            snapshotError = null
+                            snapshotPreview =
+                                ScreenTimeSettingsScreen.SnapshotPreview(
+                                    statusLine =
+                                        "Verified · ${result.byteSize} B / ${SyncSourceId.SCREEN_TIME.maxPayloadBytes} B",
+                                    payloadText = result.jsonPayload,
+                                )
                         }
+
+                        CollectResult.PermissionDenied -> {
+                            snapshotPreview = null
+                            snapshotError = "Enable Usage Access in Android Settings first."
+                        }
+
+                        is CollectResult.Skipped -> {
+                            snapshotPreview = null
+                            snapshotError = result.reason
+                        }
+
+                        is CollectResult.Error -> {
+                            snapshotPreview = null
+                            snapshotError = "Error: ${result.message}"
+                        }
+                    }
                 }
 
                 ScreenTimeSettingsScreen.Event.NavigateBack -> {
@@ -168,9 +185,9 @@ fun ScreenTimeSettingsContent(
                         containerColor = MaterialTheme.colorScheme.background,
                     ),
                 navigationIcon = {
-                    TextButton(onClick = { state.eventSink(ScreenTimeSettingsScreen.Event.NavigateBack) }) {
-                        Text("← Back")
-                    }
+                    TrmnlBackIconButton(
+                        onClick = { state.eventSink(ScreenTimeSettingsScreen.Event.NavigateBack) },
+                    )
                 },
             )
         },
@@ -192,7 +209,7 @@ fun ScreenTimeSettingsContent(
                 ) {
                     TrmnlSectionIconPlate(
                         containerColor = extendedColors.sectionLavender,
-                        label = "ST",
+                        iconRes = UiR.drawable.ic_clock,
                     )
                     Column(modifier = Modifier.weight(1f)) {
                         Text(
@@ -250,29 +267,37 @@ fun ScreenTimeSettingsContent(
                 Spacer(modifier = Modifier.height(10.dp))
                 val fields =
                     listOf(
-                        "Daily Screen Time" to "Minutes active today",
-                        "Unlock Count" to "Keyguard dismiss events",
-                        "7-Day Trend" to "Rolling daily totals",
-                        "Category Breakdown" to "Social, Video, Productivity, Other",
+                        Triple(UiR.drawable.ic_clock, "Daily Screen Time", "Minutes active today"),
+                        Triple(UiR.drawable.ic_unlock, "Unlock Count", "Keyguard dismiss events"),
+                        Triple(UiR.drawable.ic_calendar, "7-Day Trend", "Rolling daily totals"),
+                        Triple(UiR.drawable.ic_category, "Category Breakdown", "Social, Video, Productivity, Other"),
                     )
-                fields.forEachIndexed { index, (title, subtitle) ->
+                fields.forEachIndexed { index, (iconRes, title, subtitle) ->
                     if (index > 0) {
                         HorizontalDivider(
-                            modifier = Modifier.padding(vertical = 8.dp),
+                            modifier = Modifier.padding(vertical = 10.dp),
                             color = MaterialTheme.colorScheme.outlineVariant,
                         )
                     }
                     Row(
                         modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.SpaceBetween,
+                        horizontalArrangement = Arrangement.spacedBy(12.dp),
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
-                        Text(text = title, style = MaterialTheme.typography.bodyMedium)
-                        Text(
-                            text = subtitle,
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        TrmnlSectionIconPlate(
+                            containerColor = extendedColors.sectionLavender.copy(alpha = 0.55f),
+                            iconRes = iconRes,
+                            size = 34.dp,
+                            iconSize = 17.dp,
                         )
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text(text = title, style = MaterialTheme.typography.bodyMedium)
+                            Text(
+                                text = subtitle,
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
+                        }
                     }
                 }
             }
@@ -280,7 +305,7 @@ fun ScreenTimeSettingsContent(
             if (state.hasUsageAccess) {
                 TrmnlPaperCard {
                     Text(
-                        text = "Snapshot Verification",
+                        text = "Sync Payload Check",
                         style = MaterialTheme.typography.titleMedium,
                     )
                     Spacer(modifier = Modifier.height(8.dp))
@@ -289,19 +314,21 @@ fun ScreenTimeSettingsContent(
                         shape = CircleShape,
                         modifier = Modifier.fillMaxWidth(),
                     ) {
-                        Text("Preview Collected Snapshot")
+                        Text("Verify Snapshot")
                     }
-                    state.testSnapshotSummary?.let { summary ->
+                    state.snapshotError?.let { error ->
                         Spacer(modifier = Modifier.height(10.dp))
-                        Text(
-                            text = summary,
-                            style = TrmnlMonoTextStyle,
-                            modifier =
-                                Modifier
-                                    .fillMaxWidth()
-                                    .clip(MaterialTheme.shapes.small)
-                                    .background(extendedColors.codePlate)
-                                    .padding(12.dp),
+                        TrmnlStatusBanner(
+                            title = "Could not collect snapshot",
+                            message = error,
+                            colors = extendedColors.warning,
+                        )
+                    }
+                    state.snapshotPreview?.let { preview ->
+                        Spacer(modifier = Modifier.height(8.dp))
+                        TrmnlCollapsiblePayloadCard(
+                            statusLine = preview.statusLine,
+                            payloadText = preview.payloadText,
                         )
                     }
                 }

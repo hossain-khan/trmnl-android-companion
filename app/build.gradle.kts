@@ -20,7 +20,11 @@ android {
     }
 
     defaultConfig {
-        applicationId = "us.trmnl.companion"
+        // Distinct from namespace (`us.trmnl.companion`) to align the Play Store package ID
+        // with the other TRMNL Android apps:
+        // - https://play.google.com/store/apps/details?id=ink.trmnl.android
+        // - https://play.google.com/store/apps/details?id=ink.trmnl.android.buddy
+        applicationId = "ink.trmnl.android.companion"
         minSdk = libs.versions.minSdk.get().toInt()
         targetSdk = libs.versions.targetSdk.get().toInt()
         versionCode = 1

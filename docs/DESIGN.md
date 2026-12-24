@@ -15,6 +15,7 @@ TRMNL Companion should feel like the tactile, calm extension of a physical **TRM
 - **Editorial Clarity over Heavy Chrome:** Hierarchy comes from generous whitespace, crisp **1dp hairline dividers**, quiet tonal surface shifts ("paper wells"), and tabular numerals — not heavy drop shadows or busy gradients.
 - **Calm Dark Mode:** Dark mode uses a grounded **near-black warm obsidian scale** (`#0F0F0E` → `#161615` → `#1E1D1C` → `#282726`) with warm cream ink (`#EFEBE4`), preserving low-glare evening readability.
 - **Material 3 Expressive Motion:** Uses `MaterialExpressiveTheme` with `MotionScheme.expressive()` for tactile spring interactions (toggle switches, sync status transitions, pairing confirmation) while keeping layout structure serene and disciplined.
+- **Sync-Companion Focus (No Duplicated Data Visualization):** This app's job is to pair, grant permissions, and reliably sync compact summaries — **not** to rebuild Health Connect or Digital Wellbeing charts on Android. Charts and rich telemetry visualizations belong on the **TRMNL e-ink display** (and inside the native apps that own the data). Keep the Android UI calm, uncluttered, and focused on clear status and trust.
 
 ---
 
@@ -112,8 +113,10 @@ TRMNL's typography is defined by **airy, lighter display headings** paired with 
 ### 4.2 Cards & Paper Wells
 - **Corner Roundness:** **Gently rounded corners (`12dp` medium, `16dp` large)** — never overly bubbly (`28dp+`) on dense list cards, and never razor-sharp (`0dp`).
 - **Surface & Border:** Prefer flat **Outlined / Tonal Cards** (`surfaceContainerLowest` or `surfaceContainer`) with a **1dp hairline border** (`outlineVariant`) over elevated drop-shadow cards.
-- **Hero Status Card (Pairing Card):** Uses a subtly elevated paper well (`surfaceContainerHigh`) or warm espresso contrast surface (`#322D28` with `#EFEBE4` ink) to anchor the top of the Dashboard.
-- **Source Cards (`Health Connect`, `Screen Time`):** Feature a `40dp` rounded-square (`10dp` radius) icon plate tinted with the source's locked section color (e.g., Dusty Rose `#D4B5A8` for Health Connect, Soft Lavender `#CDC6DD` for Screen Time) and a Charcoal Ink (`#22201E`) icon.
+- **Hero Status Card (Pairing Card):** Uses a `TrmnlPaperCard` (`surfaceContainerLowest` + `1dp` `outlineVariant` border) anchored with the theme-aware vector **`TrmnlDisplayIllustration`** (minimalist TRMNL e-ink display frame drawn with Compose `Canvas`), status pill, and full-width pill CTA with a leading vector icon.
+- **Source Cards (`Health Connect`, `Screen Time`):** Feature a **circular tinted vector icon badge** (`TrmnlSectionIconPlate`, `42dp` circle with `20dp` icon) tinted with the source's locked section color (Dusty Rose `#D4B5A8` for Health Connect, Soft Lavender `#CDC6DD` for Screen Time, Warm Sand `#D9C3A0` for Pairing/Display, Muted Sage `#B8B7A2` for Privacy/Retention) and a Charcoal Ink (`#22201E`) icon — never raw text monograms. Tappable cards include a quiet trailing chevron (`TrmnlChevronRight`).
+- **Metric & Disclosure Rows:** Use a smaller `34dp`–`38dp` circular tinted vector icon badge (at `55%` tint alpha for dense list rows) paired with `1dp` `outlineVariant` `HorizontalDivider`s.
+- **Collapsible Debug Payload (`TrmnlCollapsiblePayloadCard`):** Never show raw JSON expanded by default. Present a quiet `"Verified · X B / Y B"` summary row that expands smoothly on tap for debugging.
 
 ### 4.3 Status Banners ("Line-and-Stop" Pattern)
 - Modeled directly on TRMNL's `msg-*` component:
@@ -125,7 +128,9 @@ TRMNL's typography is defined by **airy, lighter display headings** paired with 
 - **Pairing Code Input / Display:** Uses `Sage Code Plate` (`#DCE3D2` light / `#232C26` dark) container with monospace uppercase letters and generous letter-spacing (`2.sp`).
 
 ### 4.5 Navigation & Chrome
-- **Top App Bar (`TopAppBar` / `LargeTopAppBar`):** Blends seamlessly into the Warm Paper (`background`) canvas with a subtle `1dp` bottom hairline (`outlineVariant`) on scroll rather than a harsh elevated shadow.
+- **Top App Bar (`TopAppBar` / `LargeTopAppBar`):** Blends seamlessly into the Warm Paper (`background`) canvas. Always use `TrmnlBackIconButton` (vector `ic_arrow_back` drawable) for back navigation — never literal `"← Back"` text. Use clean vector icon actions (e.g., `ic_shield` for Privacy) where appropriate.
+- **Iconography (`:core:ui/src/main/res/drawable/`):** Prefer lean single-color XML vector drawables (`24dp` viewport, tinted at call site via `MaterialTheme.colorScheme.*` or `TrmnlTheme.extendedColors.sectionIconInk`) rather than pulling in large icon packs.
+- **Live Status Refresh:** Screens showing OS permission state (including `DashboardScreen` and `ScreenTimeSettingsScreen`) must refresh on `Lifecycle.Event.ON_RESUME` so badges update immediately when returning from system Settings.
 - **Edge-to-Edge:** Full edge-to-edge drawing with `enableEdgeToEdge()`, respecting status bar, navigation bar, and IME insets on every screen.
 
 ---
@@ -153,4 +158,6 @@ TRMNL's typography is defined by **airy, lighter display headings** paired with 
 - [ ] All numeric metrics use tabular numerals (`tnum, lnum`).
 - [ ] Cards use `12dp`/`16dp` corners + `1dp` `outlineVariant` borders rather than heavy shadows.
 - [ ] Primary actions use pill-shaped buttons (`CircleShape`) with at most one vermilion primary CTA per screen.
+- [ ] Uses crisp vector icons (`TrmnlSectionIconPlate`, `TrmnlBackIconButton`, `TrmnlChevronRight`) — no text monograms or literal `"← Back"` labels.
+- [ ] No duplicated data charts/visualizations; any diagnostic JSON preview is collapsed by default (`TrmnlCollapsiblePayloadCard`).
 - [ ] Edge-to-edge safe (`Scaffold` innerPadding + `imePadding()` on forms).

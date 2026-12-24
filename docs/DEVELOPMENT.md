@@ -81,17 +81,17 @@ adb shell am start -W -a android.intent.action.VIEW \
 ### Granting / Revoking Usage Access (`PACKAGE_USAGE_STATS`) on Emulator
 ```bash
 # Grant Usage Access without clicking through Settings
-adb shell appops set us.trmnl.companion GET_USAGE_STATS allow
+adb shell appops set ink.trmnl.android.companion GET_USAGE_STATS allow
 
 # Revoke Usage Access
-adb shell appops set us.trmnl.companion GET_USAGE_STATS deny
+adb shell appops set ink.trmnl.android.companion GET_USAGE_STATS deny
 ```
 
 ### Testing Health Connect Privacy Rationale Intents
 ```bash
 # Android 13 and lower rationale intent
 adb shell am start -W -a androidx.health.ACTION_SHOW_PERMISSIONS_RATIONALE \
-  -n us.trmnl.companion/.MainActivity
+  -n ink.trmnl.android.companion/us.trmnl.companion.MainActivity
 ```
 
 ### Testing Dark Mode (Obsidian Scale)

@@ -1,7 +1,7 @@
 package us.trmnl.companion.source.healthconnect
 
 import androidx.activity.compose.rememberLauncherForActivityResult
-import androidx.compose.foundation.background
+import androidx.annotation.DrawableRes
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -20,7 +20,6 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
@@ -34,7 +33,6 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.unit.dp
 import androidx.health.connect.client.PermissionController
 import com.slack.circuit.codegen.annotations.CircuitInject
@@ -52,13 +50,15 @@ import kotlinx.coroutines.launch
 import kotlinx.serialization.Serializable
 import us.trmnl.companion.core.model.CollectResult
 import us.trmnl.companion.core.model.SyncSourceId
+import us.trmnl.companion.core.ui.components.TrmnlBackIconButton
+import us.trmnl.companion.core.ui.components.TrmnlCollapsiblePayloadCard
 import us.trmnl.companion.core.ui.components.TrmnlPaperCard
 import us.trmnl.companion.core.ui.components.TrmnlSectionIconPlate
 import us.trmnl.companion.core.ui.components.TrmnlStatusBanner
 import us.trmnl.companion.core.ui.components.TrmnlStatusPill
-import us.trmnl.companion.core.ui.theme.TrmnlMonoTextStyle
 import us.trmnl.companion.core.ui.theme.TrmnlTheme
 import java.time.Instant
+import us.trmnl.companion.core.ui.R as UiR
 
 @Serializable
 @CircuitSerializable(AppScope::class)
@@ -66,7 +66,14 @@ data object HealthConnectSettingsScreen : Screen {
     @Immutable
     data class MetricPermissionRow(
         val label: String,
+        @DrawableRes val iconRes: Int,
         val granted: Boolean,
+    )
+
+    @Immutable
+    data class SnapshotPreview(
+        val statusLine: String,
+        val payloadText: String,
     )
 
     @Immutable
@@ -76,7 +83,8 @@ data object HealthConnectSettingsScreen : Screen {
         val supportsBackgroundRead: Boolean,
         val hasBackgroundPermission: Boolean,
         val metrics: List<MetricPermissionRow>,
-        val testSnapshotSummary: String?,
+        val snapshotPreview: SnapshotPreview?,
+        val snapshotError: String?,
         val eventSink: (Event) -> Unit,
     ) : CircuitUiState
 
@@ -102,7 +110,8 @@ class HealthConnectSettingsPresenter(
         var snapshot by remember {
             mutableStateOf(HealthPermissionsSnapshot(emptySet(), supportsBackgroundRead = false))
         }
-        var testSnapshotSummary by remember { mutableStateOf<String?>(null) }
+        var snapshotPreview by remember { mutableStateOf<HealthConnectSettingsScreen.SnapshotPreview?>(null) }
+        var snapshotError by remember { mutableStateOf<String?>(null) }
         val scope = rememberCoroutineScope()
 
         LaunchedEffect(refreshTrigger) {
@@ -118,26 +127,32 @@ class HealthConnectSettingsPresenter(
                 listOf(
                     HealthConnectSettingsScreen.MetricPermissionRow(
                         label = "Steps & 7-Day Trend",
+                        iconRes = UiR.drawable.ic_steps,
                         granted = HealthConnectPermissions.READ_STEPS in granted,
                     ),
                     HealthConnectSettingsScreen.MetricPermissionRow(
                         label = "Sleep & Real Stages",
+                        iconRes = UiR.drawable.ic_moon,
                         granted = HealthConnectPermissions.READ_SLEEP in granted,
                     ),
                     HealthConnectSettingsScreen.MetricPermissionRow(
                         label = "Heart Rate (Resting & Peak)",
+                        iconRes = UiR.drawable.ic_heart_outline,
                         granted = HealthConnectPermissions.READ_HEART_RATE in granted,
                     ),
                     HealthConnectSettingsScreen.MetricPermissionRow(
                         label = "Active Calories",
+                        iconRes = UiR.drawable.ic_flame,
                         granted = HealthConnectPermissions.READ_ACTIVE_CALORIES in granted,
                     ),
                     HealthConnectSettingsScreen.MetricPermissionRow(
                         label = "Workouts",
+                        iconRes = UiR.drawable.ic_workout,
                         granted = HealthConnectPermissions.READ_EXERCISE in granted,
                     ),
                     HealthConnectSettingsScreen.MetricPermissionRow(
                         label = "HRV (RMSSD)",
+                        iconRes = UiR.drawable.ic_trend,
                         granted = HealthConnectPermissions.READ_HRV in granted,
                     ),
                 )
@@ -149,7 +164,8 @@ class HealthConnectSettingsPresenter(
             supportsBackgroundRead = snapshot.supportsBackgroundRead,
             hasBackgroundPermission = hasBackground,
             metrics = metricRows,
-            testSnapshotSummary = testSnapshotSummary,
+            snapshotPreview = snapshotPreview,
+            snapshotError = snapshotError,
         ) { event ->
             when (event) {
                 HealthConnectSettingsScreen.Event.RefreshPermissions -> {
@@ -158,24 +174,32 @@ class HealthConnectSettingsPresenter(
 
                 HealthConnectSettingsScreen.Event.TestSnapshot -> {
                     scope.launch {
-                        testSnapshotSummary =
-                            when (val result = collector.collect(Instant.now())) {
-                                is CollectResult.Success -> {
-                                    "Ready · ${result.byteSize} B / ${SyncSourceId.HEALTH_CONNECT.maxPayloadBytes} B\n${result.jsonPayload}"
-                                }
-
-                                CollectResult.PermissionDenied -> {
-                                    "Grant at least one Health Connect permission first."
-                                }
-
-                                is CollectResult.Skipped -> {
-                                    result.reason
-                                }
-
-                                is CollectResult.Error -> {
-                                    "Error: ${result.message}"
-                                }
+                        when (val result = collector.collect(Instant.now())) {
+                            is CollectResult.Success -> {
+                                snapshotError = null
+                                snapshotPreview =
+                                    HealthConnectSettingsScreen.SnapshotPreview(
+                                        statusLine =
+                                            "Verified · ${result.byteSize} B / ${SyncSourceId.HEALTH_CONNECT.maxPayloadBytes} B",
+                                        payloadText = result.jsonPayload,
+                                    )
                             }
+
+                            CollectResult.PermissionDenied -> {
+                                snapshotPreview = null
+                                snapshotError = "Grant at least one Health Connect permission first."
+                            }
+
+                            is CollectResult.Skipped -> {
+                                snapshotPreview = null
+                                snapshotError = result.reason
+                            }
+
+                            is CollectResult.Error -> {
+                                snapshotPreview = null
+                                snapshotError = "Error: ${result.message}"
+                            }
+                        }
                     }
                 }
 
@@ -219,9 +243,9 @@ fun HealthConnectSettingsContent(
                         containerColor = MaterialTheme.colorScheme.background,
                     ),
                 navigationIcon = {
-                    TextButton(onClick = { state.eventSink(HealthConnectSettingsScreen.Event.NavigateBack) }) {
-                        Text("← Back")
-                    }
+                    TrmnlBackIconButton(
+                        onClick = { state.eventSink(HealthConnectSettingsScreen.Event.NavigateBack) },
+                    )
                 },
             )
         },
@@ -267,7 +291,7 @@ fun HealthConnectSettingsContent(
                 ) {
                     TrmnlSectionIconPlate(
                         containerColor = extendedColors.sectionRose,
-                        label = "HC",
+                        iconRes = UiR.drawable.ic_heart_outline,
                     )
                     Column(modifier = Modifier.weight(1f)) {
                         Text(
@@ -326,18 +350,25 @@ fun HealthConnectSettingsContent(
                 state.metrics.forEachIndexed { index, metric ->
                     if (index > 0) {
                         HorizontalDivider(
-                            modifier = Modifier.padding(vertical = 8.dp),
+                            modifier = Modifier.padding(vertical = 10.dp),
                             color = MaterialTheme.colorScheme.outlineVariant,
                         )
                     }
                     Row(
                         modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.SpaceBetween,
+                        horizontalArrangement = Arrangement.spacedBy(12.dp),
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
+                        TrmnlSectionIconPlate(
+                            containerColor = extendedColors.sectionRose.copy(alpha = 0.55f),
+                            iconRes = metric.iconRes,
+                            size = 34.dp,
+                            iconSize = 17.dp,
+                        )
                         Text(
                             text = metric.label,
                             style = MaterialTheme.typography.bodyMedium,
+                            modifier = Modifier.weight(1f),
                         )
                         TrmnlStatusPill(
                             text = if (metric.granted) "Granted" else "Not granted",
@@ -350,7 +381,7 @@ fun HealthConnectSettingsContent(
             if (state.hasAnyForegroundPermission) {
                 TrmnlPaperCard {
                     Text(
-                        text = "Snapshot Verification",
+                        text = "Sync Payload Check",
                         style = MaterialTheme.typography.titleMedium,
                     )
                     Spacer(modifier = Modifier.height(8.dp))
@@ -359,19 +390,21 @@ fun HealthConnectSettingsContent(
                         shape = CircleShape,
                         modifier = Modifier.fillMaxWidth(),
                     ) {
-                        Text("Preview Collected Snapshot")
+                        Text("Verify Snapshot")
                     }
-                    state.testSnapshotSummary?.let { summary ->
+                    state.snapshotError?.let { error ->
                         Spacer(modifier = Modifier.height(10.dp))
-                        Text(
-                            text = summary,
-                            style = TrmnlMonoTextStyle,
-                            modifier =
-                                Modifier
-                                    .fillMaxWidth()
-                                    .clip(MaterialTheme.shapes.small)
-                                    .background(extendedColors.codePlate)
-                                    .padding(12.dp),
+                        TrmnlStatusBanner(
+                            title = "Could not collect snapshot",
+                            message = error,
+                            colors = extendedColors.warning,
+                        )
+                    }
+                    state.snapshotPreview?.let { preview ->
+                        Spacer(modifier = Modifier.height(8.dp))
+                        TrmnlCollapsiblePayloadCard(
+                            statusLine = preview.statusLine,
+                            payloadText = preview.payloadText,
                         )
                     }
                 }

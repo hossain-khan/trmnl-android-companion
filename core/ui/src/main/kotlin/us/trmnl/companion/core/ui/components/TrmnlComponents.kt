@@ -1,13 +1,22 @@
 package us.trmnl.companion.core.ui.components
 
+import androidx.annotation.DrawableRes
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.expandVertically
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.shrinkVertically
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -15,19 +24,33 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedCard
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.rotate
+import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import us.trmnl.companion.core.ui.R
 import us.trmnl.companion.core.ui.theme.StatusColorTriplet
+import us.trmnl.companion.core.ui.theme.TrmnlMonoTextStyle
 import us.trmnl.companion.core.ui.theme.TrmnlTheme
 
 /**
@@ -71,6 +94,69 @@ fun TrmnlPaperCard(
             )
         }
     }
+}
+
+/**
+ * Standard Material back arrow icon button replacing text `"← Back"`.
+ */
+@Composable
+fun TrmnlBackIconButton(
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    IconButton(
+        onClick = onClick,
+        modifier = modifier,
+    ) {
+        Icon(
+            painter = painterResource(R.drawable.ic_arrow_back),
+            contentDescription = "Back",
+            tint = MaterialTheme.colorScheme.onSurface,
+        )
+    }
+}
+
+/**
+ * Soft circular icon plate tinted with one of TRMNL's locked section colors,
+ * echoing Google Fit's calm tinted vector badges.
+ */
+@Composable
+fun TrmnlSectionIconPlate(
+    containerColor: Color,
+    @DrawableRes iconRes: Int,
+    contentDescription: String? = null,
+    size: Dp = 42.dp,
+    iconSize: Dp = 20.dp,
+    modifier: Modifier = Modifier,
+) {
+    Box(
+        modifier =
+            modifier
+                .size(size)
+                .clip(CircleShape)
+                .background(containerColor),
+        contentAlignment = Alignment.Center,
+    ) {
+        Icon(
+            painter = painterResource(iconRes),
+            contentDescription = contentDescription,
+            tint = TrmnlTheme.extendedColors.sectionIconInk,
+            modifier = Modifier.size(iconSize),
+        )
+    }
+}
+
+/**
+ * Quiet, trailing right chevron for tappable cards and rows.
+ */
+@Composable
+fun TrmnlChevronRight(modifier: Modifier = Modifier) {
+    Icon(
+        painter = painterResource(R.drawable.ic_chevron_right),
+        contentDescription = null,
+        tint = MaterialTheme.colorScheme.onSurfaceVariant,
+        modifier = modifier.size(20.dp),
+    )
 }
 
 /**
@@ -140,26 +226,152 @@ fun TrmnlStatusBanner(
 }
 
 /**
- * `40dp` rounded-square icon plate tinted with one of TRMNL's locked section colors.
+ * Minimalist vector spot illustration of a TRMNL e-ink display frame.
+ * Adapts automatically to Light (Warm Paper) and Dark (Obsidian) themes.
  */
 @Composable
-fun TrmnlSectionIconPlate(
-    containerColor: Color,
-    label: String,
+fun TrmnlDisplayIllustration(
+    isConnected: Boolean,
     modifier: Modifier = Modifier,
 ) {
-    Box(
-        modifier =
-            modifier
-                .size(40.dp)
-                .clip(RoundedCornerShape(10.dp))
-                .background(containerColor),
-        contentAlignment = Alignment.Center,
+    val bezelColor = MaterialTheme.colorScheme.secondary
+    val screenColor = MaterialTheme.colorScheme.surfaceContainerLow
+    val lineColor = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.45f)
+    val accentColor =
+        if (isConnected) {
+            TrmnlTheme.extendedColors.success.rail
+        } else {
+            TrmnlTheme.extendedColors.brandOrange
+        }
+
+    Canvas(
+        modifier = modifier.size(width = 88.dp, height = 60.dp),
     ) {
-        Text(
-            text = label,
-            style = MaterialTheme.typography.titleSmall,
-            color = TrmnlTheme.extendedColors.sectionIconInk,
+        val bezelRadius = CornerRadius(8.dp.toPx(), 8.dp.toPx())
+        val screenInset = 6.dp.toPx()
+        val screenRadius = CornerRadius(4.dp.toPx(), 4.dp.toPx())
+
+        // Outer frame
+        drawRoundRect(
+            color = bezelColor,
+            topLeft = Offset.Zero,
+            size = size,
+            cornerRadius = bezelRadius,
         )
+
+        // E-ink paper screen
+        val screenSize = Size(size.width - screenInset * 2, size.height - screenInset * 2)
+        drawRoundRect(
+            color = screenColor,
+            topLeft = Offset(screenInset, screenInset),
+            size = screenSize,
+            cornerRadius = screenRadius,
+        )
+
+        // Minimal editorial lines simulating a TRMNL plugin layout
+        val left = screenInset + 8.dp.toPx()
+        val top = screenInset + 9.dp.toPx()
+        drawRoundRect(
+            color = accentColor,
+            topLeft = Offset(left, top),
+            size = Size(18.dp.toPx(), 5.dp.toPx()),
+            cornerRadius = CornerRadius(2.5.dp.toPx(), 2.5.dp.toPx()),
+        )
+        drawRoundRect(
+            color = lineColor,
+            topLeft = Offset(left, top + 11.dp.toPx()),
+            size = Size(screenSize.width - 16.dp.toPx(), 3.dp.toPx()),
+            cornerRadius = CornerRadius(1.5.dp.toPx(), 1.5.dp.toPx()),
+        )
+        drawRoundRect(
+            color = lineColor,
+            topLeft = Offset(left, top + 19.dp.toPx()),
+            size = Size(screenSize.width - 28.dp.toPx(), 3.dp.toPx()),
+            cornerRadius = CornerRadius(1.5.dp.toPx(), 1.5.dp.toPx()),
+        )
+
+        // Status dot
+        drawCircle(
+            color = accentColor,
+            radius = 3.5.dp.toPx(),
+            center = Offset(size.width - screenInset - 10.dp.toPx(), top + 2.5.dp.toPx()),
+        )
+
+        // Subtle inner border
+        drawRoundRect(
+            color = lineColor.copy(alpha = 0.25f),
+            topLeft = Offset(screenInset, screenInset),
+            size = screenSize,
+            cornerRadius = screenRadius,
+            style = Stroke(width = 1.dp.toPx()),
+        )
+    }
+}
+
+/**
+ * Quiet, collapsible debug payload preview card so users aren't confronted with raw JSON by default.
+ */
+@Composable
+fun TrmnlCollapsiblePayloadCard(
+    statusLine: String,
+    payloadText: String,
+    modifier: Modifier = Modifier,
+) {
+    var expanded by remember { mutableStateOf(false) }
+    val extendedColors = TrmnlTheme.extendedColors
+
+    Column(modifier = modifier.fillMaxWidth()) {
+        Row(
+            modifier =
+                Modifier
+                    .fillMaxWidth()
+                    .clip(MaterialTheme.shapes.small)
+                    .clickable { expanded = !expanded }
+                    .padding(vertical = 8.dp),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Column(modifier = Modifier.weight(1f)) {
+                Text(
+                    text = statusLine,
+                    style = MaterialTheme.typography.labelLarge,
+                    color = MaterialTheme.colorScheme.onSurface,
+                )
+                Text(
+                    text = if (expanded) "Tap to hide raw JSON payload" else "Tap to inspect raw JSON payload",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
+            Icon(
+                painter = painterResource(R.drawable.ic_expand_more),
+                contentDescription = if (expanded) "Collapse" else "Expand",
+                tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier =
+                    Modifier
+                        .size(20.dp)
+                        .rotate(if (expanded) 180f else 0f),
+            )
+        }
+
+        AnimatedVisibility(
+            visible = expanded,
+            enter = expandVertically() + fadeIn(),
+            exit = shrinkVertically() + fadeOut(),
+        ) {
+            Column {
+                Spacer(modifier = Modifier.height(6.dp))
+                Text(
+                    text = payloadText,
+                    style = TrmnlMonoTextStyle,
+                    modifier =
+                        Modifier
+                            .fillMaxWidth()
+                            .clip(MaterialTheme.shapes.small)
+                            .background(extendedColors.codePlate)
+                            .padding(12.dp),
+                )
+            }
+        }
     }
 }

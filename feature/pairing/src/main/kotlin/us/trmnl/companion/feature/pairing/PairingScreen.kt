@@ -11,12 +11,14 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
@@ -33,8 +35,11 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshots.Snapshot
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.unit.dp
 import com.google.mlkit.vision.barcode.common.Barcode
 import com.google.mlkit.vision.codescanner.GmsBarcodeScannerOptions
@@ -60,11 +65,14 @@ import us.trmnl.companion.core.network.PairApiResult
 import us.trmnl.companion.core.security.CredentialStore
 import us.trmnl.companion.core.sync.SyncPreferencesRepository
 import us.trmnl.companion.core.sync.SyncScheduler
+import us.trmnl.companion.core.ui.components.TrmnlBackIconButton
 import us.trmnl.companion.core.ui.components.TrmnlPaperCard
+import us.trmnl.companion.core.ui.components.TrmnlSectionIconPlate
 import us.trmnl.companion.core.ui.components.TrmnlStatusBanner
 import us.trmnl.companion.core.ui.components.TrmnlStatusPill
 import us.trmnl.companion.core.ui.theme.TrmnlMonoTextStyle
 import us.trmnl.companion.core.ui.theme.TrmnlTheme
+import us.trmnl.companion.core.ui.R as UiR
 
 @Serializable
 @CircuitSerializable(AppScope::class)
@@ -163,7 +171,7 @@ class PairingPresenter(
                 is PairingScreen.Event.QrCodeScanned -> {
                     val parsed = PairingLinkParser.parseDeepLink(event.rawValue, allowHttp = true)
                     if (parsed != null) {
-                        androidx.compose.runtime.snapshots.Snapshot.withMutableSnapshot {
+                        Snapshot.withMutableSnapshot {
                             pairingCode = parsed.code
                             serverUrl = parsed.apiBaseUrl
                             showAdvancedUrl = parsed.apiBaseUrl != CompanionDefaults.DEFAULT_BASE_URL
@@ -272,6 +280,7 @@ fun PairingContent(
     modifier: Modifier = Modifier,
 ) {
     val context = LocalContext.current
+    val extendedColors = TrmnlTheme.extendedColors
 
     Scaffold(
         modifier = modifier.fillMaxSize(),
@@ -284,9 +293,9 @@ fun PairingContent(
                         containerColor = MaterialTheme.colorScheme.background,
                     ),
                 navigationIcon = {
-                    TextButton(onClick = { state.eventSink(PairingScreen.Event.NavigateBack) }) {
-                        Text("← Back")
-                    }
+                    TrmnlBackIconButton(
+                        onClick = { state.eventSink(PairingScreen.Event.NavigateBack) },
+                    )
                 },
             )
         },
@@ -305,31 +314,37 @@ fun PairingContent(
                 TrmnlPaperCard {
                     Row(
                         modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.SpaceBetween,
+                        horizontalArrangement = Arrangement.spacedBy(12.dp),
+                        verticalAlignment = Alignment.CenterVertically,
                     ) {
-                        Text(
-                            text = "Connected Device",
-                            style = MaterialTheme.typography.titleMedium,
+                        TrmnlSectionIconPlate(
+                            containerColor = extendedColors.sectionSand,
+                            iconRes = UiR.drawable.ic_display_frame,
                         )
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text(
+                                text = "Connected Device",
+                                style = MaterialTheme.typography.titleMedium,
+                            )
+                            state.pairedBaseUrl?.let { url ->
+                                Text(
+                                    text = url,
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                )
+                            }
+                        }
                         TrmnlStatusPill(
                             text = "Paired",
-                            colors = TrmnlTheme.extendedColors.success,
+                            colors = extendedColors.success,
                         )
                     }
-                    Spacer(modifier = Modifier.height(8.dp))
+                    Spacer(modifier = Modifier.height(12.dp))
                     Text(
                         text = state.pairedDeviceId,
                         style = TrmnlMonoTextStyle,
                         color = MaterialTheme.colorScheme.onSurface,
                     )
-                    state.pairedBaseUrl?.let { url ->
-                        Spacer(modifier = Modifier.height(4.dp))
-                        Text(
-                            text = url,
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        )
-                    }
                     Spacer(modifier = Modifier.height(16.dp))
                     OutlinedButton(
                         onClick = { state.eventSink(PairingScreen.Event.Disconnect) },
@@ -345,21 +360,40 @@ fun PairingContent(
                 TrmnlStatusBanner(
                     title = "Pairing issue",
                     message = error,
-                    colors = TrmnlTheme.extendedColors.errorStatus,
+                    colors = extendedColors.errorStatus,
                 )
             }
 
             TrmnlPaperCard {
-                Text(
-                    text = "Scan or Enter Code",
-                    style = MaterialTheme.typography.titleMedium,
-                )
-                Spacer(modifier = Modifier.height(6.dp))
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(12.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    TrmnlSectionIconPlate(
+                        containerColor = extendedColors.sectionSand,
+                        iconRes = UiR.drawable.ic_qr_code,
+                    )
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text(
+                            text = "Scan or Enter Code",
+                            style = MaterialTheme.typography.titleMedium,
+                        )
+                        Text(
+                            text = "Single-use 8-character pairing code",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    }
+                }
+
+                Spacer(modifier = Modifier.height(12.dp))
+
                 Text(
                     text =
-                        "Open your TRMNL Companion plugin settings and scan the single-use QR code, " +
+                        "Open your TRMNL Companion plugin settings and scan the QR code, " +
                             "or type the 8-character code below.",
-                    style = MaterialTheme.typography.bodyMedium,
+                    style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
                 Spacer(modifier = Modifier.height(16.dp))
@@ -396,6 +430,12 @@ fun PairingContent(
                     modifier = Modifier.fillMaxWidth(),
                     enabled = !state.isSubmitting,
                 ) {
+                    Icon(
+                        painter = painterResource(UiR.drawable.ic_qr_code),
+                        contentDescription = null,
+                        modifier = Modifier.size(18.dp),
+                    )
+                    Spacer(modifier = Modifier.width(8.dp))
                     Text("Scan Pairing QR Code")
                 }
 
@@ -413,7 +453,7 @@ fun PairingContent(
                     enabled = !state.isSubmitting,
                 )
 
-                Spacer(modifier = Modifier.height(8.dp))
+                Spacer(modifier = Modifier.height(4.dp))
 
                 TextButton(
                     onClick = { state.eventSink(PairingScreen.Event.ToggleAdvancedUrl) },
