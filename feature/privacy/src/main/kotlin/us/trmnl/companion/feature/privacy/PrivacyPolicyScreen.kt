@@ -157,8 +157,10 @@ fun PrivacyPolicyContent(
                 body =
                     "Your device authenticates using an encrypted, revocable Bearer token stored with " +
                         "Android Keystore + Google Tink - no TRMNL account ID is stored on Android. " +
-                        "The gateway keeps a rolling 30-day history of daily summaries and wipes all data " +
-                        "immediately when you disconnect or uninstall the TRMNL plugin.",
+                        "Disconnecting this device or toggling a source off in the app stops future uploads immediately. " +
+                        "The gateway keeps a rolling 30-day history of previously synced summaries, and you can revoke " +
+                        "the device or delete all server-side history immediately from the TRMNL portal or by " +
+                        "uninstalling the TRMNL plugin.",
             )
 
             TrmnlPaperCard {
