@@ -41,7 +41,14 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.text.LinkAnnotation
+import androidx.compose.ui.text.SpanStyle
+import androidx.compose.ui.text.TextLinkStyles
+import androidx.compose.ui.text.buildAnnotatedString
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.text.withLink
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.google.mlkit.vision.barcode.common.Barcode
@@ -405,10 +412,33 @@ fun PairingContent(
 
                 Spacer(modifier = Modifier.height(12.dp))
 
+                val linkColor = MaterialTheme.colorScheme.primary
+                val pairingInstructions =
+                    remember(linkColor) {
+                        buildAnnotatedString {
+                            append("Open your TRMNL Companion ")
+                            withLink(
+                                LinkAnnotation.Url(
+                                    url = TRMNL_PLUGINS_URL,
+                                    styles =
+                                        TextLinkStyles(
+                                            style =
+                                                SpanStyle(
+                                                    color = linkColor,
+                                                    fontWeight = FontWeight.Medium,
+                                                    textDecoration = TextDecoration.Underline,
+                                                ),
+                                        ),
+                                ),
+                            ) {
+                                append("plugin settings")
+                            }
+                            append(" and scan the QR code, or type the 8-character code below.")
+                        }
+                    }
+
                 Text(
-                    text =
-                        "Open your TRMNL Companion plugin settings and scan the QR code, " +
-                            "or type the 8-character code below.",
+                    text = pairingInstructions,
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
@@ -512,3 +542,5 @@ fun PairingContent(
         }
     }
 }
+
+private const val TRMNL_PLUGINS_URL = "https://trmnl.com/plugins"
