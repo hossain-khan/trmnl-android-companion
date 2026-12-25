@@ -1,0 +1,180 @@
+{
+  "version": "v0.3.0",
+  "app_name": "TRMNL Companion",
+  "app_icon": "project-resources/app-icon/play_store_512.png",
+  "output_dir": "project-resources/google-play/generated/v0.3.0",
+  "brand": {
+    "accent": "#F8654B",
+    "font_family": "Inter",
+    "font_woff2": "",
+    "google_fonts_css": "https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap",
+    "enable_grain": true
+  },
+  "themes": {
+    "dark": {
+      "bg": "#171614",
+      "bg_accent": "radial-gradient(circle at 82% 22%, rgba(248, 101, 75, 0.20), transparent 56%)",
+      "ink": "#F7F5F0",
+      "ink_sub": "rgba(247, 245, 240, 0.76)",
+      "eyebrow_bg": "rgba(248, 101, 75, 0.18)",
+      "eyebrow_ink": "#FF9A85",
+      "eyebrow_border": "rgba(248, 101, 75, 0.38)",
+      "grain_opacity": "0.045",
+      "bezel_shadow": "0 40px 90px rgba(0, 0, 0, 0.62), 0 12px 28px rgba(0, 0, 0, 0.45)"
+    },
+    "light": {
+      "bg": "#F7F5F0",
+      "bg_accent": "radial-gradient(circle at 85% 12%, rgba(248, 101, 75, 0.10), transparent 48%)",
+      "ink": "#171614",
+      "ink_sub": "rgba(23, 22, 20, 0.72)",
+      "eyebrow_bg": "rgba(248, 101, 75, 0.12)",
+      "eyebrow_ink": "#C8432B",
+      "eyebrow_border": "rgba(248, 101, 75, 0.28)",
+      "grain_opacity": "0.032",
+      "bezel_shadow": "0 36px 80px rgba(23, 22, 20, 0.22), 0 10px 24px rgba(23, 22, 20, 0.12)"
+    },
+    "accent_1": {
+      "bg": "#D8DFD1",
+      "bg_accent": "radial-gradient(circle at 18% 12%, rgba(255, 255, 255, 0.35), transparent 52%)",
+      "ink": "#171614",
+      "ink_sub": "rgba(23, 22, 20, 0.76)",
+      "eyebrow_bg": "rgba(23, 22, 20, 0.08)",
+      "eyebrow_ink": "#171614",
+      "eyebrow_border": "rgba(23, 22, 20, 0.16)",
+      "grain_opacity": "0.038",
+      "bezel_shadow": "0 36px 80px rgba(23, 22, 20, 0.24), 0 10px 24px rgba(23, 22, 20, 0.14)"
+    },
+    "accent_2": {
+      "bg": "#E7DEC9",
+      "bg_accent": "radial-gradient(circle at 80% 10%, rgba(255, 255, 255, 0.34), transparent 50%)",
+      "ink": "#171614",
+      "ink_sub": "rgba(23, 22, 20, 0.76)",
+      "eyebrow_bg": "rgba(23, 22, 20, 0.08)",
+      "eyebrow_ink": "#171614",
+      "eyebrow_border": "rgba(23, 22, 20, 0.16)",
+      "grain_opacity": "0.038",
+      "bezel_shadow": "0 36px 80px rgba(23, 22, 20, 0.24), 0 10px 24px rgba(23, 22, 20, 0.14)"
+    },
+    "accent_3": {
+      "bg": "#DCD6E5",
+      "bg_accent": "radial-gradient(circle at 20% 10%, rgba(255, 255, 255, 0.32), transparent 50%)",
+      "ink": "#171614",
+      "ink_sub": "rgba(23, 22, 20, 0.76)",
+      "eyebrow_bg": "rgba(23, 22, 20, 0.08)",
+      "eyebrow_ink": "#171614",
+      "eyebrow_border": "rgba(23, 22, 20, 0.16)",
+      "grain_opacity": "0.038",
+      "bezel_shadow": "0 36px 80px rgba(23, 22, 20, 0.24), 0 10px 24px rgba(23, 22, 20, 0.14)"
+    }
+  },
+  "crop": {
+    "phone": { "top": 0.055, "bottom": 0.020 },
+    "tablet": { "top": 0.032, "bottom": 0.024 },
+    "tablet_fullscreen": { "top": 0.0, "bottom": 0.0 }
+  },
+  "screenshots": {
+    "dashboard_synced": "project-resources/screenshots/pixel-11-pro-2026.12.25-v0.3.0-light/19_dashboard_synced.png",
+    "dashboard_dark": "project-resources/screenshots/pixel-11-pro-2026.12.25-v0.3.0-dark/19_dashboard_synced.png",
+    "onboarding_welcome": "project-resources/screenshots/pixel-11-pro-2026.12.25-v0.3.0-light/01_onboarding_welcome.png",
+    "hc_ready": "project-resources/screenshots/pixel-11-pro-2026.12.25-v0.3.0-light/20_health_connect_ready.png",
+    "hc_json": "project-resources/screenshots/pixel-11-pro-2026.12.25-v0.3.0-light/21_health_connect_json.png",
+    "st_ready": "project-resources/screenshots/pixel-11-pro-2026.12.25-v0.3.0-light/17_screen_time_ready.png",
+    "st_json": "project-resources/screenshots/pixel-11-pro-2026.12.25-v0.3.0-light/18_screen_time_json.png",
+    "privacy": "project-resources/screenshots/pixel-11-pro-2026.12.25-v0.3.0-light/09_privacy_policy.png",
+    "pairing": "project-resources/screenshots/pixel-11-pro-2026.12.25-v0.3.0-light/06_pairing.png",
+    "sync_settings": "project-resources/screenshots/pixel-11-pro-2026.12.25-v0.3.0-light/22_sync_settings_activity.png"
+  },
+  "phone_hero": {
+    "layout": "phone_panoramic",
+    "theme": "dark",
+    "eyebrow": "TRMNL COMPANION",
+    "headline": "Daily wellness, calmly synced.",
+    "subtitle": "Opt-in Health Connect and Screen Time summaries for your TRMNL e-paper display.",
+    "right_eyebrow": "LIGHT & DARK",
+    "right_headline": "Compact. Private. Automatic.",
+    "right_subtitle": "Check permissions once and keep your desk display refreshed in the background.",
+    "pills": ["HEALTH CONNECT", "SCREEN TIME", "PRIVACY-FIRST"],
+    "primary_slot": "dashboard_synced",
+    "secondary_slot": "dashboard_dark"
+  },
+  "phone_slides": [
+    {
+      "filename": "03_onboarding.png",
+      "theme": "accent_2",
+      "eyebrow": "GUIDED SETUP",
+      "headline": "Built for your TRMNL.",
+      "subtitle": "Clear opt-in walkthrough before sharing a single metric.",
+      "slot": "onboarding_welcome"
+    },
+    {
+      "filename": "04_health_connect.png",
+      "theme": "light",
+      "eyebrow": "HEALTH CONNECT",
+      "headline": "Read-only health totals.",
+      "subtitle": "Steps, sleep, heart rate, calories, workouts & HRV.",
+      "slot": "hc_ready"
+    },
+    {
+      "filename": "05_screen_time.png",
+      "theme": "accent_1",
+      "eyebrow": "SCREEN TIME",
+      "headline": "Mindful usage breakdown.",
+      "subtitle": "Daily total, unlocks, 7-day trend & categories.",
+      "slot": "st_ready"
+    },
+    {
+      "filename": "06_verify_json.png",
+      "theme": "accent_2",
+      "eyebrow": "TRANSPARENT PAYLOADS",
+      "headline": "Inspect every byte sent.",
+      "subtitle": "Verify compact JSON snapshots right on device.",
+      "slot": "hc_json"
+    },
+    {
+      "filename": "07_sync_settings.png",
+      "theme": "light",
+      "eyebrow": "SYNC SETTINGS",
+      "headline": "Control every sync cycle.",
+      "subtitle": "Pick 30m to 12h cadence, alerts & recent activity.",
+      "slot": "sync_settings"
+    },
+    {
+      "filename": "08_privacy.png",
+      "theme": "accent_3",
+      "eyebrow": "PRIVACY-FIRST",
+      "headline": "Zero ads. Zero tracking.",
+      "subtitle": "No camera permission and no raw app names.",
+      "slot": "privacy"
+    }
+  ],
+  "feature_graphic_variants": [
+    {
+      "filename": "feature-graphic-three-phone-fan.png",
+      "layout": "three_phone_fan",
+      "eyebrow": "TRMNL · ANDROID",
+      "title": "TRMNL Companion",
+      "subtitle": "Privacy-first daily wellness sync for your e-paper display.",
+      "pills": ["WELLNESS", "OPT-IN", "PRIVATE"],
+      "slots": ["hc_ready", "dashboard_synced", "st_ready"],
+      "crop_mode": "phone"
+    },
+    {
+      "filename": "feature-graphic-two-phone-staggered.png",
+      "layout": "two_phone_staggered",
+      "eyebrow": "TRMNL · ANDROID",
+      "title": "TRMNL Companion",
+      "subtitle": "Privacy-first daily wellness sync for your e-paper display.",
+      "pills": ["WELLNESS", "OPT-IN", "PRIVATE"],
+      "slots": ["dashboard_synced", "dashboard_dark"],
+      "crop_mode": "phone"
+    },
+    {
+      "filename": "feature-graphic-centered-spotlight.png",
+      "layout": "centered_spotlight",
+      "eyebrow": "TRMNL · ANDROID",
+      "title": "TRMNL Companion",
+      "subtitle": "Privacy-first daily wellness sync for your e-paper display.",
+      "pills": ["WELLNESS", "OPT-IN", "PRIVATE"]
+    }
+  ]
+}
