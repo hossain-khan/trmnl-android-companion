@@ -145,5 +145,5 @@ All architecture, module layout, build commands, and contributor docs live in `d
 
 ## License
 
-Licensed under the MIT License - see [LICENSE](LICENSE).
+Licensed under the Apache License 2.0 - see [LICENSE](LICENSE).
 Bundled **TRMNL Sans** variable font is licensed under the SIL Open Font License 1.1 - see [docs/licenses/TRMNL_SANS_OFL.txt](docs/licenses/TRMNL_SANS_OFL.txt).
