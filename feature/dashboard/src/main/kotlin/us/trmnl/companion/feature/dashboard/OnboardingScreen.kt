@@ -12,9 +12,11 @@ import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -40,6 +42,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.tooling.preview.Devices
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import com.slack.circuit.codegen.annotations.CircuitInject
@@ -184,217 +187,320 @@ fun OnboardingContent(
         modifier = modifier.fillMaxSize(),
         containerColor = MaterialTheme.colorScheme.background,
     ) { innerPadding ->
-        Column(
+        BoxWithConstraints(
             modifier =
                 Modifier
                     .fillMaxSize()
-                    .padding(innerPadding)
-                    .padding(horizontal = 24.dp, vertical = 12.dp),
+                    .padding(innerPadding),
         ) {
-            // Top brand row + Skip / Close
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                ) {
-                    Icon(
-                        painter = painterResource(UiR.drawable.ic_trmnl_glyph),
-                        contentDescription = null,
-                        tint = MaterialTheme.colorScheme.primary,
-                        modifier = Modifier.size(20.dp),
-                    )
-                    Text(
-                        text = "TRMNL Companion",
-                        style = MaterialTheme.typography.titleSmall,
-                        color = MaterialTheme.colorScheme.onBackground,
-                    )
-                }
+            val isWideLandscape = maxWidth > maxHeight && maxWidth >= 560.dp
 
-                AnimatedVisibility(
-                    visible = !isLastPage || state.isReplay,
-                    enter = fadeIn(),
-                    exit = fadeOut(),
-                ) {
-                    TextButton(
-                        onClick = { state.eventSink(OnboardingScreen.Event.Skip) },
-                    ) {
-                        Text(if (state.isReplay) "Close" else "Skip")
-                    }
-                }
-            }
-
-            // Swipeable pager
-            HorizontalPager(
-                state = pagerState,
+            Column(
                 modifier =
                     Modifier
-                        .weight(1f)
-                        .fillMaxWidth(),
-            ) { pageIndex ->
-                val spec = onboardingPages[pageIndex]
-                val pageOffsetProvider = {
-                    (pagerState.currentPage - pageIndex) + pagerState.currentPageOffsetFraction
+                        .fillMaxSize()
+                        .padding(
+                            horizontal = 24.dp,
+                            vertical = if (isWideLandscape) 6.dp else 12.dp,
+                        ),
+            ) {
+                // Top brand row + Skip / Close
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    ) {
+                        Icon(
+                            painter = painterResource(UiR.drawable.ic_trmnl_glyph),
+                            contentDescription = null,
+                            tint = MaterialTheme.colorScheme.primary,
+                            modifier = Modifier.size(20.dp),
+                        )
+                        Text(
+                            text = "TRMNL Companion",
+                            style = MaterialTheme.typography.titleSmall,
+                            color = MaterialTheme.colorScheme.onBackground,
+                        )
+                    }
+
+                    AnimatedVisibility(
+                        visible = !isLastPage || state.isReplay,
+                        enter = fadeIn(),
+                        exit = fadeOut(),
+                    ) {
+                        TextButton(
+                            onClick = { state.eventSink(OnboardingScreen.Event.Skip) },
+                        ) {
+                            Text(if (state.isReplay) "Close" else "Skip")
+                        }
+                    }
                 }
 
-                Column(
+                // Swipeable pager
+                HorizontalPager(
+                    state = pagerState,
                     modifier =
                         Modifier
-                            .fillMaxSize()
-                            .padding(vertical = 16.dp),
-                    horizontalAlignment = Alignment.CenterHorizontally,
-                    verticalArrangement = Arrangement.Center,
-                ) {
-                    Box(
-                        modifier =
-                            Modifier
-                                .fillMaxWidth()
-                                .height(264.dp),
-                        contentAlignment = Alignment.Center,
-                    ) {
-                        when (pageIndex) {
-                            0 -> PhoneToDisplayArtwork(pageOffsetProvider = pageOffsetProvider)
-                            1 -> SummariesArtwork(pageOffsetProvider = pageOffsetProvider)
-                            2 -> PrivacyShieldArtwork(pageOffsetProvider = pageOffsetProvider)
-                            else -> PairReadyArtwork(pageOffsetProvider = pageOffsetProvider)
-                        }
+                            .weight(1f)
+                            .fillMaxWidth(),
+                ) { pageIndex ->
+                    val spec = onboardingPages[pageIndex]
+                    val pageOffsetProvider = {
+                        (pagerState.currentPage - pageIndex) + pagerState.currentPageOffsetFraction
                     }
 
-                    Spacer(modifier = Modifier.height(28.dp))
-
-                    Column(
-                        modifier =
-                            Modifier
-                                .fillMaxWidth()
-                                .graphicsLayer {
-                                    val offset = pageOffsetProvider().coerceIn(-1f, 1f)
-                                    translationX = -offset * 40f
-                                    alpha = 1f - abs(offset) * 0.65f
-                                },
-                        horizontalAlignment = Alignment.CenterHorizontally,
-                        verticalArrangement = Arrangement.spacedBy(10.dp),
-                    ) {
-                        Text(
-                            text = spec.eyebrow,
-                            style = MaterialTheme.typography.labelMedium,
-                            color = MaterialTheme.colorScheme.primary,
-                            textAlign = TextAlign.Center,
-                        )
-                        Text(
-                            text = spec.title,
-                            style = MaterialTheme.typography.headlineMedium,
-                            color = MaterialTheme.colorScheme.onBackground,
-                            textAlign = TextAlign.Center,
-                        )
-                        Text(
-                            text = spec.body,
-                            style = MaterialTheme.typography.bodyMedium,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            textAlign = TextAlign.Center,
-                            modifier = Modifier.padding(horizontal = 8.dp),
-                        )
-                    }
-                }
-            }
-
-            // Animated pill page indicator
-            Row(
-                modifier =
-                    Modifier
-                        .fillMaxWidth()
-                        .padding(vertical = 16.dp),
-                horizontalArrangement = Arrangement.Center,
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                repeat(onboardingPages.size) { index ->
-                    val selected = pagerState.currentPage == index
-                    val width by animateDpAsState(
-                        targetValue = if (selected) 26.dp else 8.dp,
-                        animationSpec = spring(dampingRatio = 0.75f),
-                        label = "indicatorWidth",
-                    )
-                    val color by animateColorAsState(
-                        targetValue =
-                            if (selected) {
-                                MaterialTheme.colorScheme.primary
-                            } else {
-                                MaterialTheme.colorScheme.outlineVariant
-                            },
-                        label = "indicatorColor",
-                    )
-                    if (index > 0) {
-                        Spacer(modifier = Modifier.width(6.dp))
-                    }
-                    Box(
-                        modifier =
-                            Modifier
-                                .height(8.dp)
-                                .width(width)
-                                .clip(CircleShape)
-                                .background(color),
-                    )
-                }
-            }
-
-            // Bottom CTA area
-            AnimatedContent(
-                targetState = isLastPage,
-                transitionSpec = { fadeIn() togetherWith fadeOut() },
-                label = "onboardingCta",
-            ) { onLastPage ->
-                if (!onLastPage) {
-                    Column(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalAlignment = Alignment.CenterHorizontally,
-                    ) {
-                        Button(
-                            onClick = {
-                                scope.launch {
-                                    pagerState.animateScrollToPage(pagerState.currentPage + 1)
-                                }
-                            },
-                            shape = CircleShape,
-                            modifier = Modifier.fillMaxWidth(),
+                    if (isWideLandscape) {
+                        Row(
+                            modifier =
+                                Modifier
+                                    .fillMaxSize()
+                                    .padding(vertical = 4.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(28.dp),
                         ) {
-                            Text("Continue")
+                            Box(
+                                modifier =
+                                    Modifier
+                                        .weight(0.46f)
+                                        .fillMaxHeight(),
+                                contentAlignment = Alignment.Center,
+                            ) {
+                                OnboardingPageArtwork(
+                                    pageIndex = pageIndex,
+                                    pageOffsetProvider = pageOffsetProvider,
+                                    compact = true,
+                                )
+                            }
+
+                            Column(
+                                modifier =
+                                    Modifier
+                                        .weight(0.54f)
+                                        .graphicsLayer {
+                                            val offset = pageOffsetProvider().coerceIn(-1f, 1f)
+                                            translationX = -offset * 36f
+                                            alpha = 1f - abs(offset) * 0.65f
+                                        },
+                                horizontalAlignment = Alignment.Start,
+                                verticalArrangement = Arrangement.spacedBy(8.dp),
+                            ) {
+                                Text(
+                                    text = spec.eyebrow,
+                                    style = MaterialTheme.typography.labelMedium,
+                                    color = MaterialTheme.colorScheme.primary,
+                                )
+                                Text(
+                                    text = spec.title,
+                                    style = MaterialTheme.typography.headlineSmall,
+                                    color = MaterialTheme.colorScheme.onBackground,
+                                )
+                                Text(
+                                    text = spec.body,
+                                    style = MaterialTheme.typography.bodyMedium,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                )
+                            }
                         }
-                        Spacer(modifier = Modifier.height(48.dp))
+                    } else {
+                        Column(
+                            modifier =
+                                Modifier
+                                    .fillMaxSize()
+                                    .padding(vertical = 16.dp),
+                            horizontalAlignment = Alignment.CenterHorizontally,
+                            verticalArrangement = Arrangement.Center,
+                        ) {
+                            Box(
+                                modifier =
+                                    Modifier
+                                        .fillMaxWidth()
+                                        .height(264.dp),
+                                contentAlignment = Alignment.Center,
+                            ) {
+                                OnboardingPageArtwork(
+                                    pageIndex = pageIndex,
+                                    pageOffsetProvider = pageOffsetProvider,
+                                    compact = false,
+                                )
+                            }
+
+                            Spacer(modifier = Modifier.height(28.dp))
+
+                            Column(
+                                modifier =
+                                    Modifier
+                                        .fillMaxWidth()
+                                        .graphicsLayer {
+                                            val offset = pageOffsetProvider().coerceIn(-1f, 1f)
+                                            translationX = -offset * 40f
+                                            alpha = 1f - abs(offset) * 0.65f
+                                        },
+                                horizontalAlignment = Alignment.CenterHorizontally,
+                                verticalArrangement = Arrangement.spacedBy(10.dp),
+                            ) {
+                                Text(
+                                    text = spec.eyebrow,
+                                    style = MaterialTheme.typography.labelMedium,
+                                    color = MaterialTheme.colorScheme.primary,
+                                    textAlign = TextAlign.Center,
+                                )
+                                Text(
+                                    text = spec.title,
+                                    style = MaterialTheme.typography.headlineMedium,
+                                    color = MaterialTheme.colorScheme.onBackground,
+                                    textAlign = TextAlign.Center,
+                                )
+                                Text(
+                                    text = spec.body,
+                                    style = MaterialTheme.typography.bodyMedium,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    textAlign = TextAlign.Center,
+                                    modifier = Modifier.padding(horizontal = 8.dp),
+                                )
+                            }
+                        }
+                    }
+                }
+
+                if (isWideLandscape) {
+                    // Single-row compact bottom bar in landscape
+                    Row(
+                        modifier =
+                            Modifier
+                                .fillMaxWidth()
+                                .padding(top = 6.dp, bottom = 4.dp),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        OnboardingPageIndicator(
+                            pageCount = onboardingPages.size,
+                            currentPage = pagerState.currentPage,
+                        )
+
+                        AnimatedContent(
+                            targetState = isLastPage,
+                            transitionSpec = { fadeIn() togetherWith fadeOut() },
+                            label = "onboardingLandscapeCta",
+                        ) { onLastPage ->
+                            if (!onLastPage) {
+                                Button(
+                                    onClick = {
+                                        scope.launch {
+                                            pagerState.animateScrollToPage(pagerState.currentPage + 1)
+                                        }
+                                    },
+                                    shape = CircleShape,
+                                ) {
+                                    Text("Continue")
+                                }
+                            } else {
+                                Row(
+                                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                ) {
+                                    if (!state.isReplay) {
+                                        TextButton(
+                                            onClick = {
+                                                state.eventSink(OnboardingScreen.Event.ExploreDashboard)
+                                            },
+                                        ) {
+                                            Text("Explore Dashboard")
+                                        }
+                                    }
+                                    Button(
+                                        onClick = {
+                                            state.eventSink(OnboardingScreen.Event.PairDisplay)
+                                        },
+                                        shape = CircleShape,
+                                    ) {
+                                        if (!state.isReplay) {
+                                            Icon(
+                                                painter = painterResource(UiR.drawable.ic_qr_code),
+                                                contentDescription = null,
+                                                modifier = Modifier.size(18.dp),
+                                            )
+                                            Spacer(modifier = Modifier.width(8.dp))
+                                            Text("Pair Display")
+                                        } else {
+                                            Text("Done")
+                                        }
+                                    }
+                                }
+                            }
+                        }
                     }
                 } else {
-                    Column(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalAlignment = Alignment.CenterHorizontally,
-                    ) {
-                        Button(
-                            onClick = {
-                                state.eventSink(OnboardingScreen.Event.PairDisplay)
-                            },
-                            shape = CircleShape,
-                            modifier = Modifier.fillMaxWidth(),
-                        ) {
-                            if (!state.isReplay) {
-                                Icon(
-                                    painter = painterResource(UiR.drawable.ic_qr_code),
-                                    contentDescription = null,
-                                    modifier = Modifier.size(18.dp),
-                                )
-                                Spacer(modifier = Modifier.width(8.dp))
-                                Text("Pair Display")
-                            } else {
-                                Text("Done")
-                            }
-                        }
-                        if (!state.isReplay) {
-                            TextButton(
-                                onClick = { state.eventSink(OnboardingScreen.Event.ExploreDashboard) },
+                    // Portrait stacked indicator + full-width CTA
+                    OnboardingPageIndicator(
+                        pageCount = onboardingPages.size,
+                        currentPage = pagerState.currentPage,
+                        modifier =
+                            Modifier
+                                .fillMaxWidth()
+                                .padding(vertical = 16.dp),
+                    )
+
+                    AnimatedContent(
+                        targetState = isLastPage,
+                        transitionSpec = { fadeIn() togetherWith fadeOut() },
+                        label = "onboardingCta",
+                    ) { onLastPage ->
+                        if (!onLastPage) {
+                            Column(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalAlignment = Alignment.CenterHorizontally,
                             ) {
-                                Text("Explore Dashboard")
+                                Button(
+                                    onClick = {
+                                        scope.launch {
+                                            pagerState.animateScrollToPage(pagerState.currentPage + 1)
+                                        }
+                                    },
+                                    shape = CircleShape,
+                                    modifier = Modifier.fillMaxWidth(),
+                                ) {
+                                    Text("Continue")
+                                }
+                                Spacer(modifier = Modifier.height(48.dp))
                             }
                         } else {
-                            Spacer(modifier = Modifier.height(48.dp))
+                            Column(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalAlignment = Alignment.CenterHorizontally,
+                            ) {
+                                Button(
+                                    onClick = {
+                                        state.eventSink(OnboardingScreen.Event.PairDisplay)
+                                    },
+                                    shape = CircleShape,
+                                    modifier = Modifier.fillMaxWidth(),
+                                ) {
+                                    if (!state.isReplay) {
+                                        Icon(
+                                            painter = painterResource(UiR.drawable.ic_qr_code),
+                                            contentDescription = null,
+                                            modifier = Modifier.size(18.dp),
+                                        )
+                                        Spacer(modifier = Modifier.width(8.dp))
+                                        Text("Pair Display")
+                                    } else {
+                                        Text("Done")
+                                    }
+                                }
+                                if (!state.isReplay) {
+                                    TextButton(
+                                        onClick = { state.eventSink(OnboardingScreen.Event.ExploreDashboard) },
+                                    ) {
+                                        Text("Explore Dashboard")
+                                    }
+                                } else {
+                                    Spacer(modifier = Modifier.height(48.dp))
+                                }
+                            }
                         }
                     }
                 }
@@ -403,8 +509,78 @@ fun OnboardingContent(
     }
 }
 
-@Preview(name = "Onboarding Light", showBackground = true)
-@Preview(name = "Onboarding Dark", showBackground = true, uiMode = Configuration.UI_MODE_NIGHT_YES)
+@Composable
+private fun OnboardingPageArtwork(
+    pageIndex: Int,
+    pageOffsetProvider: () -> Float,
+    compact: Boolean,
+) {
+    when (pageIndex) {
+        0 -> PhoneToDisplayArtwork(pageOffsetProvider = pageOffsetProvider, compact = compact)
+        1 -> SummariesArtwork(pageOffsetProvider = pageOffsetProvider, compact = compact)
+        2 -> PrivacyShieldArtwork(pageOffsetProvider = pageOffsetProvider, compact = compact)
+        else -> PairReadyArtwork(pageOffsetProvider = pageOffsetProvider, compact = compact)
+    }
+}
+
+@Composable
+private fun OnboardingPageIndicator(
+    pageCount: Int,
+    currentPage: Int,
+    modifier: Modifier = Modifier,
+) {
+    Row(
+        modifier = modifier,
+        horizontalArrangement = Arrangement.Center,
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        repeat(pageCount) { index ->
+            val selected = currentPage == index
+            val width by animateDpAsState(
+                targetValue = if (selected) 26.dp else 8.dp,
+                animationSpec = spring(dampingRatio = 0.75f),
+                label = "indicatorWidth",
+            )
+            val color by animateColorAsState(
+                targetValue =
+                    if (selected) {
+                        MaterialTheme.colorScheme.primary
+                    } else {
+                        MaterialTheme.colorScheme.outlineVariant
+                    },
+                label = "indicatorColor",
+            )
+            if (index > 0) {
+                Spacer(modifier = Modifier.width(6.dp))
+            }
+            Box(
+                modifier =
+                    Modifier
+                        .height(8.dp)
+                        .width(width)
+                        .clip(CircleShape)
+                        .background(color),
+            )
+        }
+    }
+}
+
+@Preview(name = "Phone Portrait Light", device = Devices.PHONE, showBackground = true)
+@Preview(
+    name = "Phone Portrait Dark",
+    device = Devices.PHONE,
+    showBackground = true,
+    uiMode = Configuration.UI_MODE_NIGHT_YES,
+)
+@Preview(
+    name = "Phone Landscape Dark",
+    widthDp = 840,
+    heightDp = 390,
+    showBackground = true,
+    uiMode = Configuration.UI_MODE_NIGHT_YES,
+)
+@Preview(name = "Foldable Light", device = Devices.FOLDABLE, showBackground = true)
+@Preview(name = "Tablet Light", device = Devices.TABLET, showBackground = true)
 @Composable
 private fun OnboardingPreview() {
     TRMNLCompanionAppTheme {
