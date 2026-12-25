@@ -7,6 +7,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+- Release-build crash when opening the QR code scanner caused by R8 full mode stripping ML Kit's `ComponentRegistrar` no-arg constructors.
+
 ## [0.2.0] - 2026-12-24
 
 ### Added
