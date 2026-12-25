@@ -16,7 +16,9 @@ import dev.zacsweers.metro.ContributesTo
 import dev.zacsweers.metro.Provides
 import dev.zacsweers.metro.SingleIn
 import us.trmnl.companion.core.di.ApplicationContext
+import java.io.IOException
 import java.security.GeneralSecurityException
+import java.security.KeyStore
 
 /**
  * Metro bindings providing a Tink AES-256-GCM encrypted DataStore-backed [CredentialStore].
@@ -26,8 +28,10 @@ import java.security.GeneralSecurityException
 object SecurityModule {
     private const val KEYSET_NAME = "trmnl_companion_keyset"
     private const val KEYSET_PREF_FILE = "trmnl_companion_tink_prefs"
-    private const val MASTER_KEY_URI = "android-keystore://trmnl_companion_master_key"
+    private const val MASTER_KEY_ALIAS = "trmnl_companion_master_key"
+    private const val MASTER_KEY_URI = "android-keystore://$MASTER_KEY_ALIAS"
     private const val CREDENTIALS_FILE_NAME = "companion_credentials.enc"
+    private const val ANDROID_KEYSTORE_PROVIDER = "AndroidKeyStore"
     private val ASSOCIATED_DATA = "us.trmnl.companion.credentials.v1".encodeToByteArray()
 
     @Provides
@@ -54,16 +58,35 @@ object SecurityModule {
 
     /**
      * Builds the Tink Android Keystore-backed keyset, recovering cleanly to an unpaired state
-     * if the Keystore master key was invalidated or wiped while the keyset prefs file remained.
+     * if the Keystore master key was invalidated or the keyset prefs file was corrupted/truncated.
+     *
+     * Deletes the Android Keystore alias in addition to the prefs and ciphertext files so Tink
+     * generates a fresh master key instead of retrying with an invalidated alias.
      */
     private fun buildKeysetHandleWithRecovery(context: Context) =
         try {
             buildKeysetHandle(context)
-        } catch (_: GeneralSecurityException) {
+        } catch (e: Exception) {
+            if (e !is GeneralSecurityException && e !is IOException) throw e
+            deleteMasterKeyAlias()
             context.deleteSharedPreferences(KEYSET_PREF_FILE)
             context.dataStoreFile(CREDENTIALS_FILE_NAME).delete()
             buildKeysetHandle(context)
         }
+
+    private fun deleteMasterKeyAlias() {
+        try {
+            val keyStore = KeyStore.getInstance(ANDROID_KEYSTORE_PROVIDER)
+            keyStore.load(null)
+            if (keyStore.containsAlias(MASTER_KEY_ALIAS)) {
+                keyStore.deleteEntry(MASTER_KEY_ALIAS)
+            }
+        } catch (_: GeneralSecurityException) {
+            // Best-effort cleanup before rebuilding keyset.
+        } catch (_: IOException) {
+            // Best-effort cleanup before rebuilding keyset.
+        }
+    }
 
     private fun buildKeysetHandle(context: Context) =
         AndroidKeysetManager
