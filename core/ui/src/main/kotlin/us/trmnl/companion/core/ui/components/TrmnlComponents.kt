@@ -44,6 +44,7 @@ import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.ColorFilter
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.TextStyle
@@ -236,7 +237,7 @@ fun TrmnlStatusBanner(
 }
 
 /**
- * Minimalist vector spot illustration of a TRMNL e-paper display frame.
+ * Iconic vector spot illustration of a TRMNL OG e-paper display frame.
  * Adapts automatically to Light (Warm Paper) and Dark (Obsidian) themes.
  */
 @Composable
@@ -244,77 +245,96 @@ fun TrmnlDisplayIllustration(
     isConnected: Boolean,
     modifier: Modifier = Modifier,
 ) {
-    val bezelColor = MaterialTheme.colorScheme.secondary
-    val screenColor = MaterialTheme.colorScheme.surfaceContainerLow
-    val lineColor = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.45f)
+    val surface = MaterialTheme.colorScheme.surface
+    val surfaceVariant = MaterialTheme.colorScheme.surfaceVariant
+    val onSurface = MaterialTheme.colorScheme.onSurface
+    val lineColor = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.48f)
     val accentColor =
         if (isConnected) {
             TrmnlTheme.extendedColors.success.rail
         } else {
             TrmnlTheme.extendedColors.brandOrange
         }
+    val ogFramePainter = painterResource(R.drawable.ic_trmnl_og_frame)
 
     Canvas(
-        modifier = modifier.size(width = 88.dp, height = 60.dp),
+        modifier = modifier.size(width = 104.dp, height = 69.dp),
     ) {
-        val bezelRadius = CornerRadius(8.dp.toPx(), 8.dp.toPx())
-        val screenInset = 6.dp.toPx()
-        val screenRadius = CornerRadius(4.dp.toPx(), 4.dp.toPx())
+        val w = size.width
+        val h = size.height
 
-        // Outer frame
+        // Chassis fill + recessed e-paper screen window aligned with ic_trmnl_og_frame (124:82)
         drawRoundRect(
-            color = bezelColor,
-            topLeft = Offset.Zero,
-            size = size,
-            cornerRadius = bezelRadius,
+            color = surface,
+            topLeft = Offset(w * 0.01f, h * 0.012f),
+            size = Size(w * 0.98f, h * 0.976f),
+            cornerRadius = CornerRadius(3.dp.toPx(), 3.dp.toPx()),
+        )
+        val windowLeft = w * 0.040f
+        val windowTop = h * 0.058f
+        val windowW = w * 0.920f
+        val windowH = h * 0.816f
+        drawRoundRect(
+            color = surfaceVariant,
+            topLeft = Offset(windowLeft, windowTop),
+            size = Size(windowW, windowH),
+            cornerRadius = CornerRadius(2.dp.toPx(), 2.dp.toPx()),
         )
 
-        // E-paper paper screen
-        val screenSize = Size(size.width - screenInset * 2, size.height - screenInset * 2)
-        drawRoundRect(
-            color = screenColor,
-            topLeft = Offset(screenInset, screenInset),
-            size = screenSize,
-            cornerRadius = screenRadius,
-        )
+        // Minimal editorial lines & status dot simulating a TRMNL plugin layout
+        val padX = windowW * 0.09f
+        val padY = windowH * 0.14f
+        val contentLeft = windowLeft + padX
+        val contentTop = windowTop + padY
+        val contentW = windowW - padX * 2
 
-        // Minimal editorial lines simulating a TRMNL plugin layout
-        val left = screenInset + 8.dp.toPx()
-        val top = screenInset + 9.dp.toPx()
         drawRoundRect(
             color = accentColor,
-            topLeft = Offset(left, top),
-            size = Size(18.dp.toPx(), 5.dp.toPx()),
-            cornerRadius = CornerRadius(2.5.dp.toPx(), 2.5.dp.toPx()),
+            topLeft = Offset(contentLeft, contentTop),
+            size = Size(contentW * 0.28f, 4.dp.toPx()),
+            cornerRadius = CornerRadius(2.dp.toPx(), 2.dp.toPx()),
         )
-        drawRoundRect(
-            color = lineColor,
-            topLeft = Offset(left, top + 11.dp.toPx()),
-            size = Size(screenSize.width - 16.dp.toPx(), 3.dp.toPx()),
-            cornerRadius = CornerRadius(1.5.dp.toPx(), 1.5.dp.toPx()),
-        )
-        drawRoundRect(
-            color = lineColor,
-            topLeft = Offset(left, top + 19.dp.toPx()),
-            size = Size(screenSize.width - 28.dp.toPx(), 3.dp.toPx()),
-            cornerRadius = CornerRadius(1.5.dp.toPx(), 1.5.dp.toPx()),
-        )
-
-        // Status dot
         drawCircle(
             color = accentColor,
-            radius = 3.5.dp.toPx(),
-            center = Offset(size.width - screenInset - 10.dp.toPx(), top + 2.5.dp.toPx()),
+            radius = 2.8.dp.toPx(),
+            center = Offset(windowLeft + windowW - padX - 2.dp.toPx(), contentTop + 2.dp.toPx()),
+        )
+        drawRoundRect(
+            color = lineColor,
+            topLeft = Offset(contentLeft, contentTop + 9.dp.toPx()),
+            size = Size(contentW * 0.82f, 2.8.dp.toPx()),
+            cornerRadius = CornerRadius(1.4.dp.toPx(), 1.4.dp.toPx()),
+        )
+        drawRoundRect(
+            color = lineColor.copy(alpha = 0.35f),
+            topLeft = Offset(contentLeft, contentTop + 15.dp.toPx()),
+            size = Size(contentW * 0.56f, 2.8.dp.toPx()),
+            cornerRadius = CornerRadius(1.4.dp.toPx(), 1.4.dp.toPx()),
         )
 
-        // Subtle inner border
-        drawRoundRect(
-            color = lineColor.copy(alpha = 0.25f),
-            topLeft = Offset(screenInset, screenInset),
-            size = screenSize,
-            cornerRadius = screenRadius,
-            style = Stroke(width = 1.dp.toPx()),
-        )
+        // Subtle 5-bar e-paper sparkline along bottom of screen window
+        val bars = listOf(0.42f, 0.78f, 0.55f, 0.95f, 0.64f)
+        val barAreaTop = windowTop + windowH * 0.56f
+        val barAreaH = windowH * 0.30f
+        val barStep = contentW / bars.size
+        val barW = barStep * 0.56f
+        bars.forEachIndexed { idx, frac ->
+            val bh = barAreaH * frac
+            drawRoundRect(
+                color = if (idx == 3) accentColor else lineColor,
+                topLeft = Offset(contentLeft + idx * barStep, barAreaTop + (barAreaH - bh)),
+                size = Size(barW, bh),
+                cornerRadius = CornerRadius(1.5.dp.toPx(), 1.5.dp.toPx()),
+            )
+        }
+
+        // Overlay iconic TRMNL OG vector chassis, recessed bezel & bottom chin logo
+        with(ogFramePainter) {
+            draw(
+                size = size,
+                colorFilter = ColorFilter.tint(onSurface.copy(alpha = 0.88f)),
+            )
+        }
     }
 }
 

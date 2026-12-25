@@ -14,6 +14,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 - Updated default Gateway Server URL from `https://wellbeing.trmnl.us/` to `https://companion.trmnl.us/`.
+- Upgraded the Dashboard display illustration (`TrmnlDisplayIllustration`) to use the iconic pure-vector TRMNL OG e-paper frame with a miniature sparkline.
 
 ## [0.2.1] - 2026-12-24
 
