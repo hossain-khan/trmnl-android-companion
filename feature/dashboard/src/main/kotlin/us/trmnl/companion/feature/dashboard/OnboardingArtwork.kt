@@ -37,10 +37,12 @@ import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.ColorFilter
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.PathEffect
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.drawscope.translate
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
@@ -71,6 +73,7 @@ internal fun PhoneToDisplayArtwork(
     val outline = MaterialTheme.colorScheme.outline
     val outlineVariant = MaterialTheme.colorScheme.outlineVariant
     val successDot = TrmnlTheme.extendedColors.success.rail
+    val ogFramePainter = painterResource(UiR.drawable.ic_trmnl_og_frame)
 
     val infiniteTransition = rememberInfiniteTransition(label = "bridgePulse")
     val pulseProgress by infiniteTransition.animateFloat(
@@ -115,12 +118,12 @@ internal fun PhoneToDisplayArtwork(
                 center = Offset(w * 0.52f - offset * 24f, h * 0.50f),
             )
 
-            // Left: Android phone outline (moves slightly faster for depth)
-            val phoneW = w * 0.23f
-            val phoneH = h * 0.62f
-            val phoneLeft = w * 0.06f - offset * 34f
+            // Left: Modern Android phone outline with center punch-hole camera & gesture pill
+            val phoneW = w * 0.175f
+            val phoneH = phoneW * 2.05f
+            val phoneLeft = w * 0.10f - offset * 34f
             val phoneTop = (h - phoneH) * 0.54f
-            val phoneRadius = CornerRadius(14.dp.toPx(), 14.dp.toPx())
+            val phoneRadius = CornerRadius(11.dp.toPx(), 11.dp.toPx())
 
             drawRoundRect(
                 color = surface,
@@ -133,77 +136,95 @@ internal fun PhoneToDisplayArtwork(
                 topLeft = Offset(phoneLeft, phoneTop),
                 size = Size(phoneW, phoneH),
                 cornerRadius = phoneRadius,
-                style = Stroke(width = 2.2.dp.toPx()),
+                style = Stroke(width = 1.8.dp.toPx()),
+            )
+            // Center punch-hole camera cutout (Pixel / Galaxy style)
+            drawCircle(
+                color = onSurface.copy(alpha = 0.65f),
+                radius = 2.1.dp.toPx(),
+                center = Offset(phoneLeft + phoneW * 0.5f, phoneTop + 6.5.dp.toPx()),
             )
             // Phone mini cards
             val innerPad = phoneW * 0.16f
             val innerW = phoneW - innerPad * 2
             drawRoundRect(
-                color = primary.copy(alpha = 0.22f),
-                topLeft = Offset(phoneLeft + innerPad, phoneTop + phoneH * 0.18f),
-                size = Size(innerW, phoneH * 0.16f),
-                cornerRadius = CornerRadius(5.dp.toPx(), 5.dp.toPx()),
+                color = primary.copy(alpha = 0.24f),
+                topLeft = Offset(phoneLeft + innerPad, phoneTop + phoneH * 0.21f),
+                size = Size(innerW, phoneH * 0.17f),
+                cornerRadius = CornerRadius(4.dp.toPx(), 4.dp.toPx()),
             )
             drawRoundRect(
                 color = outlineVariant,
-                topLeft = Offset(phoneLeft + innerPad, phoneTop + phoneH * 0.42f),
-                size = Size(innerW, phoneH * 0.16f),
-                cornerRadius = CornerRadius(5.dp.toPx(), 5.dp.toPx()),
+                topLeft = Offset(phoneLeft + innerPad, phoneTop + phoneH * 0.44f),
+                size = Size(innerW, phoneH * 0.17f),
+                cornerRadius = CornerRadius(4.dp.toPx(), 4.dp.toPx()),
             )
             drawRoundRect(
                 color = outlineVariant.copy(alpha = 0.7f),
-                topLeft = Offset(phoneLeft + innerPad, phoneTop + phoneH * 0.65f),
-                size = Size(innerW * 0.7f, phoneH * 0.10f),
+                topLeft = Offset(phoneLeft + innerPad, phoneTop + phoneH * 0.67f),
+                size = Size(innerW * 0.72f, phoneH * 0.10f),
+                cornerRadius = CornerRadius(3.dp.toPx(), 3.dp.toPx()),
+            )
+            // Subtle bottom navigation gesture pill
+            val pillW = phoneW * 0.36f
+            drawRoundRect(
+                color = onSurface.copy(alpha = 0.38f),
+                topLeft = Offset(phoneLeft + (phoneW - pillW) * 0.5f, phoneTop + phoneH - 6.dp.toPx()),
+                size = Size(pillW, 2.dp.toPx()),
+                cornerRadius = CornerRadius(1.dp.toPx(), 1.dp.toPx()),
+            )
+
+            // Right: Iconic TRMNL OG e-paper display frame (moves slower for parallax separation)
+            val dispW = w * 0.56f
+            val dispH = dispW * (82f / 124f)
+            val dispLeft = w * 0.41f - offset * 14f
+            val dispTop = (h - dispH) * 0.48f
+
+            // Chassis fill + recessed e-paper screen fill
+            drawRoundRect(
+                color = surface,
+                topLeft = Offset(dispLeft + dispW * 0.01f, dispTop + dispH * 0.012f),
+                size = Size(dispW * 0.98f, dispH * 0.976f),
                 cornerRadius = CornerRadius(4.dp.toPx(), 4.dp.toPx()),
             )
-
-            // Right: TRMNL e-paper display frame (moves slower for parallax separation)
-            val dispW = w * 0.46f
-            val dispH = h * 0.56f
-            val dispLeft = w * 0.48f - offset * 14f
-            val dispTop = (h - dispH) * 0.46f
-            val dispRadius = CornerRadius(12.dp.toPx(), 12.dp.toPx())
-
-            drawRoundRect(
-                color = onSurface.copy(alpha = 0.88f),
-                topLeft = Offset(dispLeft, dispTop),
-                size = Size(dispW, dispH),
-                cornerRadius = dispRadius,
-            )
-            val bezel = 6.dp.toPx()
+            val windowLeft = dispLeft + dispW * 0.040f
+            val windowTop = dispTop + dispH * 0.058f
+            val windowW = dispW * 0.920f
+            val windowH = dispH * 0.816f
             drawRoundRect(
                 color = surfaceVariant,
-                topLeft = Offset(dispLeft + bezel, dispTop + bezel),
-                size = Size(dispW - bezel * 2, dispH - bezel * 2),
-                cornerRadius = CornerRadius(7.dp.toPx(), 7.dp.toPx()),
+                topLeft = Offset(windowLeft, windowTop),
+                size = Size(windowW, windowH),
+                cornerRadius = CornerRadius(2.5.dp.toPx(), 2.5.dp.toPx()),
             )
 
-            // E-paper miniature wellness lines + trend bars
-            val screenLeft = dispLeft + bezel + 10.dp.toPx()
-            val screenTop = dispTop + bezel + 10.dp.toPx()
-            val screenW = dispW - bezel * 2 - 20.dp.toPx()
+            // E-paper miniature wellness lines + 7-day sparkline inside the OG screen window
+            val screenPadX = windowW * 0.075f
+            val screenPadY = windowH * 0.10f
+            val screenLeft = windowLeft + screenPadX
+            val screenTop = windowTop + screenPadY
+            val screenW = windowW - screenPadX * 2
 
             drawCircle(
                 color = successDot,
-                radius = 3.5.dp.toPx(),
-                center = Offset(dispLeft + dispW - bezel - 10.dp.toPx(), screenTop + 3.dp.toPx()),
+                radius = 3.dp.toPx(),
+                center = Offset(windowLeft + windowW - screenPadX - 2.dp.toPx(), screenTop + 2.5.dp.toPx()),
             )
             drawRoundRect(
-                color = onSurface.copy(alpha = 0.75f),
+                color = onSurface.copy(alpha = 0.78f),
                 topLeft = Offset(screenLeft, screenTop),
-                size = Size(screenW * 0.42f, 5.dp.toPx()),
-                cornerRadius = CornerRadius(3.dp.toPx(), 3.dp.toPx()),
+                size = Size(screenW * 0.42f, 4.5.dp.toPx()),
+                cornerRadius = CornerRadius(2.5.dp.toPx(), 2.5.dp.toPx()),
             )
             drawRoundRect(
-                color = outline.copy(alpha = 0.5f),
-                topLeft = Offset(screenLeft, screenTop + 12.dp.toPx()),
-                size = Size(screenW * 0.72f, 4.dp.toPx()),
+                color = outline.copy(alpha = 0.50f),
+                topLeft = Offset(screenLeft, screenTop + 10.dp.toPx()),
+                size = Size(screenW * 0.70f, 3.5.dp.toPx()),
                 cornerRadius = CornerRadius(2.dp.toPx(), 2.dp.toPx()),
             )
-            // Mini 7-day bar sparkline inside e-paper frame
             val barHeights = listOf(0.45f, 0.72f, 0.55f, 0.92f, 0.64f, 0.82f, 0.68f)
-            val barAreaTop = screenTop + 28.dp.toPx()
-            val barAreaH = dispH - bezel * 2 - 48.dp.toPx()
+            val barAreaTop = screenTop + windowH * 0.28f
+            val barAreaH = windowH * 0.50f
             val barStep = screenW / barHeights.size
             val barW = barStep * 0.58f
             barHeights.forEachIndexed { idx, frac ->
@@ -214,6 +235,16 @@ internal fun PhoneToDisplayArtwork(
                     size = Size(barW, bh),
                     cornerRadius = CornerRadius(2.dp.toPx(), 2.dp.toPx()),
                 )
+            }
+
+            // Overlay iconic TRMNL OG vector chassis, recessed bezel & bottom chin logo
+            translate(left = dispLeft, top = dispTop) {
+                with(ogFramePainter) {
+                    draw(
+                        size = Size(dispW, dispH),
+                        colorFilter = ColorFilter.tint(onSurface.copy(alpha = 0.90f)),
+                    )
+                }
             }
 
             // Curved dashed sync arc from phone to TRMNL display
