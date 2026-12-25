@@ -86,12 +86,12 @@ Screens automatically switch between Light Mode and Dark Mode based on your GitH
 
 ## TRMNL Display Layouts
 
-Example **Combined** mode (Health Connect + Screen Time) layouts rendered on TRMNL OG (1-bit e-paper, 800x480 landscape):
+Example **Combined (Daily Goals)** layouts rendered on TRMNL OG (1-bit e-paper, 800x480 landscape):
 
 <p align="center">
-  <img alt="TRMNL Full layout" src="project-resources/trmnl-displays/combined-og_png-landscape-full.png" width="760" />
+  <img alt="TRMNL Full layout - Daily Goals" src="project-resources/trmnl-displays/combined-og_png-landscape-full.png" width="760" />
   <br />
-  <sub><strong>Full</strong> - Steps, sleep &amp; vitals, screen time, 7-day trend, workouts, and category breakdown</sub>
+  <sub><strong>Full</strong> - Daily step, sleep, and screen time goals with progress bars, distance, resting heart rate, and unlocks</sub>
 </p>
 
 <table>
@@ -110,6 +110,32 @@ Example **Combined** mode (Health Connect + Screen Time) layouts rendered on TRM
     <td align="center">
       <img alt="TRMNL Quadrant layout" src="project-resources/trmnl-displays/combined-og_png-landscape-quadrant.png" width="240" />
     </td>
+  </tr>
+</table>
+
+### Other Full-Screen Dashboard Modes
+
+<table>
+  <tr>
+    <th align="center">Combined (Breakdown)</th>
+    <th align="center">Health Only</th>
+    <th align="center">Screen Time Only</th>
+  </tr>
+  <tr>
+    <td align="center">
+      <img alt="TRMNL Combined Screen Time Breakdown layout" src="project-resources/trmnl-displays/breakdown_combined-og_png-landscape-full.png" width="260" />
+    </td>
+    <td align="center">
+      <img alt="TRMNL Health Connect only layout" src="project-resources/trmnl-displays/health-og_png-landscape-full.png" width="260" />
+    </td>
+    <td align="center">
+      <img alt="TRMNL Screen Time only layout" src="project-resources/trmnl-displays/screen_time-og_png-landscape-full.png" width="260" />
+    </td>
+  </tr>
+  <tr>
+    <td align="center"><sub>Screen time categories + steps, sleep, and resting HR</sub></td>
+    <td align="center"><sub>Steps, sleep stages, 7-day trend, and active energy</sub></td>
+    <td align="center"><sub>Daily budget, category bars, unlocks, and 7-day trend</sub></td>
   </tr>
 </table>
 
