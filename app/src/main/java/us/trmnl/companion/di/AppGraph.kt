@@ -10,6 +10,7 @@ import dev.zacsweers.metro.Provides
 import dev.zacsweers.metrox.android.MetroAppComponentProviders
 import us.trmnl.companion.BuildConfig
 import us.trmnl.companion.core.di.ApplicationContext
+import us.trmnl.companion.core.model.AppBuildInfo
 import us.trmnl.companion.core.model.PairingNetworkPolicy
 import us.trmnl.companion.core.security.CredentialStore
 import us.trmnl.companion.core.sync.SyncScheduler
@@ -36,6 +37,15 @@ interface AppGraph : MetroAppComponentProviders {
      */
     @Provides
     fun providesPairingNetworkPolicy(): PairingNetworkPolicy = PairingNetworkPolicy(allowHttp = BuildConfig.DEBUG)
+
+    @Provides
+    fun providesAppBuildInfo(): AppBuildInfo =
+        AppBuildInfo(
+            versionName = BuildConfig.VERSION_NAME,
+            versionCode = BuildConfig.VERSION_CODE,
+            buildType = BuildConfig.BUILD_TYPE,
+            gitCommitSha = BuildConfig.GIT_COMMIT_SHA,
+        )
 
     @DependencyGraph.Factory
     fun interface Factory {
