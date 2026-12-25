@@ -9,6 +9,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 - Hyperlinked "plugin settings" on the Pair TRMNL Display screen to `https://trmnl.com/plugins` so users can open TRMNL plugin settings directly from their phone.
+- Info icon on the Gateway Server URL field and an **About Gateway Server** bottom sheet with a data-flow diagram and future self-hosting note (#27).
 
 ## [0.2.1] - 2026-12-24
 
