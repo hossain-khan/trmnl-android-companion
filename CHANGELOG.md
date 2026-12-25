@@ -8,7 +8,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 ### Changed
-- Relicensed repository from MIT to Apache License 2.0.
+- Relicensed repository from MIT to Apache License 2.0 to align with the TRMNL Companion API gateway repository.
 
 ## [0.3.0] - 2026-12-25
 
