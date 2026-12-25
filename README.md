@@ -6,7 +6,7 @@
 
 # TRMNL Companion (Android)
 
-[![Android CI](https://github.com/hossain-khan/trmnl-android-companion/actions/workflows/android.yml/badge.svg)](https://github.com/hossain-khan/trmnl-android-companion/actions/workflows/android.yml) [![Android Release Build](https://github.com/hossain-khan/trmnl-android-companion/actions/workflows/android-release.yml/badge.svg)](https://github.com/hossain-khan/trmnl-android-companion/actions/workflows/android-release.yml)
+[![Android CI](https://github.com/hossain-khan/trmnl-android-companion/actions/workflows/android.yml/badge.svg)](https://github.com/hossain-khan/trmnl-android-companion/actions/workflows/android.yml) [![Android Release Build](https://github.com/hossain-khan/trmnl-android-companion/actions/workflows/android-release.yml/badge.svg)](https://github.com/hossain-khan/trmnl-android-companion/actions/workflows/android-release.yml) [![codecov](https://codecov.io/gh/hossain-khan/trmnl-android-companion/graph/badge.svg?token=VO6TRPMZPL)](https://codecov.io/gh/hossain-khan/trmnl-android-companion)
 
 A calm, privacy-first Android app that syncs optional daily **Health Connect** and **Screen Time** summaries to your **TRMNL e-paper display**.
 
