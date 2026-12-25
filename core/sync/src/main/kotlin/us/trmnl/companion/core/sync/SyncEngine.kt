@@ -182,9 +182,13 @@ class SyncEngine(
                         is SyncApiResult.RateLimited -> {
                             shouldRetry = true
                             failedCount++
+                            val clampedSeconds =
+                                apiResult.retryAfterSeconds
+                                    ?.takeIf { it > 0L }
+                                    ?.coerceAtMost(MAX_RETRY_AFTER_SECONDS)
                             maxRetryAfterSeconds =
-                                maxOfNotNull(maxRetryAfterSeconds, apiResult.retryAfterSeconds)
-                            apiResult.retryAfterSeconds?.takeIf { it > 0L }?.let { seconds ->
+                                maxOfNotNull(maxRetryAfterSeconds, clampedSeconds)
+                            clampedSeconds?.let { seconds ->
                                 syncPreferences.setRateLimitedUntilEpochMs(nowMs + seconds * 1_000L)
                             }
                             syncPreferences.recordSyncError(source.id, apiResult.message)
@@ -362,4 +366,9 @@ class SyncEngine(
             b == null -> a
             else -> maxOf(a, b)
         }
+
+    companion object {
+        /** Upper bound (24h) on server-supplied `Retry-After` to prevent millisecond overflow or unbounded delays. */
+        const val MAX_RETRY_AFTER_SECONDS = 86_400L
+    }
 }

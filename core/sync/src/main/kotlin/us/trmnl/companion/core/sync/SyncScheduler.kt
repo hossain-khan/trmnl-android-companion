@@ -115,7 +115,7 @@ internal class WorkManagerSyncScheduler(
         delaySeconds: Long,
         isManual: Boolean,
     ) {
-        val clampedSeconds = delaySeconds.coerceAtLeast(1L)
+        val clampedSeconds = delaySeconds.coerceIn(1L, SyncEngine.MAX_RETRY_AFTER_SECONDS)
         val request =
             OneTimeWorkRequestBuilder<CompanionSyncWorker>()
                 .setInputData(workDataOf(CompanionSyncWorker.KEY_IS_MANUAL to isManual))

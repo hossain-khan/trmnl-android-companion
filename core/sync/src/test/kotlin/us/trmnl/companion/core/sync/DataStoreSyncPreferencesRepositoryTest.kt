@@ -52,6 +52,9 @@ class DataStoreSyncPreferencesRepositoryTest {
 
             repo.setRateLimitedUntilEpochMs(123_456L)
             assertThat(repo.rateLimitedUntilEpochMs.first()).isEqualTo(123_456L)
+            // Shorter deadline from an overlapping worker must not shorten an active longer cooldown.
+            repo.setRateLimitedUntilEpochMs(100_000L)
+            assertThat(repo.rateLimitedUntilEpochMs.first()).isEqualTo(123_456L)
 
             // User-initiated Clear History preserves dedup hash, last sync time, and 429 cooldown.
             repo.clearSyncHistory()

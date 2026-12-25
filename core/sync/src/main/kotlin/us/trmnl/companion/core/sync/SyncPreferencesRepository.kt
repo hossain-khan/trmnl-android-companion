@@ -271,7 +271,9 @@ internal class DataStoreSyncPreferencesRepository(
             if (epochMs == null) {
                 prefs.remove(rateLimitedUntilEpochMsKey)
             } else {
-                prefs[rateLimitedUntilEpochMsKey] = epochMs
+                val existing = prefs[rateLimitedUntilEpochMsKey]
+                prefs[rateLimitedUntilEpochMsKey] =
+                    if (existing != null) maxOf(existing, epochMs) else epochMs
             }
         }
     }

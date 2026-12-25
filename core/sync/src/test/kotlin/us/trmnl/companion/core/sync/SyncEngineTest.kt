@@ -299,4 +299,26 @@ class SyncEngineTest {
                 .isEqualTo(SyncRunOutcome.Completed(syncedCount = 1, skippedCount = 0, nextRecommendedSyncMinutes = 60))
             assertThat(api.syncCalls).isEqualTo(2)
         }
+
+    @Test
+    fun `extreme Retry-After value is clamped to avoid millisecond overflow`() =
+        runTest {
+            val store = FakeCredentialStore(credentials)
+            val prefs = FakeSyncPreferencesRepository(enabled = setOf(SyncSourceId.SCREEN_TIME))
+            val api = FakeCompanionApiClient(SyncApiResult.RateLimited(Long.MAX_VALUE, "Rate limited"))
+            val source =
+                FakeSyncSource(
+                    id = SyncSourceId.SCREEN_TIME,
+                    status = SourceStatus.Ready,
+                    collectResult = CollectResult.Success("{}", 2, "hash-1"),
+                )
+            val engine = SyncEngine(store, prefs, api, FakeSyncScheduler(), setOf(source))
+
+            val now = Instant.ofEpochMilli(10_000L)
+            val outcome = engine.runSync(isManual = false, now = now)
+
+            assertThat(outcome).isEqualTo(SyncRunOutcome.Retry(retryAfterSeconds = SyncEngine.MAX_RETRY_AFTER_SECONDS))
+            assertThat(prefs.rateLimitedUntilEpochMs.first())
+                .isEqualTo(10_000L + SyncEngine.MAX_RETRY_AFTER_SECONDS * 1_000L)
+        }
 }
