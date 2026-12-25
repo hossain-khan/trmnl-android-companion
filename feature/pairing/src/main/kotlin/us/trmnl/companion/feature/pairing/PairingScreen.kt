@@ -1,8 +1,16 @@
 package us.trmnl.companion.feature.pairing
 
+import android.content.ClipboardManager
 import android.os.Build
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.expandVertically
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.shrinkVertically
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.consumeWindowInsets
@@ -15,6 +23,8 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.text.KeyboardActions
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
@@ -40,6 +50,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshots.Snapshot
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.LinkAnnotation
@@ -47,6 +58,8 @@ import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.TextLinkStyles
 import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.text.withLink
@@ -433,7 +446,7 @@ fun PairingContent(
                                         ),
                                 ),
                             ) {
-                                append("plugin settings")
+                                append("plugin\u00A0settings")
                             }
                             append(" and scan the QR code, or type the 8-character code below.")
                         }
@@ -496,6 +509,57 @@ fun PairingContent(
                     placeholder = { Text("K7M9-P2QR") },
                     textStyle = TrmnlMonoTextStyle,
                     singleLine = true,
+                    keyboardOptions =
+                        KeyboardOptions(
+                            capitalization = KeyboardCapitalization.Characters,
+                            autoCorrectEnabled = false,
+                            imeAction = ImeAction.Done,
+                        ),
+                    keyboardActions =
+                        KeyboardActions(
+                            onDone = {
+                                if (!state.isSubmitting && state.pairingCode.isNotBlank()) {
+                                    state.eventSink(PairingScreen.Event.SubmitPairing)
+                                }
+                            },
+                        ),
+                    trailingIcon =
+                        if (state.pairingCode.isBlank()) {
+                            {
+                                IconButton(
+                                    onClick = {
+                                        val clipboard =
+                                            context.getSystemService(ClipboardManager::class.java)
+                                        val pasted =
+                                            clipboard
+                                                ?.primaryClip
+                                                ?.takeIf { it.itemCount > 0 }
+                                                ?.getItemAt(0)
+                                                ?.coerceToText(context)
+                                                ?.toString()
+                                                ?.trim()
+                                                .orEmpty()
+                                        if (pasted.isNotEmpty()) {
+                                            if (PairingLinkParser.parseDeepLink(pasted, allowHttp = true) != null) {
+                                                state.eventSink(PairingScreen.Event.QrCodeScanned(pasted))
+                                            } else {
+                                                val normalized =
+                                                    PairingLinkParser.normalizeCode(pasted) ?: pasted
+                                                state.eventSink(PairingScreen.Event.PairingCodeChanged(normalized))
+                                            }
+                                        }
+                                    },
+                                    enabled = !state.isSubmitting,
+                                ) {
+                                    Icon(
+                                        painter = painterResource(UiR.drawable.ic_content_paste),
+                                        contentDescription = "Paste pairing code",
+                                    )
+                                }
+                            }
+                        } else {
+                            null
+                        },
                     shape = MaterialTheme.shapes.medium,
                     modifier = Modifier.fillMaxWidth(),
                     enabled = !state.isSubmitting,
@@ -503,39 +567,60 @@ fun PairingContent(
 
                 Spacer(modifier = Modifier.height(4.dp))
 
+                val chevronRotation by animateFloatAsState(
+                    targetValue = if (state.showAdvancedUrl) 180f else 0f,
+                    label = "gatewayChevronRotation",
+                )
+
                 TextButton(
                     onClick = { state.eventSink(PairingScreen.Event.ToggleAdvancedUrl) },
+                    contentPadding = PaddingValues(horizontal = 0.dp),
                 ) {
                     Text(if (state.showAdvancedUrl) "Hide gateway URL" else "Custom gateway URL")
+                    Spacer(modifier = Modifier.width(4.dp))
+                    Icon(
+                        painter = painterResource(UiR.drawable.ic_expand_more),
+                        contentDescription = null,
+                        modifier =
+                            Modifier
+                                .size(18.dp)
+                                .graphicsLayer { rotationZ = chevronRotation },
+                    )
                 }
 
-                if (state.showAdvancedUrl) {
-                    OutlinedTextField(
-                        value = state.serverUrl,
-                        onValueChange = { state.eventSink(PairingScreen.Event.ServerUrlChanged(it)) },
-                        label = { Text("Gateway Server URL") },
-                        supportingText = {
-                            val defaultHost =
-                                CompanionDefaults.DEFAULT_BASE_URL
-                                    .removePrefix("https://")
-                                    .removePrefix("http://")
-                                    .trimEnd('/')
-                            Text("Default: $defaultHost - tap info to learn more")
-                        },
-                        trailingIcon = {
-                            IconButton(onClick = { showGatewayInfo = true }) {
-                                Icon(
-                                    painter = painterResource(UiR.drawable.ic_info),
-                                    contentDescription = "About Gateway Server URL",
-                                )
-                            }
-                        },
-                        singleLine = true,
-                        shape = MaterialTheme.shapes.medium,
-                        modifier = Modifier.fillMaxWidth(),
-                        enabled = !state.isSubmitting,
-                    )
-                    Spacer(modifier = Modifier.height(8.dp))
+                AnimatedVisibility(
+                    visible = state.showAdvancedUrl,
+                    enter = expandVertically(expandFrom = Alignment.Top) + fadeIn(),
+                    exit = shrinkVertically(shrinkTowards = Alignment.Top) + fadeOut(),
+                ) {
+                    Column(modifier = Modifier.fillMaxWidth()) {
+                        OutlinedTextField(
+                            value = state.serverUrl,
+                            onValueChange = { state.eventSink(PairingScreen.Event.ServerUrlChanged(it)) },
+                            label = { Text("Gateway Server URL") },
+                            supportingText = {
+                                val defaultHost =
+                                    CompanionDefaults.DEFAULT_BASE_URL
+                                        .removePrefix("https://")
+                                        .removePrefix("http://")
+                                        .trimEnd('/')
+                                Text("Default: $defaultHost - tap info to learn more")
+                            },
+                            trailingIcon = {
+                                IconButton(onClick = { showGatewayInfo = true }) {
+                                    Icon(
+                                        painter = painterResource(UiR.drawable.ic_info),
+                                        contentDescription = "About Gateway Server URL",
+                                    )
+                                }
+                            },
+                            singleLine = true,
+                            shape = MaterialTheme.shapes.medium,
+                            modifier = Modifier.fillMaxWidth(),
+                            enabled = !state.isSubmitting,
+                        )
+                        Spacer(modifier = Modifier.height(8.dp))
+                    }
                 }
 
                 Spacer(modifier = Modifier.height(8.dp))

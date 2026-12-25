@@ -10,6 +10,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Added
 - Hyperlinked "plugin settings" on the Pair TRMNL Display screen to `https://trmnl.com/plugins` so users can open TRMNL plugin settings directly from their phone.
 - Info icon on the Gateway Server URL field and an **About Gateway Server** bottom sheet with a data-flow diagram and future self-hosting note (#27).
+- One-tap **Paste** button, uppercase character keyboard, and IME Done submission on the 8-character pairing code field, plus flush-left alignment and chevron on the gateway URL toggle.
 
 ### Changed
 - Updated default Gateway Server URL from `https://wellbeing.trmnl.us/` to `https://companion.trmnl.us/`.
