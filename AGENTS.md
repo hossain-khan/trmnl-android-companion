@@ -77,9 +77,10 @@ Dependency and Gradle versions live in `gradle/libs.versions.toml` and `gradle/w
 ./gradlew assembleRelease
 ```
 
-### Release Tagging & Artifact Naming
+### Release Tagging, Changelog & Artifact Naming
 - **Tag format**: Always tag releases as bare SemVer without a `v` prefix (e.g., `0.1.0`, NOT `v0.1.0`).
 - **Release artifact prefix**: Keep `APP_ARTIFACT_PREFIX: trmnl-companion` in `.github/workflows/android-release.yml` (hyphenated, matching the repo/product name).
+- **Changelog (`CHANGELOG.md`)**: Follow [Keep a Changelog 1.1.0](https://keepachangelog.com/en/1.1.0/). Whenever adding a user-facing feature, bug fix, or notable change, add a concise entry under `## [Unreleased]` (`Added`, `Changed`, `Fixed`, `Removed`) in the same PR. Skip pure internal refactors or trivial formatting changes unless user-visible. When cutting a release, move `## [Unreleased]` entries under `## [X.Y.Z] - YYYY-MM-DD`, update the bottom compare links, and reuse those notes for the GitHub release body.
 
 - Write unit tests for collectors, serializers, repositories, and presenters covering success, error, and edge cases.
 - Use **Google Truth** (`Truth.assertThat(...)`) for all test assertions (avoid `org.junit.Assert.*`).
