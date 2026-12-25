@@ -515,7 +515,12 @@ fun PairingContent(
                         onValueChange = { state.eventSink(PairingScreen.Event.ServerUrlChanged(it)) },
                         label = { Text("Gateway Server URL") },
                         supportingText = {
-                            Text("Default: wellbeing.trmnl.us - tap info to learn more")
+                            val defaultHost =
+                                CompanionDefaults.DEFAULT_BASE_URL
+                                    .removePrefix("https://")
+                                    .removePrefix("http://")
+                                    .trimEnd('/')
+                            Text("Default: $defaultHost - tap info to learn more")
                         },
                         trailingIcon = {
                             IconButton(onClick = { showGatewayInfo = true }) {
