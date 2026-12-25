@@ -7,6 +7,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+- Hyperlinked "plugin settings" on the Pair TRMNL Display screen to `https://trmnl.com/plugins` so users can open TRMNL plugin settings directly from their phone.
+
 ## [0.2.1] - 2026-12-24
 
 ### Fixed
