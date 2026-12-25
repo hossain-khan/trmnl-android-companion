@@ -77,6 +77,10 @@ Dependency and Gradle versions live in `gradle/libs.versions.toml` and `gradle/w
 ./gradlew assembleRelease
 ```
 
+### Release Tagging & Artifact Naming
+- **Tag format**: Always tag releases as bare SemVer without a `v` prefix (e.g., `0.1.0`, NOT `v0.1.0`).
+- **Release artifact prefix**: Keep `APP_ARTIFACT_PREFIX: trmnl-companion` in `.github/workflows/android-release.yml` (hyphenated, matching the repo/product name).
+
 - Write unit tests for collectors, serializers, repositories, and presenters covering success, error, and edge cases.
 - Use **Google Truth** (`Truth.assertThat(...)`) for all test assertions (avoid `org.junit.Assert.*`).
 - **Always use Fakes, never Mocks**: Do NOT add or use mocking frameworks (e.g., Mockito, MockK). Always create lightweight fake implementations (e.g., `FakeCredentialStore`, `FakeHealthDataReader`, `FakeUsageEventReader`, `FakeNavigator`).

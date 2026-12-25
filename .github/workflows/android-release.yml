@@ -23,7 +23,7 @@ on:
 env:
   # Filename prefix for release APK and AAB assets (e.g., "<prefix>-v1.0.0.apk").
   # Automatically updated by setup-project.sh using your configured AppName.
-  APP_ARTIFACT_PREFIX: trmnlcompanion
+  APP_ARTIFACT_PREFIX: trmnl-companion
 
 jobs:
   build-release:
