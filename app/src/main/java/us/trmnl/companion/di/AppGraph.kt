@@ -8,7 +8,9 @@ import dev.zacsweers.metro.AppScope
 import dev.zacsweers.metro.DependencyGraph
 import dev.zacsweers.metro.Provides
 import dev.zacsweers.metrox.android.MetroAppComponentProviders
+import us.trmnl.companion.BuildConfig
 import us.trmnl.companion.core.di.ApplicationContext
+import us.trmnl.companion.core.model.PairingNetworkPolicy
 import us.trmnl.companion.core.security.CredentialStore
 import us.trmnl.companion.core.sync.SyncScheduler
 
@@ -27,6 +29,13 @@ interface AppGraph : MetroAppComponentProviders {
     fun providesWorkManager(
         @ApplicationContext context: Context,
     ): WorkManager = WorkManager.getInstance(context)
+
+    /**
+     * Confines cleartext `http://` pairing origins to debug builds so release builds
+     * strictly require `https://` across QR scans, deep links, paste, and manual entry.
+     */
+    @Provides
+    fun providesPairingNetworkPolicy(): PairingNetworkPolicy = PairingNetworkPolicy(allowHttp = BuildConfig.DEBUG)
 
     @DependencyGraph.Factory
     fun interface Factory {

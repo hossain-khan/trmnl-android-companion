@@ -32,11 +32,18 @@ object NetworkingModule {
             explicitNulls = false
         }
 
+    /**
+     * Provides the shared [OkHttpClient] with bounded 30s timeouts and automatic HTTP/HTTPS
+     * redirects disabled so 307/308 responses cannot replay pairing codes, Bearer tokens, or
+     * private wellness JSON payloads to another origin.
+     */
     @Provides
     @SingleIn(AppScope::class)
     fun provideOkHttpClient(): OkHttpClient =
         OkHttpClient
             .Builder()
+            .followRedirects(false)
+            .followSslRedirects(false)
             .connectTimeout(TIMEOUT_SECONDS, TimeUnit.SECONDS)
             .readTimeout(TIMEOUT_SECONDS, TimeUnit.SECONDS)
             .writeTimeout(TIMEOUT_SECONDS, TimeUnit.SECONDS)

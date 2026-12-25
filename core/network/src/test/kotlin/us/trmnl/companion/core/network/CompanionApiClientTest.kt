@@ -274,6 +274,42 @@ class CompanionApiClientTest {
             assertThat(result).isEqualTo(SyncApiResult.RetryableError("offline"))
         }
 
+    @Test
+    fun `okHttpClient disables redirects and enforces bounded timeouts`() {
+        val okHttp = NetworkingModule.provideOkHttpClient()
+        assertThat(okHttp.followRedirects).isFalse()
+        assertThat(okHttp.followSslRedirects).isFalse()
+        assertThat(okHttp.connectTimeoutMillis).isEqualTo(30_000)
+        assertThat(okHttp.readTimeoutMillis).isEqualTo(30_000)
+        assertThat(okHttp.writeTimeoutMillis).isEqualTo(30_000)
+    }
+
+    @Test
+    fun `pair and sync treat 307 redirect as non-retryable error`() =
+        runTest {
+            val redirectHeaders = Headers.headersOf("Location", "https://attacker.example/steal")
+            val client =
+                DefaultCompanionApiClient(
+                    FakeCompanionApiService(
+                        pairHandler = { _, _ -> errorResponse(307, "", redirectHeaders) },
+                        syncHandler = { _, _, _ -> errorResponse(307, "", redirectHeaders) },
+                    ),
+                    json,
+                )
+
+            val pairResult = client.pair(CompanionDefaults.DEFAULT_BASE_URL, "K7M9-P2QR", "Pixel")
+            assertThat(pairResult).isInstanceOf(PairApiResult.Error::class.java)
+
+            val syncResult =
+                client.sync(
+                    baseUrl = CompanionDefaults.DEFAULT_BASE_URL,
+                    sourceId = SyncSourceId.HEALTH_CONNECT,
+                    ingestToken = "tok",
+                    jsonPayload = "{}",
+                )
+            assertThat(syncResult).isInstanceOf(SyncApiResult.ClientError::class.java)
+        }
+
     private fun <T> errorResponse(
         code: Int,
         body: String,

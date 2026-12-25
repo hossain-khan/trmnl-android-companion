@@ -7,6 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Security
+- Enforced strict origin-only validation in `PairingLinkParser.normalizeBaseUrl` (rejecting userinfo, query, fragment, and non-root paths) and gated `allowHttp` strictly to debug builds (#43).
+- Added an explicit confirmation dialog on `PairingScreen` before pairing to any non-default gateway server (#43).
+- Disabled automatic HTTP/HTTPS redirects on `OkHttpClient` and added `network_security_config.xml` forbidding cleartext traffic in release builds (#43).
+- Added Keystore-invalidation recovery in `SecurityModule` so corrupted Tink keyset preferences reset cleanly to unpaired state (#43).
+
 ## [0.4.0] - 2026-12-25
 
 ### Added

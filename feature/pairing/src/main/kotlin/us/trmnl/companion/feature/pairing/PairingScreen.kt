@@ -26,6 +26,7 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -84,6 +85,7 @@ import kotlinx.serialization.Serializable
 import us.trmnl.companion.core.model.CompanionDefaults
 import us.trmnl.companion.core.model.PairingCredentials
 import us.trmnl.companion.core.model.PairingLinkParser
+import us.trmnl.companion.core.model.PairingNetworkPolicy
 import us.trmnl.companion.core.network.CompanionApiClient
 import us.trmnl.companion.core.network.PairApiResult
 import us.trmnl.companion.core.security.CredentialStore
@@ -115,6 +117,8 @@ data class PairingScreen(
         val pairingCode: String,
         val serverUrl: String,
         val showAdvancedUrl: Boolean,
+        val allowHttp: Boolean,
+        val pendingCustomServerUrl: String?,
         val isSubmitting: Boolean,
         val errorMessage: String?,
         val eventSink: (Event) -> Unit,
@@ -141,6 +145,10 @@ data class PairingScreen(
 
         data object SubmitPairing : Event
 
+        data object ConfirmCustomServerPairing : Event
+
+        data object DismissCustomServerPairing : Event
+
         data object Disconnect : Event
 
         data object NavigateBack : Event
@@ -155,6 +163,7 @@ class PairingPresenter(
     private val credentialStore: CredentialStore,
     private val syncPreferences: SyncPreferencesRepository,
     private val syncScheduler: SyncScheduler,
+    private val networkPolicy: PairingNetworkPolicy,
 ) : Presenter<PairingScreen.State> {
     @Composable
     override fun present(): PairingScreen.State {
@@ -168,9 +177,57 @@ class PairingPresenter(
                 screen.prefilledApiUrl != null && screen.prefilledApiUrl != CompanionDefaults.DEFAULT_BASE_URL,
             )
         }
+        var pendingCustomServerUrl by remember { mutableStateOf<String?>(null) }
         var isSubmitting by remember { mutableStateOf(false) }
         var errorMessage by remember { mutableStateOf<String?>(null) }
         val scope = rememberCoroutineScope()
+
+        fun executePairing(
+            normalizedUrl: String,
+            normalizedCode: String,
+        ) {
+            isSubmitting = true
+            errorMessage = null
+            scope.launch {
+                val deviceName = (Build.MODEL ?: "Android Device").ifBlank { "Android Device" }
+                when (val result = apiClient.pair(normalizedUrl, normalizedCode, deviceName)) {
+                    is PairApiResult.Success -> {
+                        syncScheduler.cancelAll()
+                        syncPreferences.clearSyncHistory()
+                        credentialStore.save(
+                            PairingCredentials(
+                                deviceId = result.deviceId,
+                                ingestToken = result.ingestToken,
+                                baseUrl = normalizedUrl,
+                                pairedAtEpochMs = System.currentTimeMillis(),
+                            ),
+                        )
+                        syncPreferences.setUnpairedReason(null)
+                        syncScheduler.schedulePeriodicSync()
+                        isSubmitting = false
+                        navigator.pop()
+                    }
+
+                    is PairApiResult.InvalidPairCode -> {
+                        isSubmitting = false
+                        errorMessage = result.message
+                    }
+
+                    is PairApiResult.RateLimited -> {
+                        isSubmitting = false
+                        errorMessage =
+                            result.retryAfterSeconds?.let {
+                                "${result.message} Retry in ${it}s."
+                            } ?: result.message
+                    }
+
+                    is PairApiResult.Error -> {
+                        isSubmitting = false
+                        errorMessage = result.message
+                    }
+                }
+            }
+        }
 
         return PairingScreen.State(
             pairedDeviceId = credentials?.deviceId,
@@ -178,6 +235,8 @@ class PairingPresenter(
             pairingCode = pairingCode,
             serverUrl = serverUrl,
             showAdvancedUrl = showAdvancedUrl,
+            allowHttp = networkPolicy.allowHttp,
+            pendingCustomServerUrl = pendingCustomServerUrl,
             isSubmitting = isSubmitting,
             errorMessage = errorMessage,
         ) { event ->
@@ -197,7 +256,11 @@ class PairingPresenter(
                 }
 
                 is PairingScreen.Event.QrCodeScanned -> {
-                    val parsed = PairingLinkParser.parseDeepLink(event.rawValue, allowHttp = true)
+                    val parsed =
+                        PairingLinkParser.parseDeepLink(
+                            raw = event.rawValue,
+                            allowHttp = networkPolicy.allowHttp,
+                        )
                     if (parsed != null) {
                         Snapshot.withMutableSnapshot {
                             pairingCode = parsed.code
@@ -227,51 +290,38 @@ class PairingPresenter(
                         errorMessage = "Enter a valid 8-character pairing code (e.g. K7M9-P2QR)."
                         return@State
                     }
-                    val normalizedUrl = PairingLinkParser.normalizeBaseUrl(serverUrl, allowHttp = true)
+                    val normalizedUrl =
+                        PairingLinkParser.normalizeBaseUrl(
+                            raw = serverUrl,
+                            allowHttp = networkPolicy.allowHttp,
+                        )
                     if (normalizedUrl == null) {
-                        errorMessage = "Enter a valid https:// gateway URL."
+                        errorMessage = "Enter a valid https:// gateway origin URL."
                         return@State
                     }
-
-                    isSubmitting = true
-                    errorMessage = null
-                    scope.launch {
-                        val deviceName = (Build.MODEL ?: "Android Device").ifBlank { "Android Device" }
-                        when (val result = apiClient.pair(normalizedUrl, normalizedCode, deviceName)) {
-                            is PairApiResult.Success -> {
-                                credentialStore.save(
-                                    PairingCredentials(
-                                        deviceId = result.deviceId,
-                                        ingestToken = result.ingestToken,
-                                        baseUrl = normalizedUrl,
-                                        pairedAtEpochMs = System.currentTimeMillis(),
-                                    ),
-                                )
-                                syncPreferences.setUnpairedReason(null)
-                                syncScheduler.schedulePeriodicSync()
-                                isSubmitting = false
-                                navigator.pop()
-                            }
-
-                            is PairApiResult.InvalidPairCode -> {
-                                isSubmitting = false
-                                errorMessage = result.message
-                            }
-
-                            is PairApiResult.RateLimited -> {
-                                isSubmitting = false
-                                errorMessage =
-                                    result.retryAfterSeconds?.let {
-                                        "${result.message} Retry in ${it}s."
-                                    } ?: result.message
-                            }
-
-                            is PairApiResult.Error -> {
-                                isSubmitting = false
-                                errorMessage = result.message
-                            }
-                        }
+                    if (normalizedUrl != CompanionDefaults.DEFAULT_BASE_URL) {
+                        // Require explicit user confirmation before sending a pairing code or future
+                        // telemetry to any non-default gateway origin.
+                        pendingCustomServerUrl = normalizedUrl
+                    } else {
+                        executePairing(normalizedUrl = normalizedUrl, normalizedCode = normalizedCode)
                     }
+                }
+
+                PairingScreen.Event.ConfirmCustomServerPairing -> {
+                    if (isSubmitting) return@State
+                    val targetUrl = pendingCustomServerUrl ?: return@State
+                    pendingCustomServerUrl = null
+                    val normalizedCode = PairingLinkParser.normalizeCode(pairingCode)
+                    if (normalizedCode == null) {
+                        errorMessage = "Enter a valid 8-character pairing code (e.g. K7M9-P2QR)."
+                        return@State
+                    }
+                    executePairing(normalizedUrl = targetUrl, normalizedCode = normalizedCode)
+                }
+
+                PairingScreen.Event.DismissCustomServerPairing -> {
+                    pendingCustomServerUrl = null
                 }
 
                 PairingScreen.Event.Disconnect -> {
@@ -540,7 +590,12 @@ fun PairingContent(
                                                 ?.trim()
                                                 .orEmpty()
                                         if (pasted.isNotEmpty()) {
-                                            if (PairingLinkParser.parseDeepLink(pasted, allowHttp = true) != null) {
+                                            if (
+                                                PairingLinkParser.parseDeepLink(
+                                                    raw = pasted,
+                                                    allowHttp = state.allowHttp,
+                                                ) != null
+                                            ) {
                                                 state.eventSink(PairingScreen.Event.QrCodeScanned(pasted))
                                             } else {
                                                 val normalized =
@@ -654,6 +709,54 @@ fun PairingContent(
                 )
             },
             onDismiss = { showGatewayInfo = false },
+        )
+    }
+
+    state.pendingCustomServerUrl?.let { customUrl ->
+        AlertDialog(
+            onDismissRequest = {
+                state.eventSink(PairingScreen.Event.DismissCustomServerPairing)
+            },
+            title = { Text("Pair with custom server?") },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text(
+                        text =
+                            "You are about to send your pairing code and future enabled wellness " +
+                                "summaries to a non-default server instead of ${CompanionDefaults.DEFAULT_BASE_URL}:",
+                        style = MaterialTheme.typography.bodyMedium,
+                    )
+                    Text(
+                        text = customUrl,
+                        style = TrmnlMonoTextStyle,
+                        color = MaterialTheme.colorScheme.primary,
+                    )
+                    Text(
+                        text = "Only continue if you trust and control this server.",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
+            },
+            confirmButton = {
+                Button(
+                    onClick = {
+                        state.eventSink(PairingScreen.Event.ConfirmCustomServerPairing)
+                    },
+                    shape = CircleShape,
+                ) {
+                    Text("Pair with Server")
+                }
+            },
+            dismissButton = {
+                TextButton(
+                    onClick = {
+                        state.eventSink(PairingScreen.Event.DismissCustomServerPairing)
+                    },
+                ) {
+                    Text("Cancel")
+                }
+            },
         )
     }
 }

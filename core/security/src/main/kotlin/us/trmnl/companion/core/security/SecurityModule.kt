@@ -16,6 +16,7 @@ import dev.zacsweers.metro.ContributesTo
 import dev.zacsweers.metro.Provides
 import dev.zacsweers.metro.SingleIn
 import us.trmnl.companion.core.di.ApplicationContext
+import java.security.GeneralSecurityException
 
 /**
  * Metro bindings providing a Tink AES-256-GCM encrypted DataStore-backed [CredentialStore].
@@ -35,14 +36,7 @@ object SecurityModule {
         @ApplicationContext context: Context,
     ): CredentialStore {
         AeadConfig.register()
-        val keysetHandle =
-            AndroidKeysetManager
-                .Builder()
-                .withSharedPref(context, KEYSET_NAME, KEYSET_PREF_FILE)
-                .withKeyTemplate(KeyTemplates.get("AES256_GCM"))
-                .withMasterKeyUri(MASTER_KEY_URI)
-                .build()
-                .keysetHandle
+        val keysetHandle = buildKeysetHandleWithRecovery(context)
         val aead = keysetHandle.getPrimitive(RegistryConfiguration.get(), Aead::class.java)
         val dataStore =
             DataStoreFactory.create(
@@ -57,4 +51,26 @@ object SecurityModule {
             )
         return DataStoreCredentialStore(dataStore)
     }
+
+    /**
+     * Builds the Tink Android Keystore-backed keyset, recovering cleanly to an unpaired state
+     * if the Keystore master key was invalidated or wiped while the keyset prefs file remained.
+     */
+    private fun buildKeysetHandleWithRecovery(context: Context) =
+        try {
+            buildKeysetHandle(context)
+        } catch (_: GeneralSecurityException) {
+            context.deleteSharedPreferences(KEYSET_PREF_FILE)
+            context.dataStoreFile(CREDENTIALS_FILE_NAME).delete()
+            buildKeysetHandle(context)
+        }
+
+    private fun buildKeysetHandle(context: Context) =
+        AndroidKeysetManager
+            .Builder()
+            .withSharedPref(context, KEYSET_NAME, KEYSET_PREF_FILE)
+            .withKeyTemplate(KeyTemplates.get("AES256_GCM"))
+            .withMasterKeyUri(MASTER_KEY_URI)
+            .build()
+            .keysetHandle
 }
