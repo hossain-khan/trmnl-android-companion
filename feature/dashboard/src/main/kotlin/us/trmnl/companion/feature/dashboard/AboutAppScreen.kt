@@ -69,6 +69,8 @@ import dev.zacsweers.metro.AppScope
 import dev.zacsweers.metro.Assisted
 import dev.zacsweers.metro.AssistedFactory
 import dev.zacsweers.metro.AssistedInject
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.isActive
 import kotlinx.serialization.Serializable
 import us.trmnl.companion.core.model.AppBuildInfo
 import us.trmnl.companion.core.ui.components.TrmnlBackIconButton
@@ -265,9 +267,21 @@ private fun AboutHeroSection(
 }
 
 /**
- * Interactive TRMNL OG e-paper display illustration with staggered wellness bars,
- * a calm breathing status indicator, and a tap-to-refresh e-paper flash cycle.
- * All frame-rate animation states are read inside [Canvas] draw scope to avoid recomposition.
+ * Interactive TRMNL OG e-paper display illustration used as the About screen hero.
+ *
+ * Motion choreography:
+ * 1. **Entrance / tap-to-refresh**: Staggered 7-day wellness bars rise left-to-right; tapping
+ *    the frame plays a brief negative ink flash (mimicking a real e-paper full refresh) before
+ *    redrawing the bars.
+ * 2. **Breathing status dot**: A gentle infinite alpha pulse signals an active display.
+ * 3. **Periodic 1-bit dither flicker (easter egg)**: Real TRMNL e-paper hardware renders
+ *    low-resolution, ordered-dithered monochrome frames. Just for fun and as a subtle homage to
+ *    that retro hardware aesthetic, once the smooth vector bars settle, the screen periodically
+ *    flickers (~every 4.2s) for a double-beat ~400ms glimpse of the same chart quantized into a
+ *    2x2 Bayer ordered-dithered 1-bit pixel grid before snapping back to the crisp vector view.
+ *
+ * All frame-rate animation states ([barProgress], [flashAlpha], [ditherGlitchAlpha], [pulseAlpha])
+ * are read exclusively inside the [Canvas] draw scope to avoid recomposition overhead.
  */
 @Composable
 private fun AnimatedTrmnlAboutFrame(
@@ -287,6 +301,7 @@ private fun AnimatedTrmnlAboutFrame(
 
     val barProgress = remember { Animatable(0f) }
     val flashAlpha = remember { Animatable(0f) }
+    val ditherGlitchAlpha = remember { Animatable(0f) }
     val infiniteTransition = rememberInfiniteTransition(label = "aboutStatusPulse")
     val pulseAlpha =
         infiniteTransition.animateFloat(
@@ -301,6 +316,7 @@ private fun AnimatedTrmnlAboutFrame(
         )
 
     LaunchedEffect(refreshTrigger) {
+        ditherGlitchAlpha.snapTo(0f)
         if (refreshTrigger > 0) {
             // Brief e-paper flash-invert feel on user tap before redrawing bars.
             flashAlpha.snapTo(0.85f)
@@ -316,6 +332,22 @@ private fun AnimatedTrmnlAboutFrame(
             targetValue = 1f,
             animationSpec = tween(durationMillis = 720, easing = FastOutSlowInEasing),
         )
+
+        // Periodically flash a pixelated, ordered-dithered 1-bit e-paper preview of the
+        // display like a retro e-paper partial refresh / CRT flicker.
+        while (isActive) {
+            delay(4_200L)
+            ditherGlitchAlpha.snapTo(1f)
+            delay(150L)
+            ditherGlitchAlpha.snapTo(0.15f)
+            delay(55L)
+            ditherGlitchAlpha.snapTo(1f)
+            delay(240L)
+            ditherGlitchAlpha.animateTo(
+                targetValue = 0f,
+                animationSpec = tween(durationMillis = 90, easing = FastOutSlowInEasing),
+            )
+        }
     }
 
     val frameWidth = if (isCompact) 204.dp else 232.dp
@@ -414,6 +446,101 @@ private fun AnimatedTrmnlAboutFrame(
                         size = Size(barW, barH),
                         cornerRadius = CornerRadius(3.dp.toPx(), 3.dp.toPx()),
                     )
+                }
+            }
+
+            // Retro pixelated / ordered-dithered 1-bit e-paper flash overlay
+            val ditherAlpha = ditherGlitchAlpha.value
+            if (ditherAlpha > 0.05f) {
+                val px = 2.6.dp.toPx()
+                val inkColor = onSurface.copy(alpha = 0.92f * ditherAlpha)
+                val paperColor = surfaceVariant.copy(alpha = ditherAlpha)
+
+                // Replace smooth interior with monochrome dithered frame
+                drawRoundRect(
+                    color = paperColor,
+                    topLeft = Offset(windowLeft, windowTop),
+                    size = Size(windowW, windowH),
+                    cornerRadius = CornerRadius(3.dp.toPx(), 3.dp.toPx()),
+                )
+
+                // Subtle 1-bit e-paper background stipple + horizontal scanline feel
+                val bgCols = (windowW / px).toInt()
+                val bgRows = (windowH / px).toInt()
+                val stippleColor = onSurface.copy(alpha = 0.08f * ditherAlpha)
+                for (row in 0 until bgRows step 3) {
+                    for (col in (row % 2) until bgCols step 4) {
+                        drawRect(
+                            color = stippleColor,
+                            topLeft = Offset(windowLeft + col * px, windowTop + row * px),
+                            size = Size(px, px),
+                        )
+                    }
+                }
+
+                // Pixelated header bar (dense 75% Bayer dither) & square status pixel
+                val headerCols = ((contentW * 0.30f) / px).toInt().coerceAtLeast(2)
+                for (r in 0..1) {
+                    for (c in 0 until headerCols) {
+                        if (r == 0 || c % 2 == 0) {
+                            drawRect(
+                                color = inkColor,
+                                topLeft = Offset(contentLeft + c * px, contentTop + r * px),
+                                size = Size(px, px),
+                            )
+                        }
+                    }
+                }
+                drawRect(
+                    color = inkColor,
+                    topLeft = Offset(windowLeft + windowW - padX - px * 2.5f, contentTop),
+                    size = Size(px * 2.5f, px * 2.5f),
+                )
+
+                // Pixelated secondary lines (1-pixel tall dotted/dashed rules)
+                val line1Cols = ((contentW * 0.68f) / px).toInt()
+                for (c in 0 until line1Cols step 2) {
+                    drawRect(
+                        color = onSurface.copy(alpha = 0.65f * ditherAlpha),
+                        topLeft = Offset(contentLeft + c * px, contentTop + 12.dp.toPx()),
+                        size = Size(px, px),
+                    )
+                }
+                val line2Cols = ((contentW * 0.44f) / px).toInt()
+                for (c in 0 until line2Cols step 2) {
+                    drawRect(
+                        color = onSurface.copy(alpha = 0.45f * ditherAlpha),
+                        topLeft = Offset(contentLeft + c * px, contentTop + 20.dp.toPx()),
+                        size = Size(px, px),
+                    )
+                }
+
+                // Pixelated 7-day bars with 2x2 ordered Bayer dithering
+                barHeights.forEachIndexed { index, targetRatio ->
+                    val barH = chartMaxH * targetRatio
+                    val left = contentLeft + index * (barW + barGap)
+                    val cols = (barW / px).toInt().coerceAtLeast(2)
+                    val rows = (barH / px).toInt().coerceAtLeast(2)
+                    val isPeak = index == 3
+                    for (row in 0 until rows) {
+                        for (col in 0 until cols) {
+                            // Top cap solid; peak bar uses dense 75% dither, others 50% checkerboard
+                            val drawPixel =
+                                row == 0 ||
+                                    if (isPeak) {
+                                        (col % 2 == 0) || (row % 2 == 0)
+                                    } else {
+                                        (col + row) % 2 == 0
+                                    }
+                            if (drawPixel) {
+                                drawRect(
+                                    color = inkColor,
+                                    topLeft = Offset(left + col * px, chartBottom - (rows - row) * px),
+                                    size = Size(px, px),
+                                )
+                            }
+                        }
+                    }
                 }
             }
 
