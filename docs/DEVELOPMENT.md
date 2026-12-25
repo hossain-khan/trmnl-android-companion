@@ -110,12 +110,8 @@ The app is structured so adding a future source (e.g., `:source:ankidroid` or `:
 ./gradlew testDebugUnitTest :core:model:test lintKotlin
 ```
 
-### Optional: Override Default Gateway URL Locally
-By default the app targets `https://companion.trmnl.us/`. You can override the default `BuildConfig.COMPANION_API_BASE_URL` in `local.properties` (or directly in the Pairing screen under **Custom gateway URL**):
-
-```properties
-COMPANION_API_BASE_URL=http://10.0.2.2:8787/
-```
+### Optional: Target a Local Gateway URL (Debug Builds)
+By default the app targets `https://companion.trmnl.us/`. In debug builds, `http://` origins are permitted for local development (`10.0.2.2`, `127.0.0.1`, `localhost`). Enter your local gateway URL (for example `http://10.0.2.2:8787/`) in the Pairing screen under **Custom gateway URL**, or launch via the `trmnlcompanion://pair` deep link below.
 
 ---
 

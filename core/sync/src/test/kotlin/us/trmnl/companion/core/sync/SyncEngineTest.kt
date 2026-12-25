@@ -180,4 +180,145 @@ class SyncEngineTest {
                 SyncRunOutcome.Completed(syncedCount = 1, skippedCount = 0, nextRecommendedSyncMinutes = 60),
             )
         }
+
+    @Test
+    fun `delayed 401 from an old token does not clear newly saved credentials`() =
+        runTest {
+            val store = FakeCredentialStore(credentials)
+            val newCredentials =
+                PairingCredentials(
+                    deviceId = "dev-2",
+                    ingestToken = "tc_live_new",
+                    baseUrl = CompanionDefaults.DEFAULT_BASE_URL,
+                    pairedAtEpochMs = 2_000L,
+                )
+            val prefs = FakeSyncPreferencesRepository(enabled = setOf(SyncSourceId.SCREEN_TIME))
+            val api =
+                FakeCompanionApiClient(
+                    syncResult = SyncApiResult.Unauthorized("Old token revoked"),
+                    onSync = {
+                        // Simulate user re-pairing while the previous sync request was in flight.
+                        store.save(newCredentials)
+                        SyncApiResult.Unauthorized("Old token revoked")
+                    },
+                )
+            val scheduler = FakeSyncScheduler()
+            val source =
+                FakeSyncSource(
+                    id = SyncSourceId.SCREEN_TIME,
+                    status = SourceStatus.Ready,
+                    collectResult = CollectResult.Success("{}", 2, "hash-1"),
+                )
+            val engine = SyncEngine(store, prefs, api, scheduler, setOf(source))
+
+            val outcome = engine.runSync(isManual = false)
+
+            assertThat(outcome).isEqualTo(SyncRunOutcome.Unpaired)
+            assertThat(store.credentials.first()).isEqualTo(newCredentials)
+            assertThat(prefs.unpairedReason.first()).isNull()
+            assertThat(scheduler.cancelled).isFalse()
+        }
+
+    @Test
+    fun `429 on first source stops remaining sources and enforces cooldown until Retry-After expires`() =
+        runTest {
+            val store = FakeCredentialStore(credentials)
+            val prefs =
+                FakeSyncPreferencesRepository(
+                    enabled = setOf(SyncSourceId.HEALTH_CONNECT, SyncSourceId.SCREEN_TIME),
+                )
+            var currentResult: SyncApiResult = SyncApiResult.RateLimited(retryAfterSeconds = 120L, message = "Slow down")
+            val api =
+                FakeCompanionApiClient(
+                    syncResult = currentResult,
+                    onSync = { currentResult },
+                )
+            val scheduler = FakeSyncScheduler()
+            val healthSource =
+                FakeSyncSource(
+                    id = SyncSourceId.HEALTH_CONNECT,
+                    status = SourceStatus.Ready,
+                    collectResult = CollectResult.Success("{}", 2, "health-hash"),
+                )
+            val screenSource =
+                FakeSyncSource(
+                    id = SyncSourceId.SCREEN_TIME,
+                    status = SourceStatus.Ready,
+                    collectResult = CollectResult.Success("{}", 2, "screen-hash"),
+                )
+            val engine = SyncEngine(store, prefs, api, scheduler, setOf(healthSource, screenSource))
+
+            val start = Instant.ofEpochMilli(10_000L)
+            val firstOutcome = engine.runSync(isManual = false, now = start)
+            assertThat(firstOutcome).isEqualTo(SyncRunOutcome.Retry(retryAfterSeconds = 120L))
+            // Second source must not execute after shared quota 429 on first source.
+            assertThat(api.uploadedSourceIds).containsExactly(SyncSourceId.HEALTH_CONNECT)
+            assertThat(prefs.rateLimitedUntilEpochMs.first()).isEqualTo(130_000L)
+
+            // During cooldown, no sources are called and remaining seconds are returned.
+            val duringCooldown = engine.runSync(isManual = false, now = Instant.ofEpochMilli(40_000L))
+            assertThat(duringCooldown).isEqualTo(SyncRunOutcome.Retry(retryAfterSeconds = 90L))
+            assertThat(api.syncCalls).isEqualTo(1)
+
+            // Once cooldown expires, sync resumes and clears the cooldown.
+            currentResult = SyncApiResult.Success("2026-12-23", 60)
+            val afterCooldown = engine.runSync(isManual = false, now = Instant.ofEpochMilli(130_000L))
+            assertThat(afterCooldown).isEqualTo(
+                SyncRunOutcome.Completed(syncedCount = 2, skippedCount = 0, nextRecommendedSyncMinutes = 60),
+            )
+            assertThat(prefs.rateLimitedUntilEpochMs.first()).isNull()
+            assertThat(api.syncCalls).isEqualTo(3)
+        }
+
+    @Test
+    fun `resetPairingState resets dedup hashes so first background upload on a new pairing is not skipped`() =
+        runTest {
+            val payload = """{"schemaVersion":1,"date":"2026-12-23"}"""
+            val hash = ContentHasher.sha256Hex(payload)
+            val store = FakeCredentialStore(credentials)
+            val prefs = FakeSyncPreferencesRepository(enabled = setOf(SyncSourceId.HEALTH_CONNECT))
+            val api = FakeCompanionApiClient(syncResult = SyncApiResult.Success("2026-12-23", 60))
+            val scheduler = FakeSyncScheduler()
+            val source =
+                FakeSyncSource(
+                    id = SyncSourceId.HEALTH_CONNECT,
+                    status = SourceStatus.Ready,
+                    collectResult = CollectResult.Success(payload, payload.length, hash),
+                )
+            val engine = SyncEngine(store, prefs, api, scheduler, setOf(source))
+
+            assertThat(engine.runSync(isManual = false, now = Instant.ofEpochMilli(5_000L)))
+                .isEqualTo(SyncRunOutcome.Completed(syncedCount = 1, skippedCount = 0, nextRecommendedSyncMinutes = 60))
+            assertThat(api.syncCalls).isEqualTo(1)
+
+            // Re-pairing resets pairing-scoped sync state & dedup hashes.
+            prefs.resetPairingState()
+
+            // Identical payload must upload on the new pairing instead of being skipped as UNCHANGED.
+            assertThat(engine.runSync(isManual = false, now = Instant.ofEpochMilli(6_000L)))
+                .isEqualTo(SyncRunOutcome.Completed(syncedCount = 1, skippedCount = 0, nextRecommendedSyncMinutes = 60))
+            assertThat(api.syncCalls).isEqualTo(2)
+        }
+
+    @Test
+    fun `extreme Retry-After value is clamped to avoid millisecond overflow`() =
+        runTest {
+            val store = FakeCredentialStore(credentials)
+            val prefs = FakeSyncPreferencesRepository(enabled = setOf(SyncSourceId.SCREEN_TIME))
+            val api = FakeCompanionApiClient(SyncApiResult.RateLimited(Long.MAX_VALUE, "Rate limited"))
+            val source =
+                FakeSyncSource(
+                    id = SyncSourceId.SCREEN_TIME,
+                    status = SourceStatus.Ready,
+                    collectResult = CollectResult.Success("{}", 2, "hash-1"),
+                )
+            val engine = SyncEngine(store, prefs, api, FakeSyncScheduler(), setOf(source))
+
+            val now = Instant.ofEpochMilli(10_000L)
+            val outcome = engine.runSync(isManual = false, now = now)
+
+            assertThat(outcome).isEqualTo(SyncRunOutcome.Retry(retryAfterSeconds = SyncEngine.MAX_RETRY_AFTER_SECONDS))
+            assertThat(prefs.rateLimitedUntilEpochMs.first())
+                .isEqualTo(10_000L + SyncEngine.MAX_RETRY_AFTER_SECONDS * 1_000L)
+        }
 }

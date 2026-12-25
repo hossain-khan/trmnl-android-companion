@@ -4,6 +4,7 @@ import dev.zacsweers.metro.Inject
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.firstOrNull
 import us.trmnl.companion.core.model.CollectResult
+import us.trmnl.companion.core.model.PairingCredentials
 import us.trmnl.companion.core.model.SourceStatus
 import us.trmnl.companion.core.model.SyncLogEntry
 import us.trmnl.companion.core.model.SyncLogOutcome
@@ -49,8 +50,22 @@ class SyncEngine(
         val credentials = credentialStore.credentials.firstOrNull() ?: return SyncRunOutcome.Unpaired
         if (credentials.ingestToken.isBlank()) return SyncRunOutcome.Unpaired
 
-        val allMetadata = syncPreferences.observeAllMetadata().first()
         val nowMs = now.toEpochMilli()
+        val rateLimitedUntil = syncPreferences.rateLimitedUntilEpochMs.first()
+        if (rateLimitedUntil != null) {
+            if (nowMs < rateLimitedUntil) {
+                val remainingSeconds = ((rateLimitedUntil - nowMs) + 999L) / 1_000L
+                val outcome = SyncRunOutcome.Retry(retryAfterSeconds = remainingSeconds)
+                if (isManual) {
+                    syncPreferences.setLastManualSyncSummary(formatManualSummary(outcome))
+                }
+                return outcome
+            } else {
+                syncPreferences.setRateLimitedUntilEpochMs(null)
+            }
+        }
+
+        val allMetadata = syncPreferences.observeAllMetadata().first()
         var syncedCount = 0
         var skippedCount = 0
         var unchangedCount = 0
@@ -114,15 +129,20 @@ class SyncEngine(
                         continue
                     }
 
-                    when (
-                        val apiResult =
-                            apiClient.sync(
-                                baseUrl = credentials.baseUrl,
-                                sourceId = source.id,
-                                ingestToken = credentials.ingestToken,
-                                jsonPayload = collected.jsonPayload,
-                            )
-                    ) {
+                    val apiResult =
+                        apiClient.sync(
+                            baseUrl = credentials.baseUrl,
+                            sourceId = source.id,
+                            ingestToken = credentials.ingestToken,
+                            jsonPayload = collected.jsonPayload,
+                        )
+                    if (!isSamePairing(credentials)) {
+                        // Pairing was cleared or replaced while this request was in flight; ignore
+                        // the stale response so a delayed 401 or write cannot affect the active pairing.
+                        return SyncRunOutcome.Unpaired
+                    }
+
+                    when (apiResult) {
                         is SyncApiResult.Success -> {
                             syncedCount++
                             if (matchesPrevious) {
@@ -148,8 +168,12 @@ class SyncEngine(
                         }
 
                         is SyncApiResult.Unauthorized -> {
-                            credentialStore.clear()
-                            syncPreferences.clearSyncHistory()
+                            // Atomically clear credentials only if they still match the token that
+                            // triggered this 401 so a delayed response cannot wipe a new pairing.
+                            if (!credentialStore.clearIfMatching(credentials)) {
+                                return SyncRunOutcome.Unpaired
+                            }
+                            syncPreferences.resetPairingState()
                             syncPreferences.setUnpairedReason(apiResult.message)
                             syncScheduler.cancelAll()
                             return SyncRunOutcome.TokenRevoked
@@ -158,8 +182,15 @@ class SyncEngine(
                         is SyncApiResult.RateLimited -> {
                             shouldRetry = true
                             failedCount++
+                            val clampedSeconds =
+                                apiResult.retryAfterSeconds
+                                    ?.takeIf { it > 0L }
+                                    ?.coerceAtMost(MAX_RETRY_AFTER_SECONDS)
                             maxRetryAfterSeconds =
-                                maxOfNotNull(maxRetryAfterSeconds, apiResult.retryAfterSeconds)
+                                maxOfNotNull(maxRetryAfterSeconds, clampedSeconds)
+                            clampedSeconds?.let { seconds ->
+                                syncPreferences.setRateLimitedUntilEpochMs(nowMs + seconds * 1_000L)
+                            }
                             syncPreferences.recordSyncError(source.id, apiResult.message)
                             syncPreferences.appendSyncLog(
                                 SyncLogEntry(
@@ -171,6 +202,8 @@ class SyncEngine(
                                     message = apiResult.message,
                                 ),
                             )
+                            // Stop remaining sources in this run: the gateway enforces a shared per-device quota.
+                            break
                         }
 
                         is SyncApiResult.RetryableError -> {
@@ -288,7 +321,9 @@ class SyncEngine(
     private fun formatManualSummary(outcome: SyncRunOutcome): String =
         when (outcome) {
             is SyncRunOutcome.Retry -> {
-                "Sync temporarily failed - retrying automatically"
+                outcome.retryAfterSeconds?.let { seconds ->
+                    "Rate limited by server - retrying in ${seconds}s"
+                } ?: "Sync temporarily failed - retrying automatically"
             }
 
             is SyncRunOutcome.Completed -> {
@@ -310,6 +345,13 @@ class SyncEngine(
             }
         }
 
+    private suspend fun isSamePairing(expected: PairingCredentials): Boolean {
+        val current = credentialStore.credentials.firstOrNull() ?: return false
+        return current.deviceId == expected.deviceId &&
+            current.ingestToken == expected.ingestToken &&
+            current.baseUrl == expected.baseUrl
+    }
+
     private fun minOfNotNull(
         a: Int?,
         b: Int,
@@ -324,4 +366,9 @@ class SyncEngine(
             b == null -> a
             else -> maxOf(a, b)
         }
+
+    companion object {
+        /** Upper bound (24h) on server-supplied `Retry-After` to prevent millisecond overflow or unbounded delays. */
+        const val MAX_RETRY_AFTER_SECONDS = 86_400L
+    }
 }

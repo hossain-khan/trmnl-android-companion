@@ -243,6 +243,14 @@ class PairingPresenterTest {
         override suspend fun clear() {
             state.value = null
         }
+
+        override suspend fun clearIfMatching(expected: PairingCredentials): Boolean {
+            if (state.value == expected) {
+                state.value = null
+                return true
+            }
+            return false
+        }
     }
 
     private class FakeSyncPreferencesRepository : SyncPreferencesRepository {
@@ -258,6 +266,7 @@ class PairingPresenterTest {
         override val staleSyncAlertsEnabled: Flow<Boolean> = alerts
         override val lastManualSyncSummary: Flow<String?> = manualSummary
         override val hasCompletedOnboarding: Flow<Boolean> = onboardingCompleted
+        override val rateLimitedUntilEpochMs: Flow<Long?> = MutableStateFlow(null)
 
         override fun observeAllMetadata(): Flow<Map<SyncSourceId, SourceSyncMetadata>> = MutableStateFlow(emptyMap())
 
@@ -295,6 +304,10 @@ class PairingPresenterTest {
             history.value = emptyList()
         }
 
+        override suspend fun resetPairingState() {
+            history.value = emptyList()
+        }
+
         override suspend fun setStaleSyncAlertsEnabled(enabled: Boolean) {
             alerts.value = enabled
         }
@@ -306,6 +319,8 @@ class PairingPresenterTest {
         override suspend fun setOnboardingCompleted(completed: Boolean) {
             onboardingCompleted.value = completed
         }
+
+        override suspend fun setRateLimitedUntilEpochMs(epochMs: Long?) = Unit
     }
 
     private class FakeCompanionApiClient(
@@ -344,6 +359,11 @@ class PairingPresenterTest {
         }
 
         override fun triggerImmediateSync() = Unit
+
+        override fun scheduleDelayedRetry(
+            delaySeconds: Long,
+            isManual: Boolean,
+        ) = Unit
 
         override fun cancelAll() {
             cancelled = true

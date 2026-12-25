@@ -78,6 +78,18 @@ class CompanionSyncWorkerTest {
         }
 
     @Test
+    fun `rate limited sync with Retry-After schedules delayed retry instead of WorkManager backoff`() =
+        runTest {
+            val api = FakeCompanionApiClient(SyncApiResult.RateLimited(retryAfterSeconds = 180L, message = "Slow down"))
+            val scheduler = FakeSyncScheduler()
+
+            assertThat(worker(api, scheduler = scheduler).doWork()).isEqualTo(ListenableWorker.Result.success())
+            assertThat(scheduler.delayedRetrySeconds).isEqualTo(180L)
+            assertThat(scheduler.delayedRetryIsManual).isFalse()
+            assertThat(api.syncCalls).isEqualTo(1)
+        }
+
+    @Test
     fun `unpaired sync completes without uploading`() =
         runTest {
             val api = FakeCompanionApiClient(SyncApiResult.Success("2026-12-23", 60))
@@ -119,6 +131,7 @@ class CompanionSyncWorkerTest {
                         workerParameters,
                         engine,
                         FakeStaleSyncNotifier(),
+                        scheduler,
                     )
             }
 

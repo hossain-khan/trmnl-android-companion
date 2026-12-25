@@ -193,7 +193,9 @@ class PairingPresenter(
                 when (val result = apiClient.pair(normalizedUrl, normalizedCode, deviceName)) {
                     is PairApiResult.Success -> {
                         syncScheduler.cancelAll()
-                        syncPreferences.clearSyncHistory()
+                        // Save new credentials before resetting pairing-scoped sync state so any
+                        // in-flight sync using the previous token fails its pairing check and
+                        // cannot write stale hashes or history back after resetPairingState().
                         credentialStore.save(
                             PairingCredentials(
                                 deviceId = result.deviceId,
@@ -202,6 +204,7 @@ class PairingPresenter(
                                 pairedAtEpochMs = System.currentTimeMillis(),
                             ),
                         )
+                        syncPreferences.resetPairingState()
                         syncPreferences.setUnpairedReason(null)
                         syncScheduler.schedulePeriodicSync()
                         isSubmitting = false
@@ -327,10 +330,10 @@ class PairingPresenter(
                 PairingScreen.Event.Disconnect -> {
                     if (isSubmitting) return@State
                     scope.launch {
-                        credentialStore.clear()
-                        syncPreferences.clearSyncHistory()
-                        syncPreferences.setUnpairedReason(null)
                         syncScheduler.cancelAll()
+                        credentialStore.clear()
+                        syncPreferences.resetPairingState()
+                        syncPreferences.setUnpairedReason(null)
                     }
                 }
 
