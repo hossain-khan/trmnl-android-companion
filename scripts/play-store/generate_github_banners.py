@@ -18,10 +18,10 @@ REPO_ROOT = Path(__file__).resolve().parents[2]
 OUT_DIR = REPO_ROOT / "project-resources" / "github-banner"
 
 APP_ICON = REPO_ROOT / "project-resources" / "app-icon" / "play_store_512.png"
-SHOT_DASH_LIGHT = REPO_ROOT / "project-resources/screenshots/pixel-11-pro-2026.12.24-v0.1.0-light/17_dashboard_synced.png"
-SHOT_DASH_DARK = REPO_ROOT / "project-resources/screenshots/pixel-11-pro-2026.12.24-v0.1.0-dark/01_dashboard_paired.png"
-SHOT_HC_LIGHT = REPO_ROOT / "project-resources/screenshots/pixel-11-pro-2026.12.24-v0.1.0-light/16_health_connect_ready.png"
-SHOT_ST_LIGHT = REPO_ROOT / "project-resources/screenshots/pixel-11-pro-2026.12.24-v0.1.0-light/13_screen_time_ready.png"
+SHOT_DASH_LIGHT = REPO_ROOT / "project-resources/screenshots/pixel-11-pro-2026.12.25-v0.3.0-light/19_dashboard_synced.png"
+SHOT_DASH_DARK = REPO_ROOT / "project-resources/screenshots/pixel-11-pro-2026.12.25-v0.3.0-dark/19_dashboard_synced.png"
+SHOT_HC_LIGHT = REPO_ROOT / "project-resources/screenshots/pixel-11-pro-2026.12.25-v0.3.0-light/20_health_connect_ready.png"
+SHOT_ST_LIGHT = REPO_ROOT / "project-resources/screenshots/pixel-11-pro-2026.12.25-v0.3.0-light/17_screen_time_ready.png"
 
 CROP_TOP = 0.068
 CROP_BOTTOM = 0.028
