@@ -10,6 +10,7 @@ import kotlinx.coroutines.test.runTest
 import org.junit.Test
 import us.trmnl.companion.core.model.CompanionDefaults
 import us.trmnl.companion.core.model.PairingCredentials
+import us.trmnl.companion.core.model.PairingNetworkPolicy
 import us.trmnl.companion.core.model.SourceSyncMetadata
 import us.trmnl.companion.core.model.SyncLogEntry
 import us.trmnl.companion.core.model.SyncSourceId
@@ -22,7 +23,7 @@ import us.trmnl.companion.core.sync.SyncScheduler
 
 class PairingPresenterTest {
     @Test
-    fun `qr scan populates code and custom api url and submits pairing`() =
+    fun `qr scan populates code and custom api url requires consent before submitting pairing`() =
         runTest {
             val navigator = FakeNavigator(PairingScreen())
             val store = FakeCredentialStore()
@@ -40,6 +41,7 @@ class PairingPresenterTest {
                     credentialStore = store,
                     syncPreferences = prefs,
                     syncScheduler = scheduler,
+                    networkPolicy = PairingNetworkPolicy(allowHttp = false),
                 )
 
             presenter.test {
@@ -56,15 +58,109 @@ class PairingPresenterTest {
                 assertThat(scanned.serverUrl).isEqualTo("https://custom.trmnl.us/")
 
                 scanned.eventSink(PairingScreen.Event.SubmitPairing)
+                val awaitingConsent = awaitItem()
+                assertThat(awaitingConsent.pendingCustomServerUrl).isEqualTo("https://custom.trmnl.us/")
+                assertThat(api.pairCallCount).isEqualTo(0)
+
+                awaitingConsent.eventSink(PairingScreen.Event.ConfirmCustomServerPairing)
                 navigator.awaitPop()
                 cancelAndIgnoreRemainingEvents()
             }
 
+            assertThat(api.pairCallCount).isEqualTo(1)
             val saved = store.credentials.first()
             assertThat(saved?.deviceId).isEqualTo("dev-99")
             assertThat(saved?.ingestToken).isEqualTo("tc_live_xyz")
             assertThat(saved?.baseUrl).isEqualTo("https://custom.trmnl.us/")
+            assertThat(scheduler.cancelled).isTrue()
             assertThat(scheduler.periodicScheduled).isTrue()
+        }
+
+    @Test
+    fun `canceling custom server consent sends no request and preserves existing pairing`() =
+        runTest {
+            val navigator = FakeNavigator(PairingScreen())
+            val store = FakeCredentialStore()
+            val existing =
+                PairingCredentials(
+                    deviceId = "dev-existing",
+                    ingestToken = "tc_live_existing",
+                    baseUrl = CompanionDefaults.DEFAULT_BASE_URL,
+                    pairedAtEpochMs = 5_000L,
+                )
+            store.save(existing)
+            val api =
+                FakeCompanionApiClient(
+                    pairResult = PairApiResult.Success(deviceId = "dev-new", ingestToken = "tc_live_new"),
+                )
+            val presenter =
+                PairingPresenter(
+                    screen =
+                        PairingScreen(
+                            prefilledCode = "K7M9-P2QR",
+                            prefilledApiUrl = "https://untrusted.example.com/",
+                        ),
+                    navigator = navigator,
+                    apiClient = api,
+                    credentialStore = store,
+                    syncPreferences = FakeSyncPreferencesRepository(),
+                    syncScheduler = FakeSyncScheduler(),
+                    networkPolicy = PairingNetworkPolicy(allowHttp = false),
+                )
+
+            presenter.test {
+                var state = awaitItem()
+                if (state.pairedDeviceId == null) {
+                    state = awaitItem()
+                }
+                state.eventSink(PairingScreen.Event.SubmitPairing)
+                val prompting = awaitItem()
+                assertThat(prompting.pendingCustomServerUrl).isEqualTo("https://untrusted.example.com/")
+                assertThat(api.pairCallCount).isEqualTo(0)
+
+                prompting.eventSink(PairingScreen.Event.DismissCustomServerPairing)
+                val dismissed = awaitItem()
+                assertThat(dismissed.pendingCustomServerUrl).isNull()
+                cancelAndIgnoreRemainingEvents()
+            }
+
+            assertThat(api.pairCallCount).isEqualTo(0)
+            assertThat(store.credentials.first()).isEqualTo(existing)
+        }
+
+    @Test
+    fun `rejects http gateway url when allowHttp is false`() =
+        runTest {
+            val navigator = FakeNavigator(PairingScreen())
+            val api =
+                FakeCompanionApiClient(
+                    pairResult = PairApiResult.Success(deviceId = "dev-1", ingestToken = "tok-1"),
+                )
+            val presenter =
+                PairingPresenter(
+                    screen =
+                        PairingScreen(
+                            prefilledCode = "K7M9-P2QR",
+                            prefilledApiUrl = "http://10.0.2.2:8787/",
+                        ),
+                    navigator = navigator,
+                    apiClient = api,
+                    credentialStore = FakeCredentialStore(),
+                    syncPreferences = FakeSyncPreferencesRepository(),
+                    syncScheduler = FakeSyncScheduler(),
+                    networkPolicy = PairingNetworkPolicy(allowHttp = false),
+                )
+
+            presenter.test {
+                val initial = awaitItem()
+                initial.eventSink(PairingScreen.Event.SubmitPairing)
+                val errorState = awaitItem()
+                assertThat(errorState.errorMessage).isEqualTo("Enter a valid https:// gateway origin URL.")
+                assertThat(errorState.pendingCustomServerUrl).isNull()
+                cancelAndIgnoreRemainingEvents()
+            }
+
+            assertThat(api.pairCallCount).isEqualTo(0)
         }
 
     @Test
@@ -80,6 +176,7 @@ class PairingPresenterTest {
                     credentialStore = FakeCredentialStore(),
                     syncPreferences = FakeSyncPreferencesRepository(),
                     syncScheduler = FakeSyncScheduler(),
+                    networkPolicy = PairingNetworkPolicy(allowHttp = false),
                 )
 
             presenter.test {
@@ -116,6 +213,7 @@ class PairingPresenterTest {
                     credentialStore = store,
                     syncPreferences = FakeSyncPreferencesRepository(),
                     syncScheduler = scheduler,
+                    networkPolicy = PairingNetworkPolicy(allowHttp = false),
                 )
 
             presenter.test {
@@ -213,11 +311,16 @@ class PairingPresenterTest {
     private class FakeCompanionApiClient(
         private val pairResult: PairApiResult,
     ) : CompanionApiClient {
+        var pairCallCount = 0
+
         override suspend fun pair(
             baseUrl: String,
             code: String,
             deviceName: String,
-        ): PairApiResult = pairResult
+        ): PairApiResult {
+            pairCallCount++
+            return pairResult
+        }
 
         override suspend fun sync(
             baseUrl: String,

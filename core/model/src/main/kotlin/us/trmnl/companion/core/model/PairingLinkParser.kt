@@ -5,6 +5,14 @@ import java.net.URLDecoder
 import java.nio.charset.StandardCharsets
 
 /**
+ * Runtime network policy controlling whether cleartext `http://` pairing origins are accepted.
+ * Bound from `BuildConfig.DEBUG` in `:app` so release builds strictly require `https://`.
+ */
+data class PairingNetworkPolicy(
+    val allowHttp: Boolean = false,
+)
+
+/**
  * Parsed pairing parameters from a QR code or deep link:
  * `trmnlcompanion://pair?code=XXXX-XXXX&api=https%3A%2F%2Fcompanion.trmnl.us`
  */
@@ -63,8 +71,10 @@ object PairingLinkParser {
     }
 
     /**
-     * Validates and normalizes an API base URL (must be `https://`, or `http://` when [allowHttp] is true)
-     * with a trailing slash suitable for Retrofit/OkHttp.
+     * Validates and normalizes an API origin URL (`scheme://host[:port]/`).
+     * Must be `https://` (or `http://` when [allowHttp] is true) with no userinfo, query,
+     * fragment, or non-root path so crafted QR codes or deep links cannot smuggle credentials
+     * or alter API routing paths.
      */
     fun normalizeBaseUrl(
         raw: String,
@@ -74,10 +84,13 @@ object PairingLinkParser {
         val uri = runCatching { URI(trimmed) }.getOrNull() ?: return null
         val scheme = uri.scheme?.lowercase() ?: return null
         val validScheme = scheme == "https" || (allowHttp && scheme == "http")
-        if (!validScheme || uri.host.isNullOrBlank()) return null
-
-        val normalized = trimmed.trimEnd('/') + "/"
-        return normalized
+        val host = uri.host?.lowercase()
+        if (!validScheme || host.isNullOrBlank()) return null
+        if (uri.rawUserInfo != null || uri.rawQuery != null || uri.rawFragment != null) return null
+        val path = uri.rawPath.orEmpty()
+        if (path.isNotEmpty() && path != "/") return null
+        val portSuffix = if (uri.port != -1) ":${uri.port}" else ""
+        return "$scheme://$host$portSuffix/"
     }
 
     private fun parseQueryParams(rawQuery: String): Map<String, String> {

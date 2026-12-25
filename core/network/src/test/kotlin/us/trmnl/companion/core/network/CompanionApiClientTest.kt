@@ -1,6 +1,7 @@
 package us.trmnl.companion.core.network
 
 import com.google.common.truth.Truth.assertThat
+import com.sun.net.httpserver.HttpServer
 import kotlinx.coroutines.test.runTest
 import okhttp3.Headers
 import okhttp3.MediaType.Companion.toMediaType
@@ -14,6 +15,7 @@ import retrofit2.Response
 import us.trmnl.companion.core.model.CompanionDefaults
 import us.trmnl.companion.core.model.SyncSourceId
 import java.io.IOException
+import java.net.InetSocketAddress
 
 class CompanionApiClientTest {
     private val json = NetworkingModule.provideJson()
@@ -272,6 +274,60 @@ class CompanionApiClientTest {
                 )
 
             assertThat(result).isEqualTo(SyncApiResult.RetryableError("offline"))
+        }
+
+    @Test
+    fun `okHttpClient disables redirects and enforces bounded timeouts`() {
+        val okHttp = NetworkingModule.provideOkHttpClient()
+        assertThat(okHttp.followRedirects).isFalse()
+        assertThat(okHttp.followSslRedirects).isFalse()
+        assertThat(okHttp.connectTimeoutMillis).isEqualTo(30_000)
+        assertThat(okHttp.readTimeoutMillis).isEqualTo(30_000)
+        assertThat(okHttp.writeTimeoutMillis).isEqualTo(30_000)
+    }
+
+    @Test
+    fun `real OkHttp and Retrofit client does not follow 307 redirects on pair or sync`() =
+        runTest {
+            val receivedPaths = mutableListOf<String>()
+            val server = HttpServer.create(InetSocketAddress("127.0.0.1", 0), 0)
+            val baseUrl = "http://127.0.0.1:${server.address.port}/"
+            server.createContext("/") { exchange ->
+                val path = exchange.requestURI.path
+                synchronized(receivedPaths) {
+                    receivedPaths.add(path)
+                }
+                if (path == "/steal") {
+                    exchange.sendResponseHeaders(200, -1)
+                } else {
+                    exchange.responseHeaders.add("Location", "${baseUrl}steal")
+                    exchange.sendResponseHeaders(307, -1)
+                }
+                exchange.close()
+            }
+            server.start()
+            try {
+                val okHttp = NetworkingModule.provideOkHttpClient()
+                val retrofit = NetworkingModule.provideRetrofit(okHttp, json)
+                val service = NetworkingModule.provideCompanionApiService(retrofit)
+                val client = DefaultCompanionApiClient(service, json)
+
+                val pairResult = client.pair(baseUrl, "K7M9-P2QR", "Pixel")
+                assertThat(pairResult).isInstanceOf(PairApiResult.Error::class.java)
+
+                val syncResult =
+                    client.sync(
+                        baseUrl = baseUrl,
+                        sourceId = SyncSourceId.HEALTH_CONNECT,
+                        ingestToken = "tc_live_secret",
+                        jsonPayload = """{"schemaVersion":1}""",
+                    )
+                assertThat(syncResult).isInstanceOf(SyncApiResult.ClientError::class.java)
+
+                assertThat(receivedPaths).containsExactly("/api/v1/pair", "/api/v1/health/sync").inOrder()
+            } finally {
+                server.stop(0)
+            }
         }
 
     private fun <T> errorResponse(

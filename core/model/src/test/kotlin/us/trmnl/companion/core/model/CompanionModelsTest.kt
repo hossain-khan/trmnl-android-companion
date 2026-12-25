@@ -51,4 +51,15 @@ class CompanionModelsTest {
         assertThat(PairingLinkParser.normalizeCode("K7M9-P2Q")).isNull()
         assertThat(PairingLinkParser.normalizeCode("K7M9-P2Q!")).isNull()
     }
+
+    @Test
+    fun `normalizeBaseUrl enforces strict origin without userinfo query fragment or path`() {
+        assertThat(PairingLinkParser.normalizeBaseUrl("https://Companion.TRMNL.us:8443/"))
+            .isEqualTo("https://companion.trmnl.us:8443/")
+        assertThat(PairingLinkParser.normalizeBaseUrl("https://user:pass@companion.trmnl.us")).isNull()
+        assertThat(PairingLinkParser.normalizeBaseUrl("https://companion.trmnl.us?foo=bar")).isNull()
+        assertThat(PairingLinkParser.normalizeBaseUrl("https://companion.trmnl.us#frag")).isNull()
+        assertThat(PairingLinkParser.normalizeBaseUrl("https://companion.trmnl.us/custom/path")).isNull()
+        assertThat(PairingLinkParser.normalizeBaseUrl("http://companion.trmnl.us", allowHttp = false)).isNull()
+    }
 }
