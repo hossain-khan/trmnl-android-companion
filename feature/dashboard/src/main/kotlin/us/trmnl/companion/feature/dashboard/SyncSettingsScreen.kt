@@ -26,6 +26,8 @@ import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Scaffold
@@ -48,6 +50,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.unit.dp
 import androidx.core.content.ContextCompat
 import androidx.lifecycle.Lifecycle
@@ -83,6 +86,7 @@ import us.trmnl.companion.core.ui.theme.TrmnlTheme
 import java.time.Instant
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
+import us.trmnl.companion.core.ui.R as UiR
 
 /**
  * Dedicated Circuit screen for background sync cadence, battery restriction status,
@@ -116,6 +120,8 @@ data object SyncSettingsScreen : Screen {
         data object ClearHistory : Event
 
         data object OpenAppIntro : Event
+
+        data object OpenAboutApp : Event
 
         data class SelectSyncInterval(
             val minutes: Long,
@@ -177,6 +183,10 @@ class SyncSettingsPresenter(
 
                 SyncSettingsScreen.Event.OpenAppIntro -> {
                     navigator.goTo(OnboardingScreen(isReplay = true))
+                }
+
+                SyncSettingsScreen.Event.OpenAboutApp -> {
+                    navigator.goTo(AboutAppScreen)
                 }
 
                 is SyncSettingsScreen.Event.SelectSyncInterval -> {
@@ -251,6 +261,16 @@ fun SyncSettingsContent(
                     TrmnlBackIconButton(
                         onClick = { state.eventSink(SyncSettingsScreen.Event.NavigateBack) },
                     )
+                },
+                actions = {
+                    IconButton(
+                        onClick = { state.eventSink(SyncSettingsScreen.Event.OpenAboutApp) },
+                    ) {
+                        Icon(
+                            painter = painterResource(UiR.drawable.ic_info),
+                            contentDescription = "About TRMNL Companion",
+                        )
+                    }
                 },
             )
         },

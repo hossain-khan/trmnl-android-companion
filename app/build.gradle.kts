@@ -29,6 +29,17 @@ android {
         versionCode = 5
         versionName = "0.4.0"
 
+        val gitCommitSha =
+            providers
+                .exec {
+                    commandLine("git", "rev-parse", "--short", "HEAD")
+                    isIgnoreExitValue = true
+                }.standardOutput
+                .asText
+                .map { output -> output.trim().ifBlank { "unknown" } }
+                .getOrElse("unknown")
+        buildConfigField("String", "GIT_COMMIT_SHA", "\"$gitCommitSha\"")
+
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
 

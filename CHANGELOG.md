@@ -7,6 +7,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+- Dedicated **About** screen accessible via the info icon in Sync Settings, featuring an interactive animated TRMNL OG e-paper display illustration, version/build/commit metadata, and open-source repository links.
+
 ### Changed
 - Clarified Privacy & Disclosures and Disconnect copy to distinguish stopping local uploads on Android from revoking devices or deleting synced history in the TRMNL portal (#41).
 
