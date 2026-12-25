@@ -84,6 +84,37 @@ Screens automatically switch between Light Mode and Dark Mode based on your GitH
 
 ---
 
+## TRMNL Display Layouts
+
+Example **Combined** mode (Health Connect + Screen Time) layouts rendered on TRMNL OG (1-bit e-paper, 800x480 landscape):
+
+<p align="center">
+  <img alt="TRMNL Full layout" src="project-resources/trmnl-displays/combined-og_png-landscape-full.png" width="760" />
+  <br />
+  <sub><strong>Full</strong> - Steps, sleep &amp; vitals, screen time, 7-day trend, workouts, and category breakdown</sub>
+</p>
+
+<table>
+  <tr>
+    <th align="center">Half Horizontal</th>
+    <th align="center">Half Vertical</th>
+    <th align="center">Quadrant</th>
+  </tr>
+  <tr>
+    <td align="center">
+      <img alt="TRMNL Half Horizontal layout" src="project-resources/trmnl-displays/combined-og_png-landscape-half_horizontal.png" width="320" />
+    </td>
+    <td align="center">
+      <img alt="TRMNL Half Vertical layout" src="project-resources/trmnl-displays/combined-og_png-landscape-half_vertical.png" width="200" />
+    </td>
+    <td align="center">
+      <img alt="TRMNL Quadrant layout" src="project-resources/trmnl-displays/combined-og_png-landscape-quadrant.png" width="240" />
+    </td>
+  </tr>
+</table>
+
+---
+
 ## Get Started
 
 1. Install the **TRMNL Companion** plugin from your TRMNL dashboard (details at [companion.trmnl.us](https://companion.trmnl.us/)).
