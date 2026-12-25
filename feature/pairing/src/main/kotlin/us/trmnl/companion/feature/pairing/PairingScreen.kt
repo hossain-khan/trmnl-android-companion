@@ -20,6 +20,7 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
@@ -296,6 +297,7 @@ fun PairingContent(
 ) {
     val context = LocalContext.current
     val extendedColors = TrmnlTheme.extendedColors
+    var showGatewayInfo by remember { mutableStateOf(false) }
 
     Scaffold(
         modifier = modifier.fillMaxSize(),
@@ -512,6 +514,22 @@ fun PairingContent(
                         value = state.serverUrl,
                         onValueChange = { state.eventSink(PairingScreen.Event.ServerUrlChanged(it)) },
                         label = { Text("Gateway Server URL") },
+                        supportingText = {
+                            val defaultHost =
+                                CompanionDefaults.DEFAULT_BASE_URL
+                                    .removePrefix("https://")
+                                    .removePrefix("http://")
+                                    .trimEnd('/')
+                            Text("Default: $defaultHost - tap info to learn more")
+                        },
+                        trailingIcon = {
+                            IconButton(onClick = { showGatewayInfo = true }) {
+                                Icon(
+                                    painter = painterResource(UiR.drawable.ic_info),
+                                    contentDescription = "About Gateway Server URL",
+                                )
+                            }
+                        },
                         singleLine = true,
                         shape = MaterialTheme.shapes.medium,
                         modifier = Modifier.fillMaxWidth(),
@@ -540,6 +558,18 @@ fun PairingContent(
                 }
             }
         }
+    }
+
+    if (showGatewayInfo) {
+        GatewayInfoBottomSheet(
+            isCustomUrl = state.serverUrl.trim() != CompanionDefaults.DEFAULT_BASE_URL,
+            onResetToDefault = {
+                state.eventSink(
+                    PairingScreen.Event.ServerUrlChanged(CompanionDefaults.DEFAULT_BASE_URL),
+                )
+            },
+            onDismiss = { showGatewayInfo = false },
+        )
     }
 }
 
