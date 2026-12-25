@@ -1,0 +1,38 @@
+# Changelog
+
+All notable changes to this project will be documented in this file.
+
+The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
+and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
+
+## [Unreleased]
+
+## [0.2.0] - 2026-12-24
+
+### Added
+- Swipeable 4-page first-run onboarding experience explaining TRMNL Companion, opt-in data sources, privacy-first local aggregation, and QR pairing (#18).
+- Replayable **View App Intro** entry in Sync Settings while automatically bypassing onboarding for already-paired users (#18).
+- Pure-vector TRMNL OG device frame artwork and proportional Android phone illustration with center punch-hole camera cutout in onboarding, plus refined margin-free SVG asset (#21).
+- **TRMNL Display Layouts** showcase in README featuring Combined mode across Full, Half Horizontal, Half Vertical, and Quadrant e-paper layouts (#16).
+- Codecov coverage badge in README.
+
+### Fixed
+- Adaptive 2-pane landscape layout for `OnboardingScreen` on landscape phones, foldables, and tablets (#20).
+- Onboarding top bar vertical jump on Page 4 when `Skip` disappears, and bumped the TRMNL Companion header glyph (`24.dp`) and wordmark (`titleMedium`) (#22).
+
+## [0.1.0] - 2026-12-24
+
+### Added
+- Privacy-first Android companion app (`ink.trmnl.android.companion`) built with Jetpack Compose (Material 3 Expressive), Circuit UDF, Metro DI, DataStore + Google Tink AEAD, and WorkManager.
+- **Device Pairing**: Google Code Scanner QR pairing (no `CAMERA` permission required), manual 8-character pairing code entry, and one-tap Disconnect.
+- **Health Connect Sync Source**: Opt-in daily wellness summary collection (steps, sleep, resting heart rate, HRV with 24h fallback, active calories, exercise minutes) with strict `4096 B` payload cap and JSON payload preview.
+- **Screen Time Sync Source**: Opt-in daily screen time summary via `UsageStatsManager` (total duration, unlocks, category breakdown without uploading raw package names) with strict `2048 B` payload cap and JSON payload preview.
+- **Sync Settings & Diagnostics**: Dedicated Sync Settings screen with configurable background cadence (`30m`, `1h`, `3h`, `6h`, `12h`), capped 20-entry on-device sync history, conditional background battery restriction warning, and opt-in stale-sync local alerts (`POST_NOTIFICATIONS` requested on toggle) with TRMNL glyph notification icon (#8, #10, #11, #15).
+- **Quick Settings Tile (`TRMNL Sync`)**: One-tap manual sync from the Android Quick Settings shade with TRMNL glyph icon (#8, #12).
+- **Privacy Screen**: Built-in privacy policy and OS permission disclosures.
+- **Payload Deduplication**: Skips redundant uploads when daily summaries have not changed and surfaces clear `"Up to date - no new changes"` feedback.
+- **R8 Release Hardening & Signing**: Minified release builds, cryptographic signature verification in CI, and automated GitHub Release APK/AAB publishing (`trmnl-companion-v<version>`).
+
+[Unreleased]: https://github.com/hossain-khan/trmnl-android-companion/compare/0.2.0...HEAD
+[0.2.0]: https://github.com/hossain-khan/trmnl-android-companion/compare/0.1.0...0.2.0
+[0.1.0]: https://github.com/hossain-khan/trmnl-android-companion/releases/tag/0.1.0
