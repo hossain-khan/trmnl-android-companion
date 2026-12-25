@@ -75,6 +75,7 @@ import us.trmnl.companion.core.sync.StaleSyncNotifier
 import us.trmnl.companion.core.sync.SyncPreferencesRepository
 import us.trmnl.companion.core.sync.SyncScheduler
 import us.trmnl.companion.core.ui.components.TrmnlBackIconButton
+import us.trmnl.companion.core.ui.components.TrmnlChevronRight
 import us.trmnl.companion.core.ui.components.TrmnlPaperCard
 import us.trmnl.companion.core.ui.components.TrmnlStatusBanner
 import us.trmnl.companion.core.ui.components.TrmnlStatusPill
@@ -113,6 +114,8 @@ data object SyncSettingsScreen : Screen {
         data object RefreshBackgroundStatus : Event
 
         data object ClearHistory : Event
+
+        data object OpenAppIntro : Event
 
         data class SelectSyncInterval(
             val minutes: Long,
@@ -170,6 +173,10 @@ class SyncSettingsPresenter(
 
                 SyncSettingsScreen.Event.ClearHistory -> {
                     scope.launch { syncPreferences.clearSyncHistory() }
+                }
+
+                SyncSettingsScreen.Event.OpenAppIntro -> {
+                    navigator.goTo(OnboardingScreen(isReplay = true))
                 }
 
                 is SyncSettingsScreen.Event.SelectSyncInterval -> {
@@ -404,6 +411,34 @@ fun SyncSettingsContent(
                             }
                         },
                     )
+                }
+            }
+
+            TrmnlPaperCard(
+                onClick = { state.eventSink(SyncSettingsScreen.Event.OpenAppIntro) },
+            ) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Column(
+                        modifier = Modifier.weight(1f),
+                        verticalArrangement = Arrangement.spacedBy(2.dp),
+                    ) {
+                        Text(
+                            text = "View App Intro",
+                            style = MaterialTheme.typography.titleMedium,
+                            color = MaterialTheme.colorScheme.onSurface,
+                        )
+                        Text(
+                            text = "Replay the quick overview of TRMNL Companion & privacy.",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    }
+                    Spacer(modifier = Modifier.width(8.dp))
+                    TrmnlChevronRight()
                 }
             }
 
