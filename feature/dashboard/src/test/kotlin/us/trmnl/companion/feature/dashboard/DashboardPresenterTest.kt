@@ -45,7 +45,10 @@ class DashboardPresenterTest {
                 )
 
             presenter.test {
-                val state = awaitItem()
+                var state = awaitItem()
+                if (state.sources.first().status != SourceStatus.Ready) {
+                    state = awaitItem()
+                }
                 assertThat(state.pairingState).isInstanceOf(PairingState.Unpaired::class.java)
                 assertThat(state.sources).hasSize(1)
                 assertThat(state.sources.first().displayName).isEqualTo("Health Connect")
@@ -53,10 +56,12 @@ class DashboardPresenterTest {
 
                 state.eventSink(DashboardScreen.Event.ToggleSourceEnabled(SyncSourceId.HEALTH_CONNECT, true))
                 var updated = awaitItem()
-                if (!updated.sources.first().enabled) {
+                while (!updated.sources.first().enabled || updated.syncMessage == null) {
                     updated = awaitItem()
                 }
                 assertThat(updated.sources.first().enabled).isTrue()
+                assertThat(updated.syncMessage)
+                    .isEqualTo("Health Connect sync enabled - pair a display to start syncing.")
 
                 updated.eventSink(DashboardScreen.Event.OpenPairing)
                 assertThat(navigator.awaitNextScreen()).isEqualTo(PairingScreen())
@@ -66,6 +71,140 @@ class DashboardPresenterTest {
 
                 updated.eventSink(DashboardScreen.Event.TriggerSyncNow)
                 assertThat(scheduler.immediateSyncCount).isEqualTo(1)
+                cancelAndIgnoreRemainingEvents()
+            }
+        }
+
+    @Test
+    fun `toggling on source with permission required redirects to settings without enabling`() =
+        runTest {
+            val navigator = FakeNavigator(DashboardScreen)
+            val syncPrefs = FakeSyncPreferencesRepository()
+            val fakeSource = FakeSyncSource(status = SourceStatus.PermissionRequired)
+
+            val presenter =
+                DashboardPresenter(
+                    navigator = navigator,
+                    credentialStore = FakeCredentialStore(),
+                    syncPreferences = syncPrefs,
+                    syncScheduler = FakeSyncScheduler(),
+                    batteryRestrictionChecker = FakeBatteryRestrictionChecker(),
+                    syncSources = setOf(fakeSource),
+                )
+
+            presenter.test {
+                val state = awaitItem()
+                assertThat(state.sources.first().status).isEqualTo(SourceStatus.PermissionRequired)
+                assertThat(state.sources.first().enabled).isFalse()
+
+                state.eventSink(DashboardScreen.Event.ToggleSourceEnabled(SyncSourceId.HEALTH_CONNECT, true))
+                assertThat(navigator.awaitNextScreen()).isEqualTo(fakeSource.settingsScreen)
+                assertThat(state.sources.first().enabled).isFalse()
+                cancelAndIgnoreRemainingEvents()
+            }
+        }
+
+    @Test
+    fun `toggling off previously enabled source with permission required still disables it`() =
+        runTest {
+            val navigator = FakeNavigator(DashboardScreen)
+            val syncPrefs = FakeSyncPreferencesRepository()
+            syncPrefs.setSourceEnabled(SyncSourceId.HEALTH_CONNECT, true)
+            val fakeSource = FakeSyncSource(status = SourceStatus.PermissionRequired)
+
+            val presenter =
+                DashboardPresenter(
+                    navigator = navigator,
+                    credentialStore = FakeCredentialStore(),
+                    syncPreferences = syncPrefs,
+                    syncScheduler = FakeSyncScheduler(),
+                    batteryRestrictionChecker = FakeBatteryRestrictionChecker(),
+                    syncSources = setOf(fakeSource),
+                )
+
+            presenter.test {
+                var state = awaitItem()
+                while (!state.sources.first().enabled) {
+                    state = awaitItem()
+                }
+                assertThat(state.sources.first().enabled).isTrue()
+
+                state.eventSink(DashboardScreen.Event.ToggleSourceEnabled(SyncSourceId.HEALTH_CONNECT, false))
+                var updated = awaitItem()
+                while (updated.sources.first().enabled || updated.syncMessage == null) {
+                    updated = awaitItem()
+                }
+                assertThat(updated.sources.first().enabled).isFalse()
+                assertThat(updated.syncMessage).isEqualTo("Health Connect sync turned off.")
+                cancelAndIgnoreRemainingEvents()
+            }
+        }
+
+    @Test
+    fun `toggling paired ready and foreground-only sources emits tailored snackbar messages`() =
+        runTest {
+            val navigator = FakeNavigator(DashboardScreen)
+            val credentialStore = FakeCredentialStore()
+            credentialStore.save(
+                PairingCredentials(
+                    deviceId = "dev-1",
+                    ingestToken = "tok-1",
+                    baseUrl = "https://companion.trmnl.us/",
+                    pairedAtEpochMs = 1_000L,
+                ),
+            )
+            val syncPrefs = FakeSyncPreferencesRepository()
+            val readySource =
+                FakeSyncSource(
+                    id = SyncSourceId.SCREEN_TIME,
+                    displayName = "Screen Time",
+                    status = SourceStatus.Ready,
+                )
+            val fgSource =
+                FakeSyncSource(
+                    id = SyncSourceId.HEALTH_CONNECT,
+                    displayName = "Health Connect",
+                    status = SourceStatus.BackgroundPermissionMissing,
+                )
+
+            val presenter =
+                DashboardPresenter(
+                    navigator = navigator,
+                    credentialStore = credentialStore,
+                    syncPreferences = syncPrefs,
+                    syncScheduler = FakeSyncScheduler(),
+                    batteryRestrictionChecker = FakeBatteryRestrictionChecker(),
+                    syncSources = setOf(readySource, fgSource),
+                )
+
+            presenter.test {
+                var state = awaitItem()
+                while (state.pairingState !is PairingState.Paired ||
+                    state.sources.any { it.status == SourceStatus.PermissionRequired }
+                ) {
+                    state = awaitItem()
+                }
+
+                state.eventSink(DashboardScreen.Event.ToggleSourceEnabled(SyncSourceId.SCREEN_TIME, true))
+                var afterReadyOn = awaitItem()
+                if (afterReadyOn.syncMessage == null) {
+                    afterReadyOn = awaitItem()
+                }
+                assertThat(afterReadyOn.syncMessage)
+                    .isEqualTo("Screen Time sync enabled - will sync automatically.")
+
+                afterReadyOn.eventSink(DashboardScreen.Event.ToggleSourceEnabled(SyncSourceId.HEALTH_CONNECT, true))
+                var afterFgOn = awaitItem()
+                if (afterFgOn.syncMessage == afterReadyOn.syncMessage) {
+                    afterFgOn = awaitItem()
+                }
+                assertThat(afterFgOn.syncMessage)
+                    .isEqualTo("Health Connect sync enabled - syncs when app is open.")
+
+                afterFgOn.eventSink(DashboardScreen.Event.DismissSyncMessage)
+                val cleared = awaitItem()
+                assertThat(cleared.syncMessage).isNull()
+                cancelAndIgnoreRemainingEvents()
             }
         }
 
@@ -181,14 +320,16 @@ class DashboardPresenterTest {
         override fun clearNotification() = Unit
     }
 
-    private class FakeSyncSource : SyncSource {
-        override val id: SyncSourceId = SyncSourceId.HEALTH_CONNECT
-        override val displayName: String = "Health Connect"
+    private class FakeSyncSource(
+        override val id: SyncSourceId = SyncSourceId.HEALTH_CONNECT,
+        override val displayName: String = "Health Connect",
+        private val status: SourceStatus = SourceStatus.Ready,
+    ) : SyncSource {
         override val description: String = "Steps & sleep"
         override val defaultIntervalHours: Long = 2L
         override val settingsScreen: Screen = PairingScreen()
 
-        override suspend fun checkStatus(): SourceStatus = SourceStatus.Ready
+        override suspend fun checkStatus(): SourceStatus = status
 
         override suspend fun collectSnapshot(now: Instant): CollectResult = CollectResult.Skipped("fake")
     }

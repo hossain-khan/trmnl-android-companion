@@ -9,9 +9,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 - **Open Source & Auditable** card with GitHub icon and repository link on the Privacy & Disclosures screen.
+- Snackbar confirmation when toggling a data source's sync on or off on the Dashboard (#38).
 
 ### Changed
 - Relicensed repository from MIT to Apache License 2.0 to align with the TRMNL Companion API gateway repository.
+
+### Fixed
+- Tapping the sync toggle on an ungranted data source on the Dashboard now redirects to that source's permission disclosure screen instead of flipping ON while permissions are still needed (#38).
 
 ## [0.3.0] - 2026-12-25
 
