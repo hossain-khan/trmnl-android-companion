@@ -16,6 +16,7 @@ import dev.zacsweers.metro.ContributesTo
 import dev.zacsweers.metro.Provides
 import dev.zacsweers.metro.SingleIn
 import us.trmnl.companion.core.di.ApplicationContext
+import java.io.CharConversionException
 import java.io.IOException
 import java.security.GeneralSecurityException
 import java.security.KeyStore
@@ -61,18 +62,34 @@ object SecurityModule {
      * if the Keystore master key was invalidated or the keyset prefs file was corrupted/truncated.
      *
      * Deletes the Android Keystore alias in addition to the prefs and ciphertext files so Tink
-     * generates a fresh master key instead of retrying with an invalidated alias.
+     * generates a fresh master key instead of retrying with an invalidated alias. Unrelated
+     * transient [IOException]s are rethrown so temporary storage failures do not wipe credentials.
      */
     private fun buildKeysetHandleWithRecovery(context: Context) =
         try {
             buildKeysetHandle(context)
         } catch (e: Exception) {
-            if (e !is GeneralSecurityException && e !is IOException) throw e
+            if (!e.isRecoverableKeysetError()) throw e
             deleteMasterKeyAlias()
             context.deleteSharedPreferences(KEYSET_PREF_FILE)
             context.dataStoreFile(CREDENTIALS_FILE_NAME).delete()
             buildKeysetHandle(context)
         }
+
+    private fun Throwable.isRecoverableKeysetError(): Boolean {
+        var current: Throwable? = this
+        while (current != null) {
+            if (
+                current is GeneralSecurityException ||
+                current is CharConversionException ||
+                current.javaClass.simpleName == "InvalidProtocolBufferException"
+            ) {
+                return true
+            }
+            current = current.cause
+        }
+        return false
+    }
 
     private fun deleteMasterKeyAlias() {
         try {
