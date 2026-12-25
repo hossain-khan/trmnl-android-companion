@@ -7,8 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.5.0] - 2026-12-25
+
 ### Added
-- Dedicated **About** screen accessible via the info icon in Sync Settings, featuring an interactive animated TRMNL OG e-paper display illustration, version/build/commit metadata, and open-source repository links.
+- Dedicated **About** screen accessible via the info icon in Sync Settings, featuring an interactive animated TRMNL OG e-paper display illustration with periodic 1-bit dithered refresh flicker, version/build/commit metadata, and open-source repository links (#47).
 
 ### Changed
 - Clarified Privacy & Disclosures and Disconnect copy to distinguish stopping local uploads on Android from revoking devices or deleting synced history in the TRMNL portal (#41).
@@ -79,7 +81,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **Payload Deduplication**: Skips redundant uploads when daily summaries have not changed and surfaces clear `"Up to date - no new changes"` feedback.
 - **R8 Release Hardening & Signing**: Minified release builds, cryptographic signature verification in CI, and automated GitHub Release APK/AAB publishing (`trmnl-companion-v<version>`).
 
-[Unreleased]: https://github.com/hossain-khan/trmnl-android-companion/compare/0.4.0...HEAD
+[Unreleased]: https://github.com/hossain-khan/trmnl-android-companion/compare/0.5.0...HEAD
+[0.5.0]: https://github.com/hossain-khan/trmnl-android-companion/compare/0.4.0...0.5.0
 [0.4.0]: https://github.com/hossain-khan/trmnl-android-companion/compare/0.3.0...0.4.0
 [0.3.0]: https://github.com/hossain-khan/trmnl-android-companion/compare/0.2.1...0.3.0
 [0.2.1]: https://github.com/hossain-khan/trmnl-android-companion/compare/0.2.0...0.2.1
