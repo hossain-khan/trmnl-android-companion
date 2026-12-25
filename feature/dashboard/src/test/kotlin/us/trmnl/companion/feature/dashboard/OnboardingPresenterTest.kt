@@ -111,6 +111,8 @@ class OnboardingPresenterTest {
 
         override suspend fun clearSyncHistory() = Unit
 
+        override suspend fun resetPairingState() = Unit
+
         override suspend fun setStaleSyncAlertsEnabled(enabled: Boolean) = Unit
 
         override suspend fun setLastManualSyncSummary(summary: String?) = Unit

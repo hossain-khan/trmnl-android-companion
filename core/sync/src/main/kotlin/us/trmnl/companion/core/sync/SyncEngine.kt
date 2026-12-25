@@ -168,8 +168,12 @@ class SyncEngine(
                         }
 
                         is SyncApiResult.Unauthorized -> {
-                            credentialStore.clear()
-                            syncPreferences.clearSyncHistory()
+                            // Atomically clear credentials only if they still match the token that
+                            // triggered this 401 so a delayed response cannot wipe a new pairing.
+                            if (!credentialStore.clearIfMatching(credentials)) {
+                                return SyncRunOutcome.Unpaired
+                            }
+                            syncPreferences.resetPairingState()
                             syncPreferences.setUnpairedReason(apiResult.message)
                             syncScheduler.cancelAll()
                             return SyncRunOutcome.TokenRevoked

@@ -82,4 +82,39 @@ class DataStoreCredentialStoreTest {
 
             assertThat(store.credentials.first()).isNull()
         }
+
+    @Test
+    fun `clearIfMatching clears only when active pairing matches expected`() =
+        runTest {
+            val file = tempFolder.newFile("matching.enc").apply { delete() }
+            val dataStore =
+                DataStoreFactory.create(
+                    serializer = AeadSerializer(aead, PairingCredentialsSerializer),
+                    corruptionHandler = ReplaceFileCorruptionHandler { null },
+                    scope = backgroundScope,
+                    produceFile = { file },
+                )
+            val store = DataStoreCredentialStore(dataStore)
+            val oldPairing =
+                PairingCredentials(
+                    deviceId = "dev-old",
+                    ingestToken = "tc_live_old",
+                    baseUrl = CompanionDefaults.DEFAULT_BASE_URL,
+                    pairedAtEpochMs = 1_000L,
+                )
+            val newPairing =
+                PairingCredentials(
+                    deviceId = "dev-new",
+                    ingestToken = "tc_live_new",
+                    baseUrl = CompanionDefaults.DEFAULT_BASE_URL,
+                    pairedAtEpochMs = 2_000L,
+                )
+
+            store.save(newPairing)
+            assertThat(store.clearIfMatching(oldPairing)).isFalse()
+            assertThat(store.credentials.first()).isEqualTo(newPairing)
+
+            assertThat(store.clearIfMatching(newPairing)).isTrue()
+            assertThat(store.credentials.first()).isNull()
+        }
 }

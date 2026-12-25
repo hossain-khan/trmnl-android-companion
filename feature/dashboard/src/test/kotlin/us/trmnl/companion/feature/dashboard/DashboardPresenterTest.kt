@@ -219,6 +219,14 @@ class DashboardPresenterTest {
         override suspend fun clear() {
             flow.value = null
         }
+
+        override suspend fun clearIfMatching(expected: PairingCredentials): Boolean {
+            if (flow.value == expected) {
+                flow.value = null
+                return true
+            }
+            return false
+        }
     }
 
     private class FakeSyncPreferencesRepository : SyncPreferencesRepository {
@@ -276,6 +284,10 @@ class DashboardPresenterTest {
         }
 
         override suspend fun clearSyncHistory() {
+            history.value = emptyList()
+        }
+
+        override suspend fun resetPairingState() {
             history.value = emptyList()
         }
 

@@ -28,6 +28,20 @@ internal class FakeCredentialStore(
     override suspend fun clear() {
         state.value = null
     }
+
+    override suspend fun clearIfMatching(expected: PairingCredentials): Boolean {
+        val current = state.value
+        if (
+            current != null &&
+            current.deviceId == expected.deviceId &&
+            current.ingestToken == expected.ingestToken &&
+            current.baseUrl == expected.baseUrl
+        ) {
+            state.value = null
+            return true
+        }
+        return false
+    }
 }
 
 internal class FakeSyncPreferencesRepository(
@@ -110,6 +124,12 @@ internal class FakeSyncPreferencesRepository(
     }
 
     override suspend fun clearSyncHistory() {
+        historyFlow.value = emptyList()
+        manualSummaryFlow.value = null
+        failuresFlow.value = emptyMap()
+    }
+
+    override suspend fun resetPairingState() {
         historyFlow.value = emptyList()
         manualSummaryFlow.value = null
         rateLimitedUntilFlow.value = null

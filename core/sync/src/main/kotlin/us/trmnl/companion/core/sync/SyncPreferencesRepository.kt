@@ -62,7 +62,14 @@ interface SyncPreferencesRepository {
 
     suspend fun appendSyncLog(entry: SyncLogEntry)
 
+    /** Clears user-visible sync activity history and failure counters without resetting pairing dedup/cooldown state. */
     suspend fun clearSyncHistory()
+
+    /**
+     * Resets all pairing-scoped sync state (history, manual summary, per-source hashes/timestamps/errors,
+     * and shared 429 cooldown) when disconnecting, re-pairing, or handling token revocation.
+     */
+    suspend fun resetPairingState()
 
     suspend fun setStaleSyncAlertsEnabled(enabled: Boolean)
 
@@ -214,6 +221,16 @@ internal class DataStoreSyncPreferencesRepository(
     }
 
     override suspend fun clearSyncHistory() {
+        dataStore.edit { prefs ->
+            prefs.remove(syncHistoryKey)
+            prefs.remove(lastManualSyncSummaryKey)
+            SyncSourceId.entries.forEach { id ->
+                prefs.remove(consecutiveFailuresKey(id))
+            }
+        }
+    }
+
+    override suspend fun resetPairingState() {
         dataStore.edit { prefs ->
             prefs.remove(syncHistoryKey)
             prefs.remove(lastManualSyncSummaryKey)

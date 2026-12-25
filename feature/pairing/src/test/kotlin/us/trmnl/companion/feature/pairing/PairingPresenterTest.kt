@@ -243,6 +243,14 @@ class PairingPresenterTest {
         override suspend fun clear() {
             state.value = null
         }
+
+        override suspend fun clearIfMatching(expected: PairingCredentials): Boolean {
+            if (state.value == expected) {
+                state.value = null
+                return true
+            }
+            return false
+        }
     }
 
     private class FakeSyncPreferencesRepository : SyncPreferencesRepository {
@@ -293,6 +301,10 @@ class PairingPresenterTest {
         }
 
         override suspend fun clearSyncHistory() {
+            history.value = emptyList()
+        }
+
+        override suspend fun resetPairingState() {
             history.value = emptyList()
         }
 

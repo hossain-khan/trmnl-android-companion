@@ -53,12 +53,20 @@ class DataStoreSyncPreferencesRepositoryTest {
             repo.setRateLimitedUntilEpochMs(123_456L)
             assertThat(repo.rateLimitedUntilEpochMs.first()).isEqualTo(123_456L)
 
+            // User-initiated Clear History preserves dedup hash, last sync time, and 429 cooldown.
             repo.clearSyncHistory()
-            val afterClear = repo.observeAllMetadata().first()[SyncSourceId.HEALTH_CONNECT]
-            assertThat(afterClear?.enabled).isTrue()
-            assertThat(afterClear?.lastSyncEpochMs).isNull()
-            assertThat(afterClear?.lastContentHash).isNull()
-            assertThat(afterClear?.lastError).isNull()
+            val afterHistoryClear = repo.observeAllMetadata().first()[SyncSourceId.HEALTH_CONNECT]
+            assertThat(afterHistoryClear?.lastSyncEpochMs).isEqualTo(99_000L)
+            assertThat(afterHistoryClear?.lastContentHash).isEqualTo("abc123")
+            assertThat(repo.rateLimitedUntilEpochMs.first()).isEqualTo(123_456L)
+
+            // Pairing reset clears dedup hash, last sync time, errors, and 429 cooldown.
+            repo.resetPairingState()
+            val afterReset = repo.observeAllMetadata().first()[SyncSourceId.HEALTH_CONNECT]
+            assertThat(afterReset?.enabled).isTrue()
+            assertThat(afterReset?.lastSyncEpochMs).isNull()
+            assertThat(afterReset?.lastContentHash).isNull()
+            assertThat(afterReset?.lastError).isNull()
             assertThat(repo.rateLimitedUntilEpochMs.first()).isNull()
             assertThat(repo.hasCompletedOnboarding.first()).isTrue()
         }

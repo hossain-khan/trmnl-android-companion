@@ -271,7 +271,7 @@ class SyncEngineTest {
         }
 
     @Test
-    fun `clearSyncHistory resets dedup hashes so first background upload on a new pairing is not skipped`() =
+    fun `resetPairingState resets dedup hashes so first background upload on a new pairing is not skipped`() =
         runTest {
             val payload = """{"schemaVersion":1,"date":"2026-12-23"}"""
             val hash = ContentHasher.sha256Hex(payload)
@@ -291,8 +291,8 @@ class SyncEngineTest {
                 .isEqualTo(SyncRunOutcome.Completed(syncedCount = 1, skippedCount = 0, nextRecommendedSyncMinutes = 60))
             assertThat(api.syncCalls).isEqualTo(1)
 
-            // Re-pairing clears pairing-scoped sync history & dedup hashes.
-            prefs.clearSyncHistory()
+            // Re-pairing resets pairing-scoped sync state & dedup hashes.
+            prefs.resetPairingState()
 
             // Identical payload must upload on the new pairing instead of being skipped as UNCHANGED.
             assertThat(engine.runSync(isManual = false, now = Instant.ofEpochMilli(6_000L)))

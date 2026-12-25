@@ -15,6 +15,12 @@ interface CredentialStore {
     suspend fun save(credentials: PairingCredentials)
 
     suspend fun clear()
+
+    /**
+     * Atomically clears credentials only if the currently stored pairing still matches [expected].
+     * Returns `true` if cleared, or `false` if credentials were already cleared or replaced.
+     */
+    suspend fun clearIfMatching(expected: PairingCredentials): Boolean
 }
 
 internal class DataStoreCredentialStore(
@@ -28,5 +34,24 @@ internal class DataStoreCredentialStore(
 
     override suspend fun clear() {
         dataStore.updateData { null }
+    }
+
+    override suspend fun clearIfMatching(expected: PairingCredentials): Boolean {
+        var cleared = false
+        dataStore.updateData { current ->
+            if (
+                current != null &&
+                current.deviceId == expected.deviceId &&
+                current.ingestToken == expected.ingestToken &&
+                current.baseUrl == expected.baseUrl
+            ) {
+                cleared = true
+                null
+            } else {
+                cleared = false
+                current
+            }
+        }
+        return cleared
     }
 }
