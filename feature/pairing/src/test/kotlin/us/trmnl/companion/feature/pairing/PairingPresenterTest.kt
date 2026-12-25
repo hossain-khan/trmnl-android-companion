@@ -153,11 +153,13 @@ class PairingPresenterTest {
         private val history = MutableStateFlow<List<SyncLogEntry>>(emptyList())
         private val alerts = MutableStateFlow(false)
         private val manualSummary = MutableStateFlow<String?>(null)
+        private val onboardingCompleted = MutableStateFlow(false)
         override val unpairedReason: Flow<String?> = reason
         override val syncIntervalMinutes: Flow<Long> = interval
         override val syncHistory: Flow<List<SyncLogEntry>> = history
         override val staleSyncAlertsEnabled: Flow<Boolean> = alerts
         override val lastManualSyncSummary: Flow<String?> = manualSummary
+        override val hasCompletedOnboarding: Flow<Boolean> = onboardingCompleted
 
         override fun observeAllMetadata(): Flow<Map<SyncSourceId, SourceSyncMetadata>> = MutableStateFlow(emptyMap())
 
@@ -201,6 +203,10 @@ class PairingPresenterTest {
 
         override suspend fun setLastManualSyncSummary(summary: String?) {
             manualSummary.value = summary
+        }
+
+        override suspend fun setOnboardingCompleted(completed: Boolean) {
+            onboardingCompleted.value = completed
         }
     }
 

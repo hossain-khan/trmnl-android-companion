@@ -38,6 +38,7 @@ internal class FakeSyncPreferencesRepository(
     private val historyFlow = MutableStateFlow<List<SyncLogEntry>>(emptyList())
     private val alertsEnabledFlow = MutableStateFlow(false)
     private val manualSummaryFlow = MutableStateFlow<String?>(null)
+    private val onboardingCompletedFlow = MutableStateFlow(false)
     private val failuresFlow = MutableStateFlow<Map<SyncSourceId, Int>>(emptyMap())
     private val metaFlow =
         MutableStateFlow(
@@ -51,6 +52,7 @@ internal class FakeSyncPreferencesRepository(
     override val syncHistory: Flow<List<SyncLogEntry>> = historyFlow
     override val staleSyncAlertsEnabled: Flow<Boolean> = alertsEnabledFlow
     override val lastManualSyncSummary: Flow<String?> = manualSummaryFlow
+    override val hasCompletedOnboarding: Flow<Boolean> = onboardingCompletedFlow
 
     override fun observeAllMetadata(): Flow<Map<SyncSourceId, SourceSyncMetadata>> = metaFlow
 
@@ -117,6 +119,10 @@ internal class FakeSyncPreferencesRepository(
 
     override suspend fun setLastManualSyncSummary(summary: String?) {
         manualSummaryFlow.value = summary
+    }
+
+    override suspend fun setOnboardingCompleted(completed: Boolean) {
+        onboardingCompletedFlow.value = completed
     }
 }
 

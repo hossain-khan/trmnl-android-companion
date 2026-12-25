@@ -10,6 +10,7 @@ import androidx.compose.animation.ExperimentalSharedTransitionApi
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
@@ -19,26 +20,34 @@ import com.slack.circuit.foundation.NavigableCircuitContent
 import com.slack.circuit.foundation.navstack.rememberSaveableNavStack
 import com.slack.circuit.foundation.rememberCircuitNavigator
 import com.slack.circuit.overlay.ContentWithOverlays
+import com.slack.circuit.runtime.screen.Screen
 import com.slack.circuit.sharedelements.SharedElementTransitionLayout
 import com.slack.circuitx.gesturenavigation.GestureNavigationDecorationFactory
 import dev.zacsweers.metro.AppScope
 import dev.zacsweers.metro.ContributesIntoMap
 import dev.zacsweers.metro.binding
 import dev.zacsweers.metrox.android.ActivityKey
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.firstOrNull
 import us.trmnl.companion.core.model.PairingLinkParser
+import us.trmnl.companion.core.security.CredentialStore
+import us.trmnl.companion.core.sync.SyncPreferencesRepository
 import us.trmnl.companion.core.ui.theme.TRMNLCompanionAppTheme
 import us.trmnl.companion.feature.dashboard.DashboardScreen
+import us.trmnl.companion.feature.dashboard.OnboardingScreen
 import us.trmnl.companion.feature.pairing.PairingScreen
 import us.trmnl.companion.feature.privacy.PrivacyPolicyScreen
 
 /**
- * Single-activity host for the Circuit nav stack, handling pairing deep links and Health Connect
- * permission rationale intents.
+ * Single-activity host for the Circuit nav stack, handling first-run onboarding,
+ * pairing deep links, and Health Connect permission rationale intents.
  */
 @ActivityKey
 @ContributesIntoMap(AppScope::class, binding = binding<Activity>())
 class MainActivity(
     private val circuit: Circuit,
+    private val credentialStore: CredentialStore,
+    private val syncPreferences: SyncPreferencesRepository,
 ) : ComponentActivity() {
     @OptIn(ExperimentalSharedTransitionApi::class)
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -59,8 +68,19 @@ class MainActivity(
 
         setContent {
             TRMNLCompanionAppTheme {
+                val initialRoot by produceState<Screen?>(initialValue = null) {
+                    val bypassOnboarding =
+                        openPrivacyFromSystem ||
+                            deepLinkPairing != null ||
+                            syncPreferences.hasCompletedOnboarding.first() ||
+                            credentialStore.credentials.firstOrNull() != null
+                    value = if (bypassOnboarding) DashboardScreen else OnboardingScreen(isReplay = false)
+                }
+
+                val rootScreen = initialRoot ?: return@TRMNLCompanionAppTheme
+
                 CircuitCompositionLocals(circuit) {
-                    val navStack = rememberSaveableNavStack(root = DashboardScreen)
+                    val navStack = rememberSaveableNavStack(root = rootScreen)
                     val navigator = rememberCircuitNavigator(navStack)
                     var handledLaunchIntent by rememberSaveable { mutableStateOf(false) }
 

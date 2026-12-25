@@ -45,5 +45,9 @@ class DataStoreSyncPreferencesRepositoryTest {
 
             repo.setUnpairedReason(null)
             assertThat(repo.unpairedReason.first()).isNull()
+
+            assertThat(repo.hasCompletedOnboarding.first()).isFalse()
+            repo.setOnboardingCompleted(true)
+            assertThat(repo.hasCompletedOnboarding.first()).isTrue()
         }
 }

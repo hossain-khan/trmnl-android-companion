@@ -33,6 +33,7 @@ interface SyncPreferencesRepository {
     val syncHistory: Flow<List<SyncLogEntry>>
     val staleSyncAlertsEnabled: Flow<Boolean>
     val lastManualSyncSummary: Flow<String?>
+    val hasCompletedOnboarding: Flow<Boolean>
 
     fun observeAllMetadata(): Flow<Map<SyncSourceId, SourceSyncMetadata>>
 
@@ -65,6 +66,8 @@ interface SyncPreferencesRepository {
     suspend fun setStaleSyncAlertsEnabled(enabled: Boolean)
 
     suspend fun setLastManualSyncSummary(summary: String?)
+
+    suspend fun setOnboardingCompleted(completed: Boolean)
 
     companion object {
         const val MAX_SYNC_HISTORY_ENTRIES = 20
@@ -100,6 +103,7 @@ internal class DataStoreSyncPreferencesRepository(
     private val syncHistoryKey = stringPreferencesKey("sync_history_json")
     private val staleSyncAlertsEnabledKey = booleanPreferencesKey("stale_sync_alerts_enabled")
     private val lastManualSyncSummaryKey = stringPreferencesKey("last_manual_sync_summary")
+    private val hasCompletedOnboardingKey = booleanPreferencesKey("has_completed_onboarding")
 
     override val unpairedReason: Flow<String?> =
         dataStore.data.map { prefs -> prefs[unpairedReasonKey] }
@@ -118,6 +122,9 @@ internal class DataStoreSyncPreferencesRepository(
 
     override val lastManualSyncSummary: Flow<String?> =
         dataStore.data.map { prefs -> prefs[lastManualSyncSummaryKey] }
+
+    override val hasCompletedOnboarding: Flow<Boolean> =
+        dataStore.data.map { prefs -> prefs[hasCompletedOnboardingKey] ?: false }
 
     override fun observeAllMetadata(): Flow<Map<SyncSourceId, SourceSyncMetadata>> =
         dataStore.data.map { prefs ->
@@ -218,6 +225,12 @@ internal class DataStoreSyncPreferencesRepository(
             } else {
                 prefs[lastManualSyncSummaryKey] = summary
             }
+        }
+    }
+
+    override suspend fun setOnboardingCompleted(completed: Boolean) {
+        dataStore.edit { prefs ->
+            prefs[hasCompletedOnboardingKey] = completed
         }
     }
 
