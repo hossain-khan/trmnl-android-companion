@@ -7,14 +7,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.3.0] - 2026-12-25
+
 ### Added
-- Hyperlinked "plugin settings" on the Pair TRMNL Display screen to `https://trmnl.com/plugins` so users can open TRMNL plugin settings directly from their phone.
-- Info icon on the Gateway Server URL field and an **About Gateway Server** bottom sheet with a data-flow diagram and future self-hosting note (#27).
-- One-tap **Paste** button, uppercase character keyboard, and IME Done submission on the 8-character pairing code field, plus flush-left alignment and chevron on the gateway URL toggle.
+- Hyperlinked "plugin settings" on the Pair TRMNL Display screen to `https://trmnl.com/plugins` so users can open TRMNL plugin settings directly from their phone (#28).
+- Info icon on the Gateway Server URL field and an **About Gateway Server** bottom sheet with a 3-node data-flow diagram and future self-hosting note (#27, #29).
+- One-tap **Paste** button, uppercase character keyboard, and IME Done submission on the 8-character pairing code field, plus animated expand/collapse with a flush-left chevron toggle for the gateway URL (#31).
 
 ### Changed
-- Updated default Gateway Server URL from `https://wellbeing.trmnl.us/` to `https://companion.trmnl.us/`.
-- Upgraded the Dashboard display illustration (`TrmnlDisplayIllustration`) to use the iconic pure-vector TRMNL OG e-paper frame with a miniature sparkline.
+- Updated default Gateway Server URL from `https://wellbeing.trmnl.us/` to `https://companion.trmnl.us/` (#30).
+- Upgraded the Dashboard display illustration (`TrmnlDisplayIllustration`) to use the iconic pure-vector TRMNL OG e-paper frame with a miniature sparkline (#32).
 
 ## [0.2.1] - 2026-12-24
 
@@ -47,7 +49,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **Payload Deduplication**: Skips redundant uploads when daily summaries have not changed and surfaces clear `"Up to date - no new changes"` feedback.
 - **R8 Release Hardening & Signing**: Minified release builds, cryptographic signature verification in CI, and automated GitHub Release APK/AAB publishing (`trmnl-companion-v<version>`).
 
-[Unreleased]: https://github.com/hossain-khan/trmnl-android-companion/compare/0.2.1...HEAD
+[Unreleased]: https://github.com/hossain-khan/trmnl-android-companion/compare/0.3.0...HEAD
+[0.3.0]: https://github.com/hossain-khan/trmnl-android-companion/compare/0.2.1...0.3.0
 [0.2.1]: https://github.com/hossain-khan/trmnl-android-companion/compare/0.2.0...0.2.1
 [0.2.0]: https://github.com/hossain-khan/trmnl-android-companion/compare/0.1.0...0.2.0
 [0.1.0]: https://github.com/hossain-khan/trmnl-android-companion/releases/tag/0.1.0
