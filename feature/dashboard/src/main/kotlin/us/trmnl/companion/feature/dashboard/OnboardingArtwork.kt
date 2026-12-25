@@ -22,6 +22,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Icon
@@ -61,6 +62,7 @@ import us.trmnl.companion.core.ui.R as UiR
 internal fun PhoneToDisplayArtwork(
     pageOffsetProvider: () -> Float,
     modifier: Modifier = Modifier,
+    compact: Boolean = false,
 ) {
     val primary = MaterialTheme.colorScheme.primary
     val onSurface = MaterialTheme.colorScheme.onSurface
@@ -83,7 +85,11 @@ internal fun PhoneToDisplayArtwork(
     )
 
     Box(
-        modifier = modifier.size(width = 300.dp, height = 220.dp),
+        modifier =
+            modifier.size(
+                width = if (compact) 256.dp else 300.dp,
+                height = if (compact) 184.dp else 220.dp,
+            ),
         contentAlignment = Alignment.Center,
     ) {
         Canvas(
@@ -257,13 +263,17 @@ internal fun PhoneToDisplayArtwork(
 internal fun SummariesArtwork(
     pageOffsetProvider: () -> Float,
     modifier: Modifier = Modifier,
+    compact: Boolean = false,
 ) {
     val extendedColors = TrmnlTheme.extendedColors
 
     Column(
-        modifier = modifier.fillMaxWidth(),
+        modifier =
+            modifier
+                .fillMaxWidth()
+                .widthIn(max = 340.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.spacedBy(12.dp),
+        verticalArrangement = Arrangement.spacedBy(if (compact) 8.dp else 12.dp),
     ) {
         Row(
             modifier =
@@ -282,6 +292,7 @@ internal fun SummariesArtwork(
                 plateColor = extendedColors.sectionRose,
                 label = "Health Connect",
                 value = "8,420 steps",
+                compact = compact,
                 modifier =
                     Modifier
                         .weight(1f)
@@ -292,6 +303,7 @@ internal fun SummariesArtwork(
                 plateColor = extendedColors.sectionLavender,
                 label = "Screen Time",
                 value = "2h 22m",
+                compact = compact,
                 modifier =
                     Modifier
                         .weight(1f)
@@ -312,7 +324,11 @@ internal fun SummariesArtwork(
             border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
         ) {
             Row(
-                modifier = Modifier.padding(horizontal = 16.dp, vertical = 10.dp),
+                modifier =
+                    Modifier.padding(
+                        horizontal = if (compact) 12.dp else 16.dp,
+                        vertical = if (compact) 7.dp else 10.dp,
+                    ),
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(10.dp),
             ) {
@@ -341,6 +357,7 @@ private fun ArtworkMetricChip(
     plateColor: Color,
     label: String,
     value: String,
+    compact: Boolean,
     modifier: Modifier = Modifier,
 ) {
     Surface(
@@ -350,14 +367,14 @@ private fun ArtworkMetricChip(
         border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
     ) {
         Column(
-            modifier = Modifier.padding(14.dp),
-            verticalArrangement = Arrangement.spacedBy(6.dp),
+            modifier = Modifier.padding(if (compact) 10.dp else 14.dp),
+            verticalArrangement = Arrangement.spacedBy(if (compact) 4.dp else 6.dp),
         ) {
             TrmnlSectionIconPlate(
                 containerColor = plateColor,
                 iconRes = iconRes,
-                size = 36.dp,
-                iconSize = 18.dp,
+                size = if (compact) 30.dp else 36.dp,
+                iconSize = if (compact) 15.dp else 18.dp,
             )
             Text(
                 text = label,
@@ -369,7 +386,7 @@ private fun ArtworkMetricChip(
             Text(
                 text = value,
                 style =
-                    MaterialTheme.typography.titleMedium.copy(
+                    (if (compact) MaterialTheme.typography.titleSmall else MaterialTheme.typography.titleMedium).copy(
                         fontFeatureSettings = "tnum",
                         fontWeight = FontWeight.SemiBold,
                     ),
@@ -388,6 +405,7 @@ private fun ArtworkMetricChip(
 internal fun PrivacyShieldArtwork(
     pageOffsetProvider: () -> Float,
     modifier: Modifier = Modifier,
+    compact: Boolean = false,
 ) {
     val extendedColors = TrmnlTheme.extendedColors
     val ringColor = MaterialTheme.colorScheme.primary
@@ -406,12 +424,12 @@ internal fun PrivacyShieldArtwork(
     Column(
         modifier = modifier.fillMaxWidth(),
         horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.spacedBy(18.dp),
+        verticalArrangement = Arrangement.spacedBy(if (compact) 12.dp else 18.dp),
     ) {
         Box(
             modifier =
                 Modifier
-                    .size(136.dp)
+                    .size(if (compact) 104.dp else 136.dp)
                     .graphicsLayer {
                         val offset = pageOffsetProvider().coerceIn(-1f, 1f)
                         translationX = -offset * 24f
@@ -433,14 +451,14 @@ internal fun PrivacyShieldArtwork(
                 shape = CircleShape,
                 color = MaterialTheme.colorScheme.surface,
                 border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
-                modifier = Modifier.size(72.dp),
+                modifier = Modifier.size(if (compact) 58.dp else 72.dp),
             ) {
                 Box(contentAlignment = Alignment.Center) {
                     Icon(
                         painter = painterResource(UiR.drawable.ic_verified_user_24dp),
                         contentDescription = null,
                         tint = MaterialTheme.colorScheme.primary,
-                        modifier = Modifier.size(34.dp),
+                        modifier = Modifier.size(if (compact) 28.dp else 34.dp),
                     )
                 }
             }
@@ -454,7 +472,7 @@ internal fun PrivacyShieldArtwork(
                         val offset = pageOffsetProvider().coerceIn(-1f, 1f)
                         translationX = -offset * 52f
                     },
-            horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally),
+            horizontalArrangement = Arrangement.spacedBy(if (compact) 6.dp else 8.dp, Alignment.CenterHorizontally),
         ) {
             TrmnlStatusPill(text = "Zero ads", colors = extendedColors.success)
             TrmnlStatusPill(text = "No app names", colors = extendedColors.info)
@@ -470,6 +488,7 @@ internal fun PrivacyShieldArtwork(
 internal fun PairReadyArtwork(
     pageOffsetProvider: () -> Float,
     modifier: Modifier = Modifier,
+    compact: Boolean = false,
 ) {
     val extendedColors = TrmnlTheme.extendedColors
     val primary = MaterialTheme.colorScheme.primary
@@ -478,6 +497,7 @@ internal fun PairReadyArtwork(
         modifier =
             modifier
                 .fillMaxWidth()
+                .widthIn(max = 340.dp)
                 .height(IntrinsicSize.Min)
                 .graphicsLayer {
                     val offset = pageOffsetProvider().coerceIn(-1f, 1f)
@@ -498,15 +518,19 @@ internal fun PairReadyArtwork(
             border = BorderStroke(1.5.dp, primary.copy(alpha = 0.45f)),
         ) {
             Column(
-                modifier = Modifier.padding(vertical = 20.dp, horizontal = 14.dp),
+                modifier =
+                    Modifier.padding(
+                        vertical = if (compact) 14.dp else 20.dp,
+                        horizontal = if (compact) 10.dp else 14.dp,
+                    ),
                 horizontalAlignment = Alignment.CenterHorizontally,
-                verticalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterVertically),
+                verticalArrangement = Arrangement.spacedBy(if (compact) 6.dp else 8.dp, Alignment.CenterVertically),
             ) {
                 Icon(
                     painter = painterResource(UiR.drawable.ic_qr_code),
                     contentDescription = null,
                     tint = primary,
-                    modifier = Modifier.size(40.dp),
+                    modifier = Modifier.size(if (compact) 32.dp else 40.dp),
                 )
                 Text(
                     text = "Scan QR",
@@ -535,15 +559,19 @@ internal fun PairReadyArtwork(
             border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
         ) {
             Column(
-                modifier = Modifier.padding(vertical = 20.dp, horizontal = 14.dp),
+                modifier =
+                    Modifier.padding(
+                        vertical = if (compact) 14.dp else 20.dp,
+                        horizontal = if (compact) 10.dp else 14.dp,
+                    ),
                 horizontalAlignment = Alignment.CenterHorizontally,
-                verticalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterVertically),
+                verticalArrangement = Arrangement.spacedBy(if (compact) 6.dp else 8.dp, Alignment.CenterVertically),
             ) {
                 Icon(
                     painter = painterResource(UiR.drawable.ic_trmnl_glyph),
                     contentDescription = null,
                     tint = MaterialTheme.colorScheme.onSurface,
-                    modifier = Modifier.size(38.dp),
+                    modifier = Modifier.size(if (compact) 30.dp else 38.dp),
                 )
                 TrmnlStatusPill(
                     text = "Connected",
