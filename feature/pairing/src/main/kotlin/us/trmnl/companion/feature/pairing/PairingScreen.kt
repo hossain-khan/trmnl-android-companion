@@ -444,6 +444,14 @@ fun PairingContent(
                     ) {
                         Text("Disconnect This Device")
                     }
+                    Spacer(modifier = Modifier.height(8.dp))
+                    Text(
+                        text =
+                            "Removes credentials from this phone and stops syncing. " +
+                                "To revoke the device or delete synced history immediately, manage it in the TRMNL portal.",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
                 }
             }
 

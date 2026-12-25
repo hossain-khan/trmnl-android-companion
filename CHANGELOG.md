@@ -7,6 +7,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+- Clarified Privacy & Disclosures and Disconnect copy to distinguish stopping local uploads on Android from revoking devices or deleting synced history in the TRMNL portal (#41).
+
 ### Fixed
 - Guarded `SyncEngine` against stale/delayed HTTP 401 or in-flight responses wiping or polluting newly saved pairing credentials (#42).
 - Stopped remaining sync sources immediately on shared-quota HTTP 429, persisted the `Retry-After` cooldown window, and scheduled delayed WorkManager retries honoring `Retry-After` (#42).
