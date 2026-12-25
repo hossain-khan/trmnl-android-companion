@@ -2,7 +2,6 @@ package us.trmnl.companion.core.sync
 
 import android.app.ActivityManager
 import android.content.Context
-import android.os.Build
 import dev.zacsweers.metro.AppScope
 import dev.zacsweers.metro.ContributesBinding
 import dev.zacsweers.metro.SingleIn
@@ -24,10 +23,7 @@ internal class AndroidBatteryRestrictionChecker(
     @ApplicationContext private val context: Context,
 ) : BatteryRestrictionChecker {
     override fun isBackgroundRestricted(): Boolean {
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
-            val activityManager = context.getSystemService(ActivityManager::class.java)
-            return activityManager?.isBackgroundRestricted == true
-        }
-        return false
+        val activityManager = context.getSystemService(ActivityManager::class.java)
+        return activityManager?.isBackgroundRestricted == true
     }
 }
