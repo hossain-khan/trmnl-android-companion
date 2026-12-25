@@ -160,6 +160,7 @@ class DashboardPresenter(
         val lastManualSummary by syncPreferences.lastManualSyncSummary.collectAsState(initial = null)
         val isSyncing by syncScheduler.observeManualSyncRunning().collectAsState(initial = false)
         var refreshTrigger by remember { mutableIntStateOf(0) }
+        var toggleFeedbackMessage by remember { mutableStateOf<String?>(null) }
         var isBackgroundRestricted by remember {
             mutableStateOf(batteryRestrictionChecker.isBackgroundRestricted())
         }
@@ -213,7 +214,7 @@ class DashboardPresenter(
             pairingState = pairingState,
             unpairedReason = unpairedReason,
             isSyncing = isSyncing,
-            syncMessage = lastManualSummary,
+            syncMessage = toggleFeedbackMessage ?: lastManualSummary,
             syncIntervalMinutes = syncIntervalMinutes,
             isBackgroundRestricted = isBackgroundRestricted,
             sources = sourceItems,
@@ -232,11 +233,13 @@ class DashboardPresenter(
                 }
 
                 DashboardScreen.Event.TriggerSyncNow -> {
+                    toggleFeedbackMessage = null
                     scope.launch { syncPreferences.setLastManualSyncSummary(null) }
                     syncScheduler.triggerImmediateSync()
                 }
 
                 DashboardScreen.Event.DismissSyncMessage -> {
+                    toggleFeedbackMessage = null
                     scope.launch { syncPreferences.setLastManualSyncSummary(null) }
                 }
 
@@ -245,8 +248,39 @@ class DashboardPresenter(
                 }
 
                 is DashboardScreen.Event.ToggleSourceEnabled -> {
-                    scope.launch {
-                        syncPreferences.setSourceEnabled(event.sourceId, event.enabled)
+                    val sourceItem = sourceItems.firstOrNull { it.id == event.sourceId }
+                    val needsPermission =
+                        sourceItem != null &&
+                            (
+                                sourceItem.status == SourceStatus.PermissionRequired ||
+                                    sourceItem.status is SourceStatus.Unavailable
+                            )
+                    if (event.enabled && needsPermission) {
+                        navigator.goTo(sourceItem.settingsScreen)
+                    } else {
+                        scope.launch {
+                            syncPreferences.setSourceEnabled(event.sourceId, event.enabled)
+                        }
+                        if (sourceItem != null) {
+                            toggleFeedbackMessage =
+                                if (event.enabled) {
+                                    when {
+                                        pairingState !is PairingState.Paired -> {
+                                            "${sourceItem.displayName} sync enabled - pair a display to start syncing."
+                                        }
+
+                                        sourceItem.status == SourceStatus.BackgroundPermissionMissing -> {
+                                            "${sourceItem.displayName} sync enabled - syncs when app is open."
+                                        }
+
+                                        else -> {
+                                            "${sourceItem.displayName} sync enabled - will sync automatically."
+                                        }
+                                    }
+                                } else {
+                                    "${sourceItem.displayName} sync turned off."
+                                }
+                        }
                     }
                 }
 
