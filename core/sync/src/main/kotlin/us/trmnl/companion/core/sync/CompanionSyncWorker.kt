@@ -20,6 +20,7 @@ class CompanionSyncWorker(
     @Assisted params: WorkerParameters,
     private val syncEngine: SyncEngine,
     private val staleSyncNotifier: StaleSyncNotifier,
+    private val syncScheduler: SyncScheduler,
 ) : CoroutineWorker(context, params) {
     override suspend fun doWork(): Result {
         val isManual = inputData.getBoolean(KEY_IS_MANUAL, false)
@@ -30,12 +31,23 @@ class CompanionSyncWorker(
             staleSyncNotifier.evaluateAndNotify()
         }
         return when (outcome) {
-            is SyncRunOutcome.Retry -> Result.retry()
+            is SyncRunOutcome.Retry -> {
+                val delaySeconds = outcome.retryAfterSeconds
+                if (delaySeconds != null && delaySeconds > 0L) {
+                    // Honor the server's Retry-After interval instead of WorkManager's fixed 5-minute backoff.
+                    syncScheduler.scheduleDelayedRetry(delaySeconds = delaySeconds, isManual = isManual)
+                    Result.success()
+                } else {
+                    Result.retry()
+                }
+            }
 
             is SyncRunOutcome.Completed,
             SyncRunOutcome.Unpaired,
             SyncRunOutcome.TokenRevoked,
-            -> Result.success()
+            -> {
+                Result.success()
+            }
         }
     }
 

@@ -81,6 +81,7 @@ class OnboardingPresenterTest {
         override val staleSyncAlertsEnabled: Flow<Boolean> = MutableStateFlow(false)
         override val lastManualSyncSummary: Flow<String?> = MutableStateFlow(null)
         override val hasCompletedOnboarding: Flow<Boolean> = completed
+        override val rateLimitedUntilEpochMs: Flow<Long?> = MutableStateFlow(null)
 
         override fun observeAllMetadata(): Flow<Map<SyncSourceId, SourceSyncMetadata>> = MutableStateFlow(emptyMap())
 
@@ -117,5 +118,7 @@ class OnboardingPresenterTest {
         override suspend fun setOnboardingCompleted(completed: Boolean) {
             this.completed.value = completed
         }
+
+        override suspend fun setRateLimitedUntilEpochMs(epochMs: Long?) = Unit
     }
 }

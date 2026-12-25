@@ -193,7 +193,9 @@ class PairingPresenter(
                 when (val result = apiClient.pair(normalizedUrl, normalizedCode, deviceName)) {
                     is PairApiResult.Success -> {
                         syncScheduler.cancelAll()
-                        syncPreferences.clearSyncHistory()
+                        // Save new credentials before clearing pairing-scoped sync state so any
+                        // in-flight sync using the previous token fails its pairing check and
+                        // cannot write stale hashes or history back after clearSyncHistory().
                         credentialStore.save(
                             PairingCredentials(
                                 deviceId = result.deviceId,
@@ -202,6 +204,7 @@ class PairingPresenter(
                                 pairedAtEpochMs = System.currentTimeMillis(),
                             ),
                         )
+                        syncPreferences.clearSyncHistory()
                         syncPreferences.setUnpairedReason(null)
                         syncScheduler.schedulePeriodicSync()
                         isSubmitting = false

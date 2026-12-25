@@ -236,6 +236,7 @@ class DashboardPresenterTest {
         override val staleSyncAlertsEnabled: Flow<Boolean> = alerts
         override val lastManualSyncSummary: Flow<String?> = manualSummary
         override val hasCompletedOnboarding: Flow<Boolean> = onboardingCompleted
+        override val rateLimitedUntilEpochMs: Flow<Long?> = MutableStateFlow(null)
 
         override fun observeAllMetadata(): Flow<Map<SyncSourceId, SourceSyncMetadata>> = meta
 
@@ -289,6 +290,8 @@ class DashboardPresenterTest {
         override suspend fun setOnboardingCompleted(completed: Boolean) {
             onboardingCompleted.value = completed
         }
+
+        override suspend fun setRateLimitedUntilEpochMs(epochMs: Long?) = Unit
     }
 
     private class FakeSyncScheduler : SyncScheduler {
@@ -304,6 +307,11 @@ class DashboardPresenterTest {
         override fun triggerImmediateSync() {
             immediateSyncCount++
         }
+
+        override fun scheduleDelayedRetry(
+            delaySeconds: Long,
+            isManual: Boolean,
+        ) = Unit
 
         override fun cancelAll() = Unit
     }

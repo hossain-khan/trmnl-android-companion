@@ -4,6 +4,7 @@ import dev.zacsweers.metro.Inject
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.firstOrNull
 import us.trmnl.companion.core.model.CollectResult
+import us.trmnl.companion.core.model.PairingCredentials
 import us.trmnl.companion.core.model.SourceStatus
 import us.trmnl.companion.core.model.SyncLogEntry
 import us.trmnl.companion.core.model.SyncLogOutcome
@@ -49,8 +50,22 @@ class SyncEngine(
         val credentials = credentialStore.credentials.firstOrNull() ?: return SyncRunOutcome.Unpaired
         if (credentials.ingestToken.isBlank()) return SyncRunOutcome.Unpaired
 
-        val allMetadata = syncPreferences.observeAllMetadata().first()
         val nowMs = now.toEpochMilli()
+        val rateLimitedUntil = syncPreferences.rateLimitedUntilEpochMs.first()
+        if (rateLimitedUntil != null) {
+            if (nowMs < rateLimitedUntil) {
+                val remainingSeconds = ((rateLimitedUntil - nowMs) + 999L) / 1_000L
+                val outcome = SyncRunOutcome.Retry(retryAfterSeconds = remainingSeconds)
+                if (isManual) {
+                    syncPreferences.setLastManualSyncSummary(formatManualSummary(outcome))
+                }
+                return outcome
+            } else {
+                syncPreferences.setRateLimitedUntilEpochMs(null)
+            }
+        }
+
+        val allMetadata = syncPreferences.observeAllMetadata().first()
         var syncedCount = 0
         var skippedCount = 0
         var unchangedCount = 0
@@ -114,15 +129,20 @@ class SyncEngine(
                         continue
                     }
 
-                    when (
-                        val apiResult =
-                            apiClient.sync(
-                                baseUrl = credentials.baseUrl,
-                                sourceId = source.id,
-                                ingestToken = credentials.ingestToken,
-                                jsonPayload = collected.jsonPayload,
-                            )
-                    ) {
+                    val apiResult =
+                        apiClient.sync(
+                            baseUrl = credentials.baseUrl,
+                            sourceId = source.id,
+                            ingestToken = credentials.ingestToken,
+                            jsonPayload = collected.jsonPayload,
+                        )
+                    if (!isSamePairing(credentials)) {
+                        // Pairing was cleared or replaced while this request was in flight; ignore
+                        // the stale response so a delayed 401 or write cannot affect the active pairing.
+                        return SyncRunOutcome.Unpaired
+                    }
+
+                    when (apiResult) {
                         is SyncApiResult.Success -> {
                             syncedCount++
                             if (matchesPrevious) {
@@ -160,6 +180,9 @@ class SyncEngine(
                             failedCount++
                             maxRetryAfterSeconds =
                                 maxOfNotNull(maxRetryAfterSeconds, apiResult.retryAfterSeconds)
+                            apiResult.retryAfterSeconds?.takeIf { it > 0L }?.let { seconds ->
+                                syncPreferences.setRateLimitedUntilEpochMs(nowMs + seconds * 1_000L)
+                            }
                             syncPreferences.recordSyncError(source.id, apiResult.message)
                             syncPreferences.appendSyncLog(
                                 SyncLogEntry(
@@ -171,6 +194,8 @@ class SyncEngine(
                                     message = apiResult.message,
                                 ),
                             )
+                            // Stop remaining sources in this run: the gateway enforces a shared per-device quota.
+                            break
                         }
 
                         is SyncApiResult.RetryableError -> {
@@ -288,7 +313,9 @@ class SyncEngine(
     private fun formatManualSummary(outcome: SyncRunOutcome): String =
         when (outcome) {
             is SyncRunOutcome.Retry -> {
-                "Sync temporarily failed - retrying automatically"
+                outcome.retryAfterSeconds?.let { seconds ->
+                    "Rate limited by server - retrying in ${seconds}s"
+                } ?: "Sync temporarily failed - retrying automatically"
             }
 
             is SyncRunOutcome.Completed -> {
@@ -309,6 +336,13 @@ class SyncEngine(
                 "Pair a display first"
             }
         }
+
+    private suspend fun isSamePairing(expected: PairingCredentials): Boolean {
+        val current = credentialStore.credentials.firstOrNull() ?: return false
+        return current.deviceId == expected.deviceId &&
+            current.ingestToken == expected.ingestToken &&
+            current.baseUrl == expected.baseUrl
+    }
 
     private fun minOfNotNull(
         a: Int?,

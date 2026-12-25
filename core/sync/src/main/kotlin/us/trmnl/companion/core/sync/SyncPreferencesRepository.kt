@@ -34,6 +34,7 @@ interface SyncPreferencesRepository {
     val staleSyncAlertsEnabled: Flow<Boolean>
     val lastManualSyncSummary: Flow<String?>
     val hasCompletedOnboarding: Flow<Boolean>
+    val rateLimitedUntilEpochMs: Flow<Long?>
 
     fun observeAllMetadata(): Flow<Map<SyncSourceId, SourceSyncMetadata>>
 
@@ -68,6 +69,12 @@ interface SyncPreferencesRepository {
     suspend fun setLastManualSyncSummary(summary: String?)
 
     suspend fun setOnboardingCompleted(completed: Boolean)
+
+    /**
+     * Persists or clears the shared per-device HTTP 429 cooldown deadline (`Retry-After`)
+     * so subsequent sync runs wait until the server quota window resets.
+     */
+    suspend fun setRateLimitedUntilEpochMs(epochMs: Long?)
 
     companion object {
         const val MAX_SYNC_HISTORY_ENTRIES = 20
@@ -104,6 +111,7 @@ internal class DataStoreSyncPreferencesRepository(
     private val staleSyncAlertsEnabledKey = booleanPreferencesKey("stale_sync_alerts_enabled")
     private val lastManualSyncSummaryKey = stringPreferencesKey("last_manual_sync_summary")
     private val hasCompletedOnboardingKey = booleanPreferencesKey("has_completed_onboarding")
+    private val rateLimitedUntilEpochMsKey = longPreferencesKey("rate_limited_until_epoch_ms")
 
     override val unpairedReason: Flow<String?> =
         dataStore.data.map { prefs -> prefs[unpairedReasonKey] }
@@ -125,6 +133,9 @@ internal class DataStoreSyncPreferencesRepository(
 
     override val hasCompletedOnboarding: Flow<Boolean> =
         dataStore.data.map { prefs -> prefs[hasCompletedOnboardingKey] ?: false }
+
+    override val rateLimitedUntilEpochMs: Flow<Long?> =
+        dataStore.data.map { prefs -> prefs[rateLimitedUntilEpochMsKey] }
 
     override fun observeAllMetadata(): Flow<Map<SyncSourceId, SourceSyncMetadata>> =
         dataStore.data.map { prefs ->
@@ -206,7 +217,11 @@ internal class DataStoreSyncPreferencesRepository(
         dataStore.edit { prefs ->
             prefs.remove(syncHistoryKey)
             prefs.remove(lastManualSyncSummaryKey)
+            prefs.remove(rateLimitedUntilEpochMsKey)
             SyncSourceId.entries.forEach { id ->
+                prefs.remove(lastSyncKey(id))
+                prefs.remove(lastHashKey(id))
+                prefs.remove(lastErrorKey(id))
                 prefs.remove(consecutiveFailuresKey(id))
             }
         }
@@ -231,6 +246,16 @@ internal class DataStoreSyncPreferencesRepository(
     override suspend fun setOnboardingCompleted(completed: Boolean) {
         dataStore.edit { prefs ->
             prefs[hasCompletedOnboardingKey] = completed
+        }
+    }
+
+    override suspend fun setRateLimitedUntilEpochMs(epochMs: Long?) {
+        dataStore.edit { prefs ->
+            if (epochMs == null) {
+                prefs.remove(rateLimitedUntilEpochMsKey)
+            } else {
+                prefs[rateLimitedUntilEpochMsKey] = epochMs
+            }
         }
     }
 

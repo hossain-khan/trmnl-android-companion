@@ -39,6 +39,7 @@ internal class FakeSyncPreferencesRepository(
     private val alertsEnabledFlow = MutableStateFlow(false)
     private val manualSummaryFlow = MutableStateFlow<String?>(null)
     private val onboardingCompletedFlow = MutableStateFlow(false)
+    private val rateLimitedUntilFlow = MutableStateFlow<Long?>(null)
     private val failuresFlow = MutableStateFlow<Map<SyncSourceId, Int>>(emptyMap())
     private val metaFlow =
         MutableStateFlow(
@@ -53,6 +54,7 @@ internal class FakeSyncPreferencesRepository(
     override val staleSyncAlertsEnabled: Flow<Boolean> = alertsEnabledFlow
     override val lastManualSyncSummary: Flow<String?> = manualSummaryFlow
     override val hasCompletedOnboarding: Flow<Boolean> = onboardingCompletedFlow
+    override val rateLimitedUntilEpochMs: Flow<Long?> = rateLimitedUntilFlow
 
     override fun observeAllMetadata(): Flow<Map<SyncSourceId, SourceSyncMetadata>> = metaFlow
 
@@ -110,7 +112,12 @@ internal class FakeSyncPreferencesRepository(
     override suspend fun clearSyncHistory() {
         historyFlow.value = emptyList()
         manualSummaryFlow.value = null
+        rateLimitedUntilFlow.value = null
         failuresFlow.value = emptyMap()
+        metaFlow.value =
+            metaFlow.value.mapValues { (_, cur) ->
+                cur.copy(lastSyncEpochMs = null, lastContentHash = null, lastError = null)
+            }
     }
 
     override suspend fun setStaleSyncAlertsEnabled(enabled: Boolean) {
@@ -124,10 +131,15 @@ internal class FakeSyncPreferencesRepository(
     override suspend fun setOnboardingCompleted(completed: Boolean) {
         onboardingCompletedFlow.value = completed
     }
+
+    override suspend fun setRateLimitedUntilEpochMs(epochMs: Long?) {
+        rateLimitedUntilFlow.value = epochMs
+    }
 }
 
 internal class FakeCompanionApiClient(
     private val syncResult: SyncApiResult,
+    private val onSync: (suspend (SyncSourceId) -> SyncApiResult)? = null,
 ) : CompanionApiClient {
     val uploadedSourceIds = mutableListOf<SyncSourceId>()
     val syncCalls: Int get() = uploadedSourceIds.size
@@ -145,12 +157,14 @@ internal class FakeCompanionApiClient(
         jsonPayload: String,
     ): SyncApiResult {
         uploadedSourceIds += sourceId
-        return syncResult
+        return onSync?.invoke(sourceId) ?: syncResult
     }
 }
 
 internal class FakeSyncScheduler : SyncScheduler {
     var cancelled = false
+    var delayedRetrySeconds: Long? = null
+    var delayedRetryIsManual: Boolean? = null
 
     override fun observeManualSyncRunning(): Flow<Boolean> = MutableStateFlow(false)
 
@@ -160,6 +174,14 @@ internal class FakeSyncScheduler : SyncScheduler {
     ) = Unit
 
     override fun triggerImmediateSync() = Unit
+
+    override fun scheduleDelayedRetry(
+        delaySeconds: Long,
+        isManual: Boolean,
+    ) {
+        delayedRetrySeconds = delaySeconds
+        delayedRetryIsManual = isManual
+    }
 
     override fun cancelAll() {
         cancelled = true

@@ -49,5 +49,17 @@ class DataStoreSyncPreferencesRepositoryTest {
             assertThat(repo.hasCompletedOnboarding.first()).isFalse()
             repo.setOnboardingCompleted(true)
             assertThat(repo.hasCompletedOnboarding.first()).isTrue()
+
+            repo.setRateLimitedUntilEpochMs(123_456L)
+            assertThat(repo.rateLimitedUntilEpochMs.first()).isEqualTo(123_456L)
+
+            repo.clearSyncHistory()
+            val afterClear = repo.observeAllMetadata().first()[SyncSourceId.HEALTH_CONNECT]
+            assertThat(afterClear?.enabled).isTrue()
+            assertThat(afterClear?.lastSyncEpochMs).isNull()
+            assertThat(afterClear?.lastContentHash).isNull()
+            assertThat(afterClear?.lastError).isNull()
+            assertThat(repo.rateLimitedUntilEpochMs.first()).isNull()
+            assertThat(repo.hasCompletedOnboarding.first()).isTrue()
         }
 }

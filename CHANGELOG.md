@@ -7,6 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+- Guarded `SyncEngine` against stale/delayed HTTP 401 or in-flight responses wiping or polluting newly saved pairing credentials (#42).
+- Stopped remaining sync sources immediately on shared-quota HTTP 429, persisted the `Retry-After` cooldown window, and scheduled delayed WorkManager retries honoring `Retry-After` (#42).
+- Cleared per-source deduplication hashes and sync metadata on Disconnect and re-pairing so the first background upload on a new pairing is not skipped (#42).
+- Removed unused `BuildConfig.COMPANION_API_BASE_URL` build config field (#42).
+
 ### Security
 - Enforced strict origin-only validation in `PairingLinkParser.normalizeBaseUrl` (rejecting userinfo, query, fragment, and non-root paths) and gated `allowHttp` strictly to debug builds (#43).
 - Added an explicit confirmation dialog on `PairingScreen` before pairing to any non-default gateway server (#43).

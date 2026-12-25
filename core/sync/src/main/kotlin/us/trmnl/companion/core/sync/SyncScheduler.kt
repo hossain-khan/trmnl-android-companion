@@ -30,6 +30,15 @@ interface SyncScheduler {
 
     fun triggerImmediateSync()
 
+    /**
+     * Schedules a unique delayed one-time sync after a server-specified `Retry-After` interval
+     * instead of relying on WorkManager's fixed exponential backoff.
+     */
+    fun scheduleDelayedRetry(
+        delaySeconds: Long,
+        isManual: Boolean = false,
+    )
+
     fun cancelAll()
 
     companion object {
@@ -38,6 +47,7 @@ interface SyncScheduler {
         const val INITIAL_BACKOFF_MINUTES = 5L
         const val PERIODIC_WORK_NAME = "companion_periodic_sync"
         const val MANUAL_WORK_NAME = "companion_manual_sync"
+        const val RETRY_WORK_NAME = "companion_rate_limit_retry"
     }
 }
 
@@ -101,9 +111,32 @@ internal class WorkManagerSyncScheduler(
         )
     }
 
+    override fun scheduleDelayedRetry(
+        delaySeconds: Long,
+        isManual: Boolean,
+    ) {
+        val clampedSeconds = delaySeconds.coerceAtLeast(1L)
+        val request =
+            OneTimeWorkRequestBuilder<CompanionSyncWorker>()
+                .setInputData(workDataOf(CompanionSyncWorker.KEY_IS_MANUAL to isManual))
+                .setInitialDelay(clampedSeconds, TimeUnit.SECONDS)
+                .setConstraints(connectedConstraints())
+                .setBackoffCriteria(
+                    BackoffPolicy.EXPONENTIAL,
+                    SyncScheduler.INITIAL_BACKOFF_MINUTES,
+                    TimeUnit.MINUTES,
+                ).build()
+        workManager.enqueueUniqueWork(
+            SyncScheduler.RETRY_WORK_NAME,
+            ExistingWorkPolicy.REPLACE,
+            request,
+        )
+    }
+
     override fun cancelAll() {
         workManager.cancelUniqueWork(SyncScheduler.PERIODIC_WORK_NAME)
         workManager.cancelUniqueWork(SyncScheduler.MANUAL_WORK_NAME)
+        workManager.cancelUniqueWork(SyncScheduler.RETRY_WORK_NAME)
     }
 
     private fun connectedConstraints(): Constraints =

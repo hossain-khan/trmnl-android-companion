@@ -1,5 +1,4 @@
 import dev.zacsweers.metro.gradle.ExperimentalMetroGradleApi
-import java.util.Properties
 
 plugins {
     alias(libs.plugins.android.application)
@@ -29,13 +28,6 @@ android {
         targetSdk = libs.versions.targetSdk.get().toInt()
         versionCode = 5
         versionName = "0.4.0"
-
-        val localProperties =
-            project.rootProject.file("local.properties").takeIf { it.exists() }?.inputStream()?.use {
-                Properties().apply { load(it) }
-            }
-        val baseUrl = localProperties?.getProperty("COMPANION_API_BASE_URL") ?: "https://companion.trmnl.us/"
-        buildConfigField("String", "COMPANION_API_BASE_URL", "\"$baseUrl\"")
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
