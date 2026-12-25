@@ -2,6 +2,12 @@ package us.trmnl.companion.feature.pairing
 
 import android.content.ClipboardManager
 import android.os.Build
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.expandVertically
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.shrinkVertically
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
@@ -44,7 +50,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshots.Snapshot
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.rotate
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.LinkAnnotation
@@ -561,6 +567,11 @@ fun PairingContent(
 
                 Spacer(modifier = Modifier.height(4.dp))
 
+                val chevronRotation by animateFloatAsState(
+                    targetValue = if (state.showAdvancedUrl) 180f else 0f,
+                    label = "gatewayChevronRotation",
+                )
+
                 TextButton(
                     onClick = { state.eventSink(PairingScreen.Event.ToggleAdvancedUrl) },
                     contentPadding = PaddingValues(horizontal = 0.dp),
@@ -573,37 +584,43 @@ fun PairingContent(
                         modifier =
                             Modifier
                                 .size(18.dp)
-                                .rotate(if (state.showAdvancedUrl) 180f else 0f),
+                                .graphicsLayer { rotationZ = chevronRotation },
                     )
                 }
 
-                if (state.showAdvancedUrl) {
-                    OutlinedTextField(
-                        value = state.serverUrl,
-                        onValueChange = { state.eventSink(PairingScreen.Event.ServerUrlChanged(it)) },
-                        label = { Text("Gateway Server URL") },
-                        supportingText = {
-                            val defaultHost =
-                                CompanionDefaults.DEFAULT_BASE_URL
-                                    .removePrefix("https://")
-                                    .removePrefix("http://")
-                                    .trimEnd('/')
-                            Text("Default: $defaultHost - tap info to learn more")
-                        },
-                        trailingIcon = {
-                            IconButton(onClick = { showGatewayInfo = true }) {
-                                Icon(
-                                    painter = painterResource(UiR.drawable.ic_info),
-                                    contentDescription = "About Gateway Server URL",
-                                )
-                            }
-                        },
-                        singleLine = true,
-                        shape = MaterialTheme.shapes.medium,
-                        modifier = Modifier.fillMaxWidth(),
-                        enabled = !state.isSubmitting,
-                    )
-                    Spacer(modifier = Modifier.height(8.dp))
+                AnimatedVisibility(
+                    visible = state.showAdvancedUrl,
+                    enter = expandVertically(expandFrom = Alignment.Top) + fadeIn(),
+                    exit = shrinkVertically(shrinkTowards = Alignment.Top) + fadeOut(),
+                ) {
+                    Column(modifier = Modifier.fillMaxWidth()) {
+                        OutlinedTextField(
+                            value = state.serverUrl,
+                            onValueChange = { state.eventSink(PairingScreen.Event.ServerUrlChanged(it)) },
+                            label = { Text("Gateway Server URL") },
+                            supportingText = {
+                                val defaultHost =
+                                    CompanionDefaults.DEFAULT_BASE_URL
+                                        .removePrefix("https://")
+                                        .removePrefix("http://")
+                                        .trimEnd('/')
+                                Text("Default: $defaultHost - tap info to learn more")
+                            },
+                            trailingIcon = {
+                                IconButton(onClick = { showGatewayInfo = true }) {
+                                    Icon(
+                                        painter = painterResource(UiR.drawable.ic_info),
+                                        contentDescription = "About Gateway Server URL",
+                                    )
+                                }
+                            },
+                            singleLine = true,
+                            shape = MaterialTheme.shapes.medium,
+                            modifier = Modifier.fillMaxWidth(),
+                            enabled = !state.isSubmitting,
+                        )
+                        Spacer(modifier = Modifier.height(8.dp))
+                    }
                 }
 
                 Spacer(modifier = Modifier.height(8.dp))
