@@ -7,6 +7,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+- **Open Source & Auditable** card with GitHub icon and repository link on the Privacy & Disclosures screen.
+
 ### Changed
 - Relicensed repository from MIT to Apache License 2.0 to align with the TRMNL Companion API gateway repository.
 

@@ -11,9 +11,11 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
@@ -23,6 +25,7 @@ import androidx.compose.runtime.Immutable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.unit.dp
 import com.slack.circuit.codegen.annotations.CircuitInject
 import com.slack.circuit.runtime.CircuitUiEvent
@@ -87,6 +90,7 @@ fun PrivacyPolicyContent(
     modifier: Modifier = Modifier,
 ) {
     val extendedColors = TrmnlTheme.extendedColors
+    val uriHandler = LocalUriHandler.current
 
     Scaffold(
         modifier = modifier.fillMaxSize(),
@@ -156,9 +160,47 @@ fun PrivacyPolicyContent(
                         "The gateway keeps a rolling 30-day history of daily summaries and wipes all data " +
                         "immediately when you disconnect or uninstall the TRMNL plugin.",
             )
+
+            TrmnlPaperCard {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(12.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    TrmnlSectionIconPlate(
+                        containerColor = extendedColors.sectionSand,
+                        iconRes = UiR.drawable.ic_github,
+                        size = 38.dp,
+                        iconSize = 20.dp,
+                    )
+                    Text(
+                        text = "Open Source & Auditable",
+                        style = MaterialTheme.typography.titleMedium,
+                    )
+                }
+                Spacer(modifier = Modifier.height(10.dp))
+                Text(
+                    text =
+                        "TRMNL Companion for Android is open source under the Apache License 2.0. " +
+                            "Anyone can audit how permissions are used, how daily totals are aggregated locally, " +
+                            "and what gets synced.",
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+                Spacer(modifier = Modifier.height(14.dp))
+                OutlinedButton(
+                    onClick = { uriHandler.openUri(GITHUB_REPO_URL) },
+                    shape = CircleShape,
+                    modifier = Modifier.fillMaxWidth(),
+                ) {
+                    Text("View Source on GitHub")
+                }
+            }
         }
     }
 }
+
+private const val GITHUB_REPO_URL = "https://github.com/hossain-khan/trmnl-android-companion"
 
 @Composable
 private fun DisclosureCard(
