@@ -7,15 +7,17 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.4.0] - 2026-12-25
+
 ### Added
-- **Open Source & Auditable** card with GitHub icon and repository link on the Privacy & Disclosures screen.
-- Snackbar confirmation when toggling a data source's sync on or off on the Dashboard (#38).
+- **Open Source & Auditable** card with GitHub icon and repository link on the Privacy & Disclosures screen (#37).
+- Snackbar confirmation when toggling a data source's sync on or off on the Dashboard (#38, #39).
 
 ### Changed
-- Relicensed repository from MIT to Apache License 2.0 to align with the TRMNL Companion API gateway repository.
+- Relicensed repository from MIT to Apache License 2.0 to align with the TRMNL Companion API gateway repository (#36).
 
 ### Fixed
-- Tapping the sync toggle on an ungranted data source on the Dashboard now redirects to that source's permission disclosure screen instead of flipping ON while permissions are still needed (#38).
+- Tapping the sync toggle on an ungranted data source on the Dashboard now redirects to that source's permission disclosure screen instead of flipping ON while permissions are still needed (#38, #39).
 
 ## [0.3.0] - 2026-12-25
 
@@ -59,7 +61,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **Payload Deduplication**: Skips redundant uploads when daily summaries have not changed and surfaces clear `"Up to date - no new changes"` feedback.
 - **R8 Release Hardening & Signing**: Minified release builds, cryptographic signature verification in CI, and automated GitHub Release APK/AAB publishing (`trmnl-companion-v<version>`).
 
-[Unreleased]: https://github.com/hossain-khan/trmnl-android-companion/compare/0.3.0...HEAD
+[Unreleased]: https://github.com/hossain-khan/trmnl-android-companion/compare/0.4.0...HEAD
+[0.4.0]: https://github.com/hossain-khan/trmnl-android-companion/compare/0.3.0...0.4.0
 [0.3.0]: https://github.com/hossain-khan/trmnl-android-companion/compare/0.2.1...0.3.0
 [0.2.1]: https://github.com/hossain-khan/trmnl-android-companion/compare/0.2.0...0.2.1
 [0.2.0]: https://github.com/hossain-khan/trmnl-android-companion/compare/0.1.0...0.2.0
