@@ -101,7 +101,14 @@ internal class AndroidStaleSyncNotifier(
             return
         }
 
-        if (!canPostNotifications()) return
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
+            ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS) !=
+            PackageManager.PERMISSION_GRANTED
+        ) {
+            return
+        }
+        val notificationManager = NotificationManagerCompat.from(context)
+        if (!notificationManager.areNotificationsEnabled()) return
 
         ensureChannel()
         val launchIntent =
@@ -130,21 +137,11 @@ internal class AndroidStaleSyncNotifier(
                 .setContentIntent(pendingIntent)
                 .build()
 
-        NotificationManagerCompat.from(context).notify(StaleSyncNotifier.NOTIFICATION_ID, notification)
+        notificationManager.notify(StaleSyncNotifier.NOTIFICATION_ID, notification)
     }
 
     override fun clearNotification() {
         NotificationManagerCompat.from(context).cancel(StaleSyncNotifier.NOTIFICATION_ID)
-    }
-
-    private fun canPostNotifications(): Boolean {
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-            val granted =
-                ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS) ==
-                    PackageManager.PERMISSION_GRANTED
-            if (!granted) return false
-        }
-        return NotificationManagerCompat.from(context).areNotificationsEnabled()
     }
 
     private fun ensureChannel() {

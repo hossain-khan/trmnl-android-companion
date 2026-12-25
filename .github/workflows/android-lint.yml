@@ -22,6 +22,10 @@ jobs:
           filters: |
             src:
               - 'app/**'
+              - 'build-logic/**'
+              - 'core/**'
+              - 'feature/**'
+              - 'source/**'
               - 'gradle/**'
               - 'build.gradle.kts'
               - 'settings.gradle.kts'

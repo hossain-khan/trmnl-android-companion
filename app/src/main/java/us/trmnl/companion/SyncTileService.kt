@@ -1,5 +1,6 @@
 package us.trmnl.companion
 
+import android.annotation.SuppressLint
 import android.app.PendingIntent
 import android.content.Intent
 import android.os.Build
@@ -46,8 +47,7 @@ class SyncTileService : TileService() {
                         )
                     startActivityAndCollapse(pendingIntent)
                 } else {
-                    @Suppress("DEPRECATION")
-                    startActivityAndCollapse(intent)
+                    startActivityAndCollapseLegacy(intent)
                 }
                 return@launch
             }
@@ -62,6 +62,12 @@ class SyncTileService : TileService() {
                 ),
             )
         }
+    }
+
+    @Suppress("DEPRECATION")
+    @SuppressLint("StartActivityAndCollapseDeprecated")
+    private fun startActivityAndCollapseLegacy(intent: Intent) {
+        startActivityAndCollapse(intent)
     }
 
     override fun onDestroy() {
