@@ -50,7 +50,7 @@ data class ApiErrorDetail(
 
 /**
  * Retrofit contract for the TRMNL Companion Cloudflare Worker API.
- * Uses dynamic `@Url` so users can pair against `https://wellbeing.trmnl.us/`
+ * Uses dynamic `@Url` so users can pair against `https://companion.trmnl.us/`
  * or a custom/self-hosted Worker URL.
  */
 interface CompanionApiService {

@@ -111,7 +111,7 @@ The app is structured so adding a future source (e.g., `:source:ankidroid` or `:
 ```
 
 ### Optional: Override Default Gateway URL Locally
-By default the app targets `https://wellbeing.trmnl.us/`. You can override the default `BuildConfig.COMPANION_API_BASE_URL` in `local.properties` (or directly in the Pairing screen under **Custom gateway URL**):
+By default the app targets `https://companion.trmnl.us/`. You can override the default `BuildConfig.COMPANION_API_BASE_URL` in `local.properties` (or directly in the Pairing screen under **Custom gateway URL**):
 
 ```properties
 COMPANION_API_BASE_URL=http://10.0.2.2:8787/
@@ -127,7 +127,7 @@ Debug builds allow `http://` gateway URLs (e.g., local Wrangler dev server on `h
 ```bash
 # Test pairing deep link against production gateway
 adb shell am start -W -a android.intent.action.VIEW \
-  -d "trmnlcompanion://pair?code=XXXX-XXXX&api=https%3A%2F%2Fwellbeing.trmnl.us"
+  -d "trmnlcompanion://pair?code=XXXX-XXXX&api=https%3A%2F%2Fcompanion.trmnl.us"
 
 # Test pairing deep link against local Cloudflare Worker (wrangler dev)
 adb shell am start -W -a android.intent.action.VIEW \

@@ -6,7 +6,7 @@ import org.junit.Test
 class CompanionModelsTest {
     @Test
     fun `default base url points to wellbeing trmnl us`() {
-        assertThat(CompanionDefaults.DEFAULT_BASE_URL).isEqualTo("https://wellbeing.trmnl.us/")
+        assertThat(CompanionDefaults.DEFAULT_BASE_URL).isEqualTo("https://companion.trmnl.us/")
         assertThat(CompanionDefaults.PAIR_DEEP_LINK_SCHEME).isEqualTo("trmnlcompanion")
         assertThat(CompanionDefaults.MAX_PAIR_PAYLOAD_BYTES).isEqualTo(1_024)
     }
@@ -23,12 +23,12 @@ class CompanionModelsTest {
     fun `parses valid pairing deep link with custom api`() {
         val link =
             PairingLinkParser.parseDeepLink(
-                "trmnlcompanion://pair?code=k7m9p2qr&api=https%3A%2F%2Fwellbeing.trmnl.us",
+                "trmnlcompanion://pair?code=k7m9p2qr&api=https%3A%2F%2Fcompanion.trmnl.us",
             )
         assertThat(link).isEqualTo(
             ParsedPairingLink(
                 code = "K7M9-P2QR",
-                apiBaseUrl = "https://wellbeing.trmnl.us/",
+                apiBaseUrl = "https://companion.trmnl.us/",
             ),
         )
     }

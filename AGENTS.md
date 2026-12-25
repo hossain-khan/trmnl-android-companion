@@ -1,6 +1,6 @@
 # Project Overview
 
-TRMNL Companion - Privacy-first Android companion app using Jetpack Compose (Material 3 Expressive), Circuit UDF (Unidirectional Data Flow), Metro DI, DataStore + Google Tink, and WorkManager to push opt-in daily telemetry summaries to `https://wellbeing.trmnl.us/`.
+TRMNL Companion - Privacy-first Android companion app using Jetpack Compose (Material 3 Expressive), Circuit UDF (Unidirectional Data Flow), Metro DI, DataStore + Google Tink, and WorkManager to push opt-in daily telemetry summaries to `https://companion.trmnl.us/`.
 
 ## Project Structure
 
@@ -54,7 +54,7 @@ Dependency and Gradle versions live in `gradle/libs.versions.toml` and `gradle/w
 3. Enqueue work via `SyncScheduler` / `WorkManager`.
 
 ### Backend API & Privacy Guardrails
-- **Strict API schemas (`wellbeing.trmnl.us`)**: Always serialize with `Json { encodeDefaults = true; explicitNulls = false }`, never include unknown keys, and enforce per-source byte limits (`4096 B` Health Connect, `2048 B` Screen Time, `1024 B` Pair).
+- **Strict API schemas (`companion.trmnl.us`)**: Always serialize with `Json { encodeDefaults = true; explicitNulls = false }`, never include unknown keys, and enforce per-source byte limits (`4096 B` Health Connect, `2048 B` Screen Time, `1024 B` Pair).
 - **Privacy posture**: Never declare `CAMERA` (use Google Code Scanner), `QUERY_ALL_PACKAGES`, or `AD_ID`. Never upload raw package names, notification text, or store TRMNL `user_id`/`user_uuid` on Android.
 
 ## UI & Code Style

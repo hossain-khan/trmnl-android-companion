@@ -3,10 +3,10 @@ package us.trmnl.companion.core.model
 import kotlinx.serialization.Serializable
 
 /**
- * Shared constants and defaults aligned with `ANDROID_API.md` (`wellbeing.trmnl.us`).
+ * Shared constants and defaults aligned with `ANDROID_API.md` (`companion.trmnl.us`).
  */
 object CompanionDefaults {
-    const val DEFAULT_BASE_URL: String = "https://wellbeing.trmnl.us/"
+    const val DEFAULT_BASE_URL: String = "https://companion.trmnl.us/"
     const val PAIR_DEEP_LINK_SCHEME: String = "trmnlcompanion"
     const val PAIR_DEEP_LINK_HOST: String = "pair"
     const val MAX_PAIR_PAYLOAD_BYTES: Int = 1_024
