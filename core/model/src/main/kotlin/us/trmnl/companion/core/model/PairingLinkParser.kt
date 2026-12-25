@@ -6,7 +6,7 @@ import java.nio.charset.StandardCharsets
 
 /**
  * Parsed pairing parameters from a QR code or deep link:
- * `trmnlcompanion://pair?code=XXXX-XXXX&api=https%3A%2F%2Fwellbeing.trmnl.us`
+ * `trmnlcompanion://pair?code=XXXX-XXXX&api=https%3A%2F%2Fcompanion.trmnl.us`
  */
 data class ParsedPairingLink(
     val code: String,

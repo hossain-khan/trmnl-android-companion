@@ -24,7 +24,7 @@ class CompanionApiClientTest {
             val service =
                 FakeCompanionApiService(
                     pairHandler = { url, request ->
-                        assertThat(url).isEqualTo("https://wellbeing.trmnl.us/api/v1/pair")
+                        assertThat(url).isEqualTo("https://companion.trmnl.us/api/v1/pair")
                         assertThat(request.code).isEqualTo("K7M9-P2QR")
                         assertThat(request.deviceName).isEqualTo("Pixel 9")
                         Response.success(
@@ -70,7 +70,7 @@ class CompanionApiClientTest {
             val service =
                 FakeCompanionApiService(
                     syncHandler = { url, auth, _ ->
-                        assertThat(url).isEqualTo("https://wellbeing.trmnl.us/api/v1/health/sync")
+                        assertThat(url).isEqualTo("https://companion.trmnl.us/api/v1/health/sync")
                         assertThat(auth).isEqualTo("Bearer tc_live_token")
                         Response.success(SyncResponse(ok = true, date = "2026-12-23", nextRecommendedSyncMinutes = 60))
                     },
@@ -286,7 +286,7 @@ class CompanionApiClientTest {
                 .message("Error")
                 .protocol(Protocol.HTTP_1_1)
                 .headers(headers)
-                .request(Request.Builder().url("https://wellbeing.trmnl.us/").build())
+                .request(Request.Builder().url("https://companion.trmnl.us/").build())
                 .build()
         return Response.error(body.toResponseBody("application/json".toMediaType()), raw)
     }

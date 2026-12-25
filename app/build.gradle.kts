@@ -34,7 +34,7 @@ android {
             project.rootProject.file("local.properties").takeIf { it.exists() }?.inputStream()?.use {
                 Properties().apply { load(it) }
             }
-        val baseUrl = localProperties?.getProperty("COMPANION_API_BASE_URL") ?: "https://wellbeing.trmnl.us/"
+        val baseUrl = localProperties?.getProperty("COMPANION_API_BASE_URL") ?: "https://companion.trmnl.us/"
         buildConfigField("String", "COMPANION_API_BASE_URL", "\"$baseUrl\"")
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"

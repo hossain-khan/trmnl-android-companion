@@ -41,12 +41,12 @@ TRMNL Companion is intentionally separated from `trmnl-android-buddy` to keep se
   - *Health & fitness* (Fitness info, Health info - aggregated daily totals only) → Purpose: **App functionality** (rendering user's paired e-paper display). Optional, encrypted in transit (HTTPS), not shared with third parties.
   - *App activity* (Aggregated daily screen time totals & high-level categories only - no raw app names) → Purpose: **App functionality**. Optional, encrypted in transit (HTTPS), not shared with third parties.
 - **Data deletion**:
-  - Rolling 30-day retention on `wellbeing.trmnl.us`; instant full deletion via in-portal "Delete my data" or uninstalling the TRMNL plugin; instant local credential wipe via **Disconnect This Device**.
+  - Rolling 30-day retention on `companion.trmnl.us`; instant full deletion via in-portal "Delete my data" or uninstalling the TRMNL plugin; instant local credential wipe via **Disconnect This Device**.
 
 ---
 
 ## 3. Pre-Rollout Steps
 
-- [ ] Host public Privacy Policy URL (e.g. `https://wellbeing.trmnl.us/docs` or repo privacy page) and enter it in Play Console **App content → Privacy policy**.
+- [ ] Host public Privacy Policy URL (e.g. `https://companion.trmnl.us/docs` or repo privacy page) and enter it in Play Console **App content → Privacy policy**.
 - [ ] Configure production release signing secrets (`KEYSTORE_FILE`, `KEYSTORE_PASSWORD`, `KEY_ALIAS`) per [`keystore/RELEASE.md`](../keystore/RELEASE.md).
 - [ ] Upload signed AAB (`./gradlew bundleRelease`) to **Internal Testing** track first and verify Health Connect + Usage Access flows on a physical Android 14+ device.
