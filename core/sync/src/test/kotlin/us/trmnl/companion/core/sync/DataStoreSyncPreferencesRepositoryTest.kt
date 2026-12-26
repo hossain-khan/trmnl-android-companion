@@ -77,7 +77,7 @@ class DataStoreSyncPreferencesRepositoryTest {
         }
 
     @Test
-    fun `clearLastManualSyncResultIfMatching leaves newer event intact`() =
+    fun `persists manual sync result clears conditionally and preserves monotonic counter`() =
         runTest {
             val file = tempFolder.newFile("sync_prefs_manual_result.preferences_pb")
             val dataStore =
@@ -91,12 +91,16 @@ class DataStoreSyncPreferencesRepositoryTest {
                 ManualSyncResult(
                     eventId = 1L,
                     deviceId = "dev-1",
-                    kind = ManualSyncResultKind.SENT,
-                    message = "Sent to gateway",
+                    kind = ManualSyncResultKind.PARTIAL_FAILURE,
+                    message = "Synced 1 source; 1 failed",
+                    affectedSourceId = SyncSourceId.HEALTH_CONNECT,
                 ),
             )
-            val firstEvent = repo.lastManualSyncResult.first()
+            // Verify JSON round-trip including affectedSourceId through a fresh repository wrapper.
+            val reloaded = DataStoreSyncPreferencesRepository(dataStore)
+            val firstEvent = reloaded.lastManualSyncResult.first()
             assertThat(firstEvent?.eventId).isEqualTo(1L)
+            assertThat(firstEvent?.affectedSourceId).isEqualTo(SyncSourceId.HEALTH_CONNECT)
 
             repo.setLastManualSyncResult(
                 ManualSyncResult(
@@ -113,8 +117,38 @@ class DataStoreSyncPreferencesRepositoryTest {
             repo.clearLastManualSyncResultIfMatching(eventId = 1L)
             assertThat(repo.lastManualSyncResult.first()).isEqualTo(secondEvent)
 
-            // Matching acknowledgment clears event B.
-            repo.clearLastManualSyncResultIfMatching(eventId = 2L)
+            // clearSyncHistory() clears the typed result while retaining the monotonic ID counter.
+            repo.clearSyncHistory()
+            assertThat(repo.lastManualSyncResult.first()).isNull()
+
+            repo.setLastManualSyncResult(
+                ManualSyncResult(
+                    eventId = 1L,
+                    deviceId = "dev-1",
+                    kind = ManualSyncResultKind.SENT,
+                    message = "Sent to gateway",
+                ),
+            )
+            val thirdEvent = repo.lastManualSyncResult.first()
+            assertThat(thirdEvent?.eventId).isEqualTo(3L)
+
+            // resetPairingState() clears the typed result without resetting the monotonic ID counter.
+            repo.resetPairingState()
+            assertThat(repo.lastManualSyncResult.first()).isNull()
+
+            repo.setLastManualSyncResult(
+                ManualSyncResult(
+                    eventId = 1L,
+                    deviceId = "dev-2",
+                    kind = ManualSyncResultKind.SENT,
+                    message = "Sent to gateway",
+                ),
+            )
+            val fourthEvent = repo.lastManualSyncResult.first()
+            assertThat(fourthEvent?.eventId).isEqualTo(4L)
+
+            // Matching acknowledgment clears event 4.
+            repo.clearLastManualSyncResultIfMatching(eventId = 4L)
             assertThat(repo.lastManualSyncResult.first()).isNull()
         }
 }

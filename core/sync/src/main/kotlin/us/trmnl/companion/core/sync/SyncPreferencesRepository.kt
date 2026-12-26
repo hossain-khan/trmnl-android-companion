@@ -248,6 +248,7 @@ internal class DataStoreSyncPreferencesRepository(
         dataStore.edit { prefs ->
             prefs.remove(syncHistoryKey)
             prefs.remove(lastManualSyncSummaryKey)
+            prefs.remove(lastManualSyncResultKey)
             SyncSourceId.entries.forEach { id ->
                 prefs.remove(consecutiveFailuresKey(id))
             }

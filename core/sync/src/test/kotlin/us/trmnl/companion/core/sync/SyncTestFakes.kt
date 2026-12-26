@@ -130,6 +130,7 @@ internal class FakeSyncPreferencesRepository(
     override suspend fun clearSyncHistory() {
         historyFlow.value = emptyList()
         manualSummaryFlow.value = null
+        manualResultFlow.value = null
         failuresFlow.value = emptyMap()
     }
 

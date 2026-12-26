@@ -287,8 +287,8 @@ class DashboardPresenter(
                     scope.launch {
                         syncPreferences.setLastManualSyncSummary(null)
                         syncPreferences.setLastManualSyncResult(null)
+                        syncScheduler.triggerImmediateSync()
                     }
-                    syncScheduler.triggerImmediateSync()
                 }
 
                 DashboardScreen.Event.DismissSyncMessage -> {

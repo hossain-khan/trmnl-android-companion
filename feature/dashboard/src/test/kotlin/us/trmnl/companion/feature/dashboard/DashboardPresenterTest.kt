@@ -73,6 +73,7 @@ class DashboardPresenterTest {
                 assertThat(navigator.awaitNextScreen()).isEqualTo(SyncSettingsScreen)
 
                 updated.eventSink(DashboardScreen.Event.TriggerSyncNow)
+                awaitItem()
                 assertThat(scheduler.immediateSyncCount).isEqualTo(1)
                 cancelAndIgnoreRemainingEvents()
             }
@@ -371,10 +372,14 @@ class DashboardPresenterTest {
 
         override suspend fun clearSyncHistory() {
             history.value = emptyList()
+            manualSummary.value = null
+            manualResult.value = null
         }
 
         override suspend fun resetPairingState() {
             history.value = emptyList()
+            manualSummary.value = null
+            manualResult.value = null
         }
 
         override suspend fun setStaleSyncAlertsEnabled(enabled: Boolean) {
