@@ -1,6 +1,13 @@
 package us.trmnl.companion.feature.dashboard
 
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.EnterTransition
+import androidx.compose.animation.ExitTransition
+import androidx.compose.animation.SizeTransform
+import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.RepeatMode
 import androidx.compose.animation.core.animateFloat
@@ -8,6 +15,13 @@ import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.infiniteRepeatable
 import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.tween
+import androidx.compose.animation.expandVertically
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.shrinkVertically
+import androidx.compose.animation.togetherWith
+import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.focusable
 import androidx.compose.foundation.layout.Arrangement
@@ -29,6 +43,7 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Button
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
@@ -38,6 +53,7 @@ import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
@@ -59,8 +75,14 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.drawscope.rotate
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalHapticFeedback
@@ -68,8 +90,10 @@ import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.liveRegion
+import androidx.compose.ui.semantics.onClick
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.text
 import androidx.compose.ui.text.AnnotatedString
@@ -88,6 +112,7 @@ import dev.zacsweers.metro.AppScope
 import dev.zacsweers.metro.Assisted
 import dev.zacsweers.metro.AssistedFactory
 import dev.zacsweers.metro.AssistedInject
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 import kotlinx.serialization.Serializable
@@ -107,9 +132,10 @@ import us.trmnl.companion.core.ui.components.DisplaySyncFeedback
 import us.trmnl.companion.core.ui.components.TrmnlChevronRight
 import us.trmnl.companion.core.ui.components.TrmnlDisplayIllustration
 import us.trmnl.companion.core.ui.components.TrmnlPaperCard
-import us.trmnl.companion.core.ui.components.TrmnlSectionIconPlate
 import us.trmnl.companion.core.ui.components.TrmnlStatusBanner
 import us.trmnl.companion.core.ui.components.TrmnlStatusPill
+import us.trmnl.companion.core.ui.theme.StatusColorTriplet
+import us.trmnl.companion.core.ui.theme.TrmnlExtendedColors
 import us.trmnl.companion.core.ui.theme.TrmnlTheme
 import us.trmnl.companion.feature.pairing.PairingConfirmation
 import us.trmnl.companion.feature.pairing.PairingScreen
@@ -160,6 +186,7 @@ data object DashboardScreen : Screen {
         val syncMessage: String?,
         val syncIntervalMinutes: Long,
         val isBackgroundRestricted: Boolean,
+        val isMetadataResolved: Boolean = true,
         val sources: List<SourceItem>,
         val eventSink: (Event) -> Unit,
     ) : CircuitUiState
@@ -333,6 +360,7 @@ class DashboardPresenter(
             syncMessage = toggleFeedbackMessage ?: matchingManualResult?.message ?: lastManualSummary,
             syncIntervalMinutes = syncIntervalMinutes,
             isBackgroundRestricted = isBackgroundRestricted,
+            isMetadataResolved = metadataMap != null,
             sources = sourceItems,
         ) { event ->
             when (event) {
@@ -510,6 +538,25 @@ fun DashboardContent(
     val scope = rememberCoroutineScope()
     var acknowledgedEventId by rememberSaveable { mutableLongStateOf(-1L) }
     var activeDisplayFeedback by remember { mutableStateOf<DisplaySyncFeedback>(DisplaySyncFeedback.Idle) }
+
+    // Track confirmed false -> true enable transitions above LazyColumn so scroll re-entry,
+    // initial hydration, denied toggles, and timestamp updates never replay the icon motion.
+    val previousSourceEnabled = remember { mutableMapOf<SyncSourceId, Boolean>() }
+    var enablePulseCounts by remember { mutableStateOf<Map<SyncSourceId, Int>>(emptyMap()) }
+    LaunchedEffect(state.isMetadataResolved, state.sources) {
+        if (!state.isMetadataResolved) return@LaunchedEffect
+        var nextCounts = enablePulseCounts
+        state.sources.forEach { source ->
+            val previous = previousSourceEnabled[source.id]
+            if (previous == false && source.enabled) {
+                nextCounts = nextCounts + (source.id to ((nextCounts[source.id] ?: 0) + 1))
+            }
+            previousSourceEnabled[source.id] = source.enabled
+        }
+        if (nextCounts !== enablePulseCounts) {
+            enablePulseCounts = nextCounts
+        }
+    }
 
     val pairedAt = (state.pairingState as? PairingState.Paired)?.pairedAtEpochMs
     var confirmedAt by rememberSaveable { mutableStateOf<Long?>(null) }
@@ -715,6 +762,7 @@ fun DashboardContent(
             items(items = state.sources, key = { it.id.name }) { source ->
                 SourceCard(
                     source = source,
+                    enablePulseCount = enablePulseCounts[source.id] ?: 0,
                     onClick = { state.eventSink(DashboardScreen.Event.OpenSourceSettings(source.settingsScreen)) },
                     onToggleEnabled = { enabled ->
                         state.eventSink(DashboardScreen.Event.ToggleSourceEnabled(source.id, enabled))
@@ -990,33 +1038,33 @@ private fun PairingConfirmationTitle(
 @Composable
 private fun SourceCard(
     source: DashboardScreen.SourceItem,
+    enablePulseCount: Int,
     onClick: () -> Unit,
     onToggleEnabled: (Boolean) -> Unit,
 ) {
     val extendedColors = TrmnlTheme.extendedColors
-    val (plateColor, iconRes) =
+    val plateColor =
         when (source.id) {
-            SyncSourceId.HEALTH_CONNECT -> extendedColors.sectionRose to UiR.drawable.ic_heart_outline
-            SyncSourceId.SCREEN_TIME -> extendedColors.sectionLavender to UiR.drawable.ic_clock
-        }
-    val (statusText, statusColors) =
-        when (val s = source.status) {
-            null -> "Checking…" to extendedColors.info
-            SourceStatus.Ready -> "Ready" to extendedColors.success
-            SourceStatus.PermissionRequired -> "Permission needed" to extendedColors.warning
-            SourceStatus.BackgroundPermissionMissing -> "Foreground only" to extendedColors.warning
-            is SourceStatus.Unavailable -> "Unavailable: ${s.reason}" to extendedColors.errorStatus
+            SyncSourceId.HEALTH_CONNECT -> extendedColors.sectionRose
+            SyncSourceId.SCREEN_TIME -> extendedColors.sectionLavender
         }
 
-    TrmnlPaperCard(onClick = onClick) {
+    TrmnlPaperCard(
+        modifier =
+            Modifier.semantics {
+                onClick(label = "Open ${source.displayName} settings", action = null)
+            },
+        onClick = onClick,
+    ) {
         Row(
             modifier = Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.spacedBy(12.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            TrmnlSectionIconPlate(
+            SourceIconPlate(
+                sourceId = source.id,
                 containerColor = plateColor,
-                iconRes = iconRes,
+                enablePulseCount = enablePulseCount,
             )
             Column(
                 modifier = Modifier.weight(1f),
@@ -1026,15 +1074,19 @@ private fun SourceCard(
                     text = source.displayName,
                     style = MaterialTheme.typography.titleMedium,
                 )
-                TrmnlStatusPill(
-                    text = statusText,
-                    colors = statusColors,
+                AnimatedSourceStatusPill(
+                    status = source.status,
+                    extendedColors = extendedColors,
                 )
             }
             Switch(
                 checked = source.enabled,
                 enabled = source.status != null || source.enabled,
                 onCheckedChange = onToggleEnabled,
+                modifier =
+                    Modifier.semantics {
+                        contentDescription = "${source.displayName} sync"
+                    },
             )
         }
 
@@ -1055,27 +1107,224 @@ private fun SourceCard(
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
 
-                val footerText =
-                    when {
-                        source.lastError != null -> "Last error: ${source.lastError}"
-                        source.lastSyncLabel != null -> "Last synced ${source.lastSyncLabel}"
-                        else -> null
+                var lastNonNullError by remember { mutableStateOf(source.lastError) }
+                if (source.lastError != null) {
+                    lastNonNullError = source.lastError
+                }
+                AnimatedVisibility(
+                    visible = source.lastError != null,
+                    enter = expandVertically(expandFrom = Alignment.Top) + fadeIn(tween(180)),
+                    exit = shrinkVertically(shrinkTowards = Alignment.Top) + fadeOut(tween(150)),
+                    label = "sourceErrorVisibility",
+                ) {
+                    val errorText = source.lastError ?: lastNonNullError
+                    if (errorText != null) {
+                        Text(
+                            text = "Last error: $errorText",
+                            style = MaterialTheme.typography.labelSmall,
+                            color = MaterialTheme.colorScheme.error,
+                        )
                     }
-                if (footerText != null) {
-                    Text(
-                        text = footerText,
-                        style = MaterialTheme.typography.labelSmall,
-                        color =
-                            if (source.lastError != null) {
-                                MaterialTheme.colorScheme.error
-                            } else {
-                                MaterialTheme.colorScheme.onSurfaceVariant
-                            },
-                    )
+                }
+
+                AnimatedContent(
+                    targetState = source.lastSyncLabel,
+                    transitionSpec = {
+                        fadeIn(tween(180)) togetherWith fadeOut(tween(140))
+                    },
+                    label = "sourceLastSync",
+                ) { label ->
+                    if (label != null) {
+                        Text(
+                            text = "Last synced $label",
+                            style = MaterialTheme.typography.labelSmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    }
                 }
             }
             Spacer(modifier = Modifier.width(8.dp))
             TrmnlChevronRight()
+        }
+    }
+}
+
+private fun sourceStatusVisual(
+    status: SourceStatus?,
+    extendedColors: TrmnlExtendedColors,
+): Pair<String, StatusColorTriplet> =
+    when (status) {
+        null -> "Checking…" to extendedColors.info
+        SourceStatus.Ready -> "Ready" to extendedColors.success
+        SourceStatus.PermissionRequired -> "Permission needed" to extendedColors.warning
+        SourceStatus.BackgroundPermissionMissing -> "Foreground only" to extendedColors.warning
+        is SourceStatus.Unavailable -> "Unavailable: ${status.reason}" to extendedColors.errorStatus
+    }
+
+@Composable
+private fun AnimatedSourceStatusPill(
+    status: SourceStatus?,
+    extendedColors: TrmnlExtendedColors,
+) {
+    var hasHydrated by remember { mutableStateOf(status != null) }
+    val targetColors = sourceStatusVisual(status, extendedColors).second
+    val colorDurationMs = if (hasHydrated) 220 else 0
+    val containerColor by animateColorAsState(
+        targetValue = targetColors.container,
+        animationSpec = tween(durationMillis = colorDurationMs),
+        label = "sourceStatusPillContainer",
+    )
+    val contentColor by animateColorAsState(
+        targetValue = targetColors.content,
+        animationSpec = tween(durationMillis = colorDurationMs),
+        label = "sourceStatusPillContent",
+    )
+    LaunchedEffect(status) {
+        if (status != null) {
+            hasHydrated = true
+        }
+    }
+
+    Surface(
+        shape = RoundedCornerShape(14.dp),
+        color = containerColor,
+        contentColor = contentColor,
+    ) {
+        AnimatedContent(
+            targetState = status,
+            transitionSpec = {
+                if (initialState == null) {
+                    EnterTransition.None togetherWith ExitTransition.None
+                } else {
+                    (fadeIn(tween(180)) togetherWith fadeOut(tween(140)))
+                        .using(SizeTransform(clip = false))
+                }
+            },
+            label = "sourceStatusPillText",
+        ) { targetStatus ->
+            val (label, _) = sourceStatusVisual(targetStatus, extendedColors)
+            Text(
+                text = label,
+                style = MaterialTheme.typography.labelSmall,
+                modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp),
+            )
+        }
+    }
+}
+
+/**
+ * Source icon badge with a subtle one-shot motion on confirmed enable:
+ * - Health Connect: heart outline fills and settles once.
+ * - Screen Time: clock minute hand ticks forward once and settles.
+ */
+@Composable
+private fun SourceIconPlate(
+    sourceId: SyncSourceId,
+    containerColor: Color,
+    enablePulseCount: Int,
+) {
+    val inkColor = TrmnlTheme.extendedColors.sectionIconInk
+    var lastHandledPulse by remember { mutableIntStateOf(enablePulseCount) }
+    val heartFillAlpha = remember { Animatable(0f) }
+    val heartScale = remember { Animatable(1f) }
+    val clockTickDegrees = remember { Animatable(0f) }
+
+    LaunchedEffect(enablePulseCount) {
+        if (enablePulseCount > lastHandledPulse) {
+            lastHandledPulse = enablePulseCount
+            when (sourceId) {
+                SyncSourceId.HEALTH_CONNECT -> {
+                    heartFillAlpha.snapTo(0f)
+                    heartScale.snapTo(1f)
+                    launch {
+                        heartScale.animateTo(1.14f, tween(160, easing = FastOutSlowInEasing))
+                        heartScale.animateTo(1f, tween(220, easing = FastOutSlowInEasing))
+                    }
+                    heartFillAlpha.animateTo(0.85f, tween(160, easing = FastOutSlowInEasing))
+                    delay(80L)
+                    heartFillAlpha.animateTo(0f, tween(200, easing = FastOutSlowInEasing))
+                }
+
+                SyncSourceId.SCREEN_TIME -> {
+                    clockTickDegrees.snapTo(0f)
+                    clockTickDegrees.animateTo(30f, tween(150, easing = FastOutSlowInEasing))
+                    delay(70L)
+                    clockTickDegrees.animateTo(0f, tween(180, easing = FastOutSlowInEasing))
+                }
+            }
+        }
+    }
+
+    Box(
+        modifier =
+            Modifier
+                .size(42.dp)
+                .clip(CircleShape)
+                .background(containerColor),
+        contentAlignment = Alignment.Center,
+    ) {
+        when (sourceId) {
+            SyncSourceId.HEALTH_CONNECT -> {
+                Box(
+                    modifier =
+                        Modifier
+                            .size(20.dp)
+                            .graphicsLayer {
+                                val s = heartScale.value
+                                scaleX = s
+                                scaleY = s
+                            },
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Icon(
+                        painter = painterResource(UiR.drawable.ic_heart_filled),
+                        contentDescription = null,
+                        tint = inkColor,
+                        modifier =
+                            Modifier
+                                .size(20.dp)
+                                .graphicsLayer { alpha = heartFillAlpha.value },
+                    )
+                    Icon(
+                        painter = painterResource(UiR.drawable.ic_heart_outline),
+                        contentDescription = null,
+                        tint = inkColor,
+                        modifier = Modifier.size(20.dp),
+                    )
+                }
+            }
+
+            SyncSourceId.SCREEN_TIME -> {
+                Canvas(modifier = Modifier.size(20.dp)) {
+                    val strokePx = 1.7.dp.toPx()
+                    val center = Offset(size.width / 2f, size.height / 2f)
+                    val radius = (size.minDimension - strokePx) / 2f
+                    drawCircle(
+                        color = inkColor,
+                        radius = radius,
+                        center = center,
+                        style = Stroke(width = strokePx),
+                    )
+                    // Static short hand (~4 o'clock) matching ic_clock
+                    drawLine(
+                        color = inkColor,
+                        start = center,
+                        end = Offset(center.x + radius * 0.48f, center.y + radius * 0.28f),
+                        strokeWidth = strokePx,
+                        cap = StrokeCap.Round,
+                    )
+                    // Animated minute hand ticks clockwise once on confirmed enable
+                    rotate(degrees = clockTickDegrees.value, pivot = center) {
+                        drawLine(
+                            color = inkColor,
+                            start = center,
+                            end = Offset(center.x, center.y - radius * 0.56f),
+                            strokeWidth = strokePx,
+                            cap = StrokeCap.Round,
+                        )
+                    }
+                }
+            }
         }
     }
 }
