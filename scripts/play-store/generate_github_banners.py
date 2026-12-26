@@ -12,7 +12,7 @@ import shutil
 import subprocess
 import tempfile
 from pathlib import Path
-from PIL import Image, ImageChops
+from PIL import Image, ImageChops, ImageDraw
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
 OUT_DIR = REPO_ROOT / "project-resources" / "github-banner"
@@ -91,10 +91,20 @@ def composite_trmnl_white_frame_to_uri(layout_png: Path, tmp_dir: Path) -> str:
     blended_rgba.putalpha(region_rgba.getchannel("A"))
     frame.paste(blended_rgba, (screen_x, screen_y))
 
-    # Trim excess transparent margin while preserving soft drop shadow
-    cropped = frame.crop((110, 120, 1466, 1082))
+    # Crop tightly to the solid white frame body (x=180..1376, y=180..982) and apply a
+    # clean rounded-corner mask so the source WebP's baked-in shadow is completely removed.
+    # CSS box-shadow then renders a smooth, unclipped shadow in both Light and Dark themes.
+    tight = frame.crop((180, 180, 1376, 982))
+    mask = Image.new("L", tight.size, 0)
+    ImageDraw.Draw(mask).rounded_rectangle(
+        (0, 0, tight.size[0] - 1, tight.size[1] - 1),
+        radius=16,
+        fill=255,
+    )
+    tight.putalpha(mask)
+
     dst = tmp_dir / f"framed_{layout_png.stem}.png"
-    cropped.save(dst, "PNG")
+    tight.save(dst, "PNG")
     return file_to_data_uri(dst)
 
 
@@ -119,7 +129,7 @@ def gateway_readme_banner_html(
         grain_opacity = "0.045"
         card_border = "rgba(255, 255, 255, 0.22)"
         card_shadow = "0 18px 38px rgba(0, 0, 0, 0.56), 0 4px 12px rgba(0, 0, 0, 0.36)"
-        frame_drop = "drop-shadow(0 22px 36px rgba(0, 0, 0, 0.62))"
+        frame_shadow = "0 24px 52px rgba(0, 0, 0, 0.58), 0 6px 18px rgba(0, 0, 0, 0.38)"
     else:
         bg = "#F7F5F0"
         bg_accent = "radial-gradient(circle at 78% 45%, rgba(248, 101, 75, 0.13), transparent 56%)"
@@ -134,7 +144,7 @@ def gateway_readme_banner_html(
         grain_opacity = "0.03"
         card_border = "rgba(23, 22, 20, 0.18)"
         card_shadow = "0 16px 32px rgba(23, 22, 20, 0.18), 0 4px 10px rgba(23, 22, 20, 0.10)"
-        frame_drop = "drop-shadow(0 18px 28px rgba(23, 22, 20, 0.16))"
+        frame_shadow = "0 20px 44px rgba(23, 22, 20, 0.18), 0 6px 14px rgba(23, 22, 20, 0.10)"
 
     return f"""<!DOCTYPE html>
 <html lang="en">
@@ -223,12 +233,13 @@ h1 {{
 }}
 .trmnl-hero {{
   position: absolute;
-  left: 132px;
+  left: 162px;
   top: 50%;
-  transform: translateY(-49%);
-  width: 560px;
+  transform: translateY(-50%);
+  width: 500px;
+  border-radius: 8px;
+  box-shadow: {frame_shadow};
   z-index: 4;
-  filter: {frame_drop};
 }}
 .trmnl-hero img {{
   display: block; width: 100%; height: auto;
