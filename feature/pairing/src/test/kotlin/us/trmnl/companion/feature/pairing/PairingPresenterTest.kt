@@ -1,6 +1,7 @@
 package us.trmnl.companion.feature.pairing
 
 import com.google.common.truth.Truth.assertThat
+import com.slack.circuit.runtime.screen.Screen
 import com.slack.circuit.test.FakeNavigator
 import com.slack.circuit.test.test
 import kotlinx.coroutines.flow.Flow
@@ -45,6 +46,7 @@ class PairingPresenterTest {
                     syncScheduler = scheduler,
                     networkPolicy = PairingNetworkPolicy(allowHttp = false),
                     pairingConfirmation = confirmation,
+                    syncSettingsRouteProvider = SyncSettingsRouteProvider { FakeSyncSettingsScreen },
                 )
 
             presenter.test {
@@ -117,6 +119,7 @@ class PairingPresenterTest {
                     syncScheduler = FakeSyncScheduler(),
                     networkPolicy = PairingNetworkPolicy(allowHttp = false),
                     pairingConfirmation = PairingConfirmation(),
+                    syncSettingsRouteProvider = SyncSettingsRouteProvider { FakeSyncSettingsScreen },
                 )
 
             presenter.test {
@@ -161,6 +164,7 @@ class PairingPresenterTest {
                     syncScheduler = FakeSyncScheduler(),
                     networkPolicy = PairingNetworkPolicy(allowHttp = false),
                     pairingConfirmation = PairingConfirmation(),
+                    syncSettingsRouteProvider = SyncSettingsRouteProvider { FakeSyncSettingsScreen },
                 )
 
             presenter.test {
@@ -193,6 +197,7 @@ class PairingPresenterTest {
                     syncScheduler = FakeSyncScheduler(),
                     networkPolicy = PairingNetworkPolicy(allowHttp = false),
                     pairingConfirmation = PairingConfirmation(),
+                    syncSettingsRouteProvider = SyncSettingsRouteProvider { FakeSyncSettingsScreen },
                 )
 
             presenter.test {
@@ -222,6 +227,7 @@ class PairingPresenterTest {
                     syncScheduler = scheduler,
                     networkPolicy = PairingNetworkPolicy(allowHttp = false),
                     pairingConfirmation = confirmation,
+                    syncSettingsRouteProvider = SyncSettingsRouteProvider { FakeSyncSettingsScreen },
                 )
 
             presenter.test {
@@ -255,6 +261,7 @@ class PairingPresenterTest {
                     syncScheduler = scheduler,
                     networkPolicy = PairingNetworkPolicy(allowHttp = false),
                     pairingConfirmation = confirmation,
+                    syncSettingsRouteProvider = SyncSettingsRouteProvider { FakeSyncSettingsScreen },
                 )
 
             presenter.test {
@@ -296,6 +303,7 @@ class PairingPresenterTest {
                     syncScheduler = scheduler,
                     networkPolicy = PairingNetworkPolicy(allowHttp = false),
                     pairingConfirmation = PairingConfirmation(),
+                    syncSettingsRouteProvider = SyncSettingsRouteProvider { FakeSyncSettingsScreen },
                 )
 
             presenter.test {
@@ -313,6 +321,47 @@ class PairingPresenterTest {
             assertThat(store.credentials.first()).isNull()
             assertThat(scheduler.cancelled).isTrue()
         }
+
+    @Test
+    fun `paired manage screen opens sync settings and exposes active interval`() =
+        runTest {
+            val navigator = FakeNavigator(PairingScreen())
+            val store = FakeCredentialStore()
+            store.save(
+                PairingCredentials(
+                    deviceId = "dev-42",
+                    ingestToken = "tc_live_42",
+                    baseUrl = CompanionDefaults.DEFAULT_BASE_URL,
+                    pairedAtEpochMs = 1_000L,
+                ),
+            )
+            val prefs = FakeSyncPreferencesRepository().apply { setSyncIntervalMinutes(360L) }
+            val presenter =
+                PairingPresenter(
+                    screen = PairingScreen(),
+                    navigator = navigator,
+                    apiClient = FakeCompanionApiClient(PairApiResult.Error(null, "unused")),
+                    credentialStore = store,
+                    syncPreferences = prefs,
+                    syncScheduler = FakeSyncScheduler(),
+                    networkPolicy = PairingNetworkPolicy(allowHttp = false),
+                    pairingConfirmation = PairingConfirmation(),
+                    syncSettingsRouteProvider = SyncSettingsRouteProvider { FakeSyncSettingsScreen },
+                )
+
+            presenter.test {
+                var paired = awaitItem()
+                while (paired.pairedDeviceId == null || paired.syncIntervalMinutes != 360L) {
+                    paired = awaitItem()
+                }
+                paired.eventSink(PairingScreen.Event.OpenSyncSettings)
+                navigator.awaitPop()
+                assertThat(navigator.awaitNextScreen()).isEqualTo(FakeSyncSettingsScreen)
+                cancelAndIgnoreRemainingEvents()
+            }
+        }
+
+    private data object FakeSyncSettingsScreen : Screen
 
     private class FakeCredentialStore : CredentialStore {
         private val state = MutableStateFlow<PairingCredentials?>(null)

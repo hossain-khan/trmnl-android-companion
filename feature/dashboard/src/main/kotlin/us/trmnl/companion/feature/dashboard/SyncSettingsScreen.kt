@@ -86,6 +86,7 @@ import dev.zacsweers.metro.AppScope
 import dev.zacsweers.metro.Assisted
 import dev.zacsweers.metro.AssistedFactory
 import dev.zacsweers.metro.AssistedInject
+import dev.zacsweers.metro.ContributesBinding
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
 import kotlinx.serialization.Serializable
@@ -100,6 +101,7 @@ import us.trmnl.companion.core.ui.components.TrmnlPaperCard
 import us.trmnl.companion.core.ui.components.TrmnlStatusBanner
 import us.trmnl.companion.core.ui.components.TrmnlStatusPill
 import us.trmnl.companion.core.ui.theme.TrmnlTheme
+import us.trmnl.companion.feature.pairing.SyncSettingsRouteProvider
 import us.trmnl.companion.feature.privacy.AboutAppScreen
 import us.trmnl.companion.core.ui.R as UiR
 
@@ -712,6 +714,11 @@ private fun CadenceClockIcon(syncIntervalMinutes: Long) {
             )
         }
     }
+}
+
+@ContributesBinding(AppScope::class)
+internal class DashboardSyncSettingsRouteProvider : SyncSettingsRouteProvider {
+    override fun create(): Screen = SyncSettingsScreen
 }
 
 internal fun formatIntervalChip(minutes: Long): String =
