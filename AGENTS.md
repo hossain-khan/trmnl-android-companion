@@ -15,9 +15,9 @@ trmnl-android-companion/
 │   ├── sync/                    # SyncSource SPI, SyncEngine, SyncPreferencesRepository, CompanionSyncWorker, SyncScheduler
 │   └── ui/                      # Material 3 Expressive TRMNL theme, bundled TRMNL Sans font, shared components
 ├── feature/
-│   ├── dashboard/               # Unified source list, toggles & sync status (Circuit screen)
-│   ├── pairing/                 # Google Code Scanner QR + manual 8-char code pairing + Disconnect (Circuit screen)
-│   └── privacy/                 # Privacy policy & OS permission disclosures (Circuit screen)
+│   ├── dashboard/               # Dashboard, Onboarding, Sync Settings & Sync Activity (Circuit screens)
+│   ├── pairing/                 # Google Code Scanner QR + manual 8-char code + Gateway info + Disconnect
+│   └── privacy/                 # Privacy policy, OS permission disclosures & About screen (Circuit screens)
 ├── source/
 │   ├── health-connect/          # Health Connect SyncSource plugin, collector & settings screen
 │   └── screen-time/             # UsageStatsManager SyncSource plugin, collector & settings screen

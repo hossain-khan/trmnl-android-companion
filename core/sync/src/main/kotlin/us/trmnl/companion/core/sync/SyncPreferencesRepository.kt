@@ -25,7 +25,11 @@ import us.trmnl.companion.core.model.SyncSourceId
 
 /**
  * Stores per-source enablement toggles, last-sync metadata, content hashes, local sync history,
- * cadence preferences, alert toggles, and unpair notices.
+ * cadence preferences, alert toggles, and unpair notices in on-device Preferences DataStore
+ * (`companion_sync_prefs`).
+ *
+ * Sync history (`syncHistory`) is capped at [MAX_SYNC_HISTORY_ENTRIES] (100) compact entries,
+ * stays strictly on-device (never uploaded), and is cleared on user Clear, Disconnect, or re-pair.
  */
 interface SyncPreferencesRepository {
     val unpairedReason: Flow<String?>
@@ -84,7 +88,7 @@ interface SyncPreferencesRepository {
     suspend fun setRateLimitedUntilEpochMs(epochMs: Long?)
 
     companion object {
-        const val MAX_SYNC_HISTORY_ENTRIES = 20
+        const val MAX_SYNC_HISTORY_ENTRIES = 100
         val SUPPORTED_INTERVALS_MINUTES = listOf(30L, 60L, 180L, 360L, 720L)
     }
 }

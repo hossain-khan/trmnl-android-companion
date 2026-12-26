@@ -9,6 +9,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 - Added the **About** screen info icon to the Privacy & Disclosures top app bar (matching Sync Settings).
+- Added a dedicated **Sync Activity** screen (`SyncHistoryScreen`) storing up to 100 on-device sync events with source and status filter chips and a one-tap Clear action (#55).
+
+### Changed
+- Capped inline **Recent Activity** in Sync Settings to the 10 most recent events with a **View All Activity** button, aligned **Stale Sync Alerts** title casing, and respected the device's 12h/24h time format (#55).
 
 ## [0.5.1] - 2026-12-25
 
