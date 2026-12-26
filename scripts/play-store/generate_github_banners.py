@@ -18,16 +18,16 @@ REPO_ROOT = Path(__file__).resolve().parents[2]
 OUT_DIR = REPO_ROOT / "project-resources" / "github-banner"
 
 APP_ICON = REPO_ROOT / "project-resources" / "app-icon" / "play_store_512.png"
-SHOT_DASH_LIGHT = REPO_ROOT / "project-resources/screenshots/pixel-11-pro-2026.12.25-v0.3.0-light/19_dashboard_synced.png"
-SHOT_DASH_DARK = REPO_ROOT / "project-resources/screenshots/pixel-11-pro-2026.12.25-v0.3.0-dark/19_dashboard_synced.png"
-SHOT_HC_LIGHT = REPO_ROOT / "project-resources/screenshots/pixel-11-pro-2026.12.25-v0.3.0-light/20_health_connect_ready.png"
-SHOT_ST_LIGHT = REPO_ROOT / "project-resources/screenshots/pixel-11-pro-2026.12.25-v0.3.0-light/17_screen_time_ready.png"
+SHOT_DASH_LIGHT = REPO_ROOT / "project-resources/screenshots/pixel-11-pro-2026.12.26-v0.8.0-light/24_dashboard_synced.png"
+SHOT_DASH_DARK = REPO_ROOT / "project-resources/screenshots/pixel-11-pro-2026.12.26-v0.8.0-dark/24_dashboard_synced.png"
+SHOT_HC_LIGHT = REPO_ROOT / "project-resources/screenshots/pixel-11-pro-2026.12.26-v0.8.0-light/20b_health_connect_ready.png"
+SHOT_ST_LIGHT = REPO_ROOT / "project-resources/screenshots/pixel-11-pro-2026.12.26-v0.8.0-light/21_screen_time_ready.png"
 
 TRMNL_WHITE_FRAME = REPO_ROOT / "project-resources/trmnl-frame/trmnl-frame-og-model-white.webp"
 LAYOUT_COMBINED = REPO_ROOT / "project-resources/trmnl-displays/combined-og_png-landscape-full.png"
 
-CROP_TOP = 0.068
-CROP_BOTTOM = 0.028
+CROP_TOP = 0.072
+CROP_BOTTOM = 0.025
 
 GRAIN_SVG = (
     "data:image/svg+xml;utf8,"
