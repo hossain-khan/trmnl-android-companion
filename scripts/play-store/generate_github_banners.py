@@ -25,8 +25,6 @@ SHOT_ST_LIGHT = REPO_ROOT / "project-resources/screenshots/pixel-11-pro-2026.12.
 
 TRMNL_WHITE_FRAME = REPO_ROOT / "project-resources/trmnl-frame/trmnl-frame-og-model-white.webp"
 LAYOUT_COMBINED = REPO_ROOT / "project-resources/trmnl-displays/combined-og_png-landscape-full.png"
-LAYOUT_BREAKDOWN = REPO_ROOT / "project-resources/trmnl-displays/breakdown_combined-og_png-landscape-full.png"
-LAYOUT_HEALTH = REPO_ROOT / "project-resources/trmnl-displays/health-og_png-landscape-full.png"
 
 CROP_TOP = 0.068
 CROP_BOTTOM = 0.028
@@ -111,13 +109,12 @@ def composite_trmnl_white_frame_to_uri(layout_png: Path, tmp_dir: Path) -> str:
 def gateway_readme_banner_html(
     theme: str,
     icon_uri: str,
+    phone_uri: str,
     framed_combined_uri: str,
-    breakdown_uri: str,
-    health_uri: str,
 ) -> str:
     if theme == "dark":
         bg = "#171614"
-        bg_accent = "radial-gradient(circle at 78% 45%, rgba(248, 101, 75, 0.22), transparent 54%)"
+        bg_accent = "radial-gradient(circle at 76% 46%, rgba(248, 101, 75, 0.22), transparent 54%)"
         ink = "#F7F5F0"
         ink_sub = "rgba(247, 245, 240, 0.76)"
         eyebrow_bg = "rgba(248, 101, 75, 0.18)"
@@ -127,12 +124,11 @@ def gateway_readme_banner_html(
         pill_border = "rgba(255, 255, 255, 0.20)"
         grid_color = "rgba(255, 255, 255, 0.035)"
         grain_opacity = "0.045"
-        card_border = "rgba(255, 255, 255, 0.22)"
-        card_shadow = "0 18px 38px rgba(0, 0, 0, 0.56), 0 4px 12px rgba(0, 0, 0, 0.36)"
         frame_shadow = "0 24px 52px rgba(0, 0, 0, 0.58), 0 6px 18px rgba(0, 0, 0, 0.38)"
+        phone_shadow = "0 22px 46px rgba(0, 0, 0, 0.62), 0 6px 16px rgba(0, 0, 0, 0.42)"
     else:
         bg = "#F7F5F0"
-        bg_accent = "radial-gradient(circle at 78% 45%, rgba(248, 101, 75, 0.13), transparent 56%)"
+        bg_accent = "radial-gradient(circle at 76% 46%, rgba(248, 101, 75, 0.13), transparent 56%)"
         ink = "#171614"
         ink_sub = "rgba(23, 22, 20, 0.72)"
         eyebrow_bg = "rgba(248, 101, 75, 0.12)"
@@ -142,9 +138,8 @@ def gateway_readme_banner_html(
         pill_border = "rgba(23, 22, 20, 0.15)"
         grid_color = "rgba(23, 22, 20, 0.04)"
         grain_opacity = "0.03"
-        card_border = "rgba(23, 22, 20, 0.18)"
-        card_shadow = "0 16px 32px rgba(23, 22, 20, 0.18), 0 4px 10px rgba(23, 22, 20, 0.10)"
         frame_shadow = "0 20px 44px rgba(23, 22, 20, 0.18), 0 6px 14px rgba(23, 22, 20, 0.10)"
+        phone_shadow = "0 20px 40px rgba(23, 22, 20, 0.24), 0 6px 14px rgba(23, 22, 20, 0.14)"
 
     return f"""<!DOCTYPE html>
 <html lang="en">
@@ -176,7 +171,7 @@ html, body {{ width: 1800px; height: 450px; overflow: hidden; background: {bg}; 
 }}
 .copy {{
   position: absolute; left: 96px; top: 50%; transform: translateY(-50%);
-  width: 780px; z-index: 5;
+  width: 760px; z-index: 5;
 }}
 .brand-row {{
   display: flex; align-items: center; gap: 18px; margin-bottom: 18px;
@@ -196,7 +191,7 @@ h1 {{
   font-size: 68px; font-weight: 600; line-height: 1.03; letter-spacing: -0.03em; margin-bottom: 14px;
 }}
 .subtitle {{
-  font-size: 23px; font-weight: 400; line-height: 1.36; color: {ink_sub}; max-width: 720px; margin-bottom: 22px;
+  font-size: 23px; font-weight: 400; line-height: 1.36; color: {ink_sub}; max-width: 700px; margin-bottom: 22px;
 }}
 .pills {{ display: flex; gap: 10px; }}
 .pill {{
@@ -205,38 +200,30 @@ h1 {{
   font-size: 13px; font-weight: 600; letter-spacing: 0.06em;
 }}
 .stage {{
-  position: absolute; right: 54px; top: 0; width: 840px; height: 450px; z-index: 3;
+  position: absolute; right: 56px; top: 0; width: 850px; height: 450px; z-index: 3;
 }}
-.layout-card {{
+.phone {{
   position: absolute;
-  border-radius: 12px;
-  background: #F4F3EE;
-  padding: 6px;
-  border: 1.5px solid {card_border};
-  box-shadow: {card_shadow};
+  left: 26px; top: 44px; width: 196px;
+  transform: rotate(-4deg);
+  background: linear-gradient(145deg, #2E2A26 0%, #181614 100%);
+  border: 1.5px solid rgba(255,255,255,0.22);
+  padding: 5px; border-radius: 24px;
+  box-shadow: {phone_shadow};
   overflow: hidden;
+  z-index: 4;
 }}
-.layout-card img {{
-  display: block; width: 100%; height: auto; border-radius: 6px;
-}}
-.card-left {{
-  left: 16px; top: 38px; width: 280px;
-  transform: rotate(-7deg);
-  opacity: 0.92;
-  z-index: 2;
-}}
-.card-right {{
-  right: 12px; bottom: 26px; width: 270px;
-  transform: rotate(6deg);
-  opacity: 0.92;
-  z-index: 2;
+.phone-screen {{ width: 100%; border-radius: 19px; overflow: hidden; background: #F7F5F0; }}
+.phone-screen img {{ display: block; width: 100%; height: auto; }}
+.bridge-svg {{
+  position: absolute; left: 224px; top: 185px; width: 108px; height: 80px; z-index: 3;
 }}
 .trmnl-hero {{
   position: absolute;
-  left: 162px;
+  right: 20px;
   top: 50%;
   transform: translateY(-50%);
-  width: 500px;
+  width: 516px;
   border-radius: 8px;
   box-shadow: {frame_shadow};
   z-index: 4;
@@ -264,8 +251,13 @@ h1 {{
       </div>
     </div>
     <div class="stage">
-      <div class="layout-card card-left"><img src="{breakdown_uri}" alt="" /></div>
-      <div class="layout-card card-right"><img src="{health_uri}" alt="" /></div>
+      <div class="phone"><div class="phone-screen"><img src="{phone_uri}" alt="TRMNL Companion Android app" /></div></div>
+      <svg class="bridge-svg" viewBox="0 0 108 80" fill="none" xmlns="http://www.w3.org/2000/svg">
+        <path d="M6 44 C 34 22, 66 22, 96 40" stroke="#F8654B" stroke-width="3" stroke-dasharray="6 6" stroke-linecap="round"/>
+        <polygon points="102,42 90,34 92,47" fill="#F8654B"/>
+        <circle cx="52" cy="27" r="10" fill="#F8654B" fill-opacity="0.18"/>
+        <circle cx="52" cy="27" r="4.5" fill="#F8654B"/>
+      </svg>
       <div class="trmnl-hero"><img src="{framed_combined_uri}" alt="TRMNL OG Daily Goals display" /></div>
     </div>
   </div>
@@ -569,14 +561,13 @@ def main() -> None:
             scale=2,
         )
 
-        # API Gateway 4:1 README banners (dark + light) using the white TRMNL OG frame
+        # API Gateway 4:1 README banners (dark + light): Bridge Flow using the light phone
+        # dashboard on both themes to harmonize with the white TRMNL OG e-paper display.
         framed_combined_uri = composite_trmnl_white_frame_to_uri(LAYOUT_COMBINED, tmp_dir)
-        breakdown_uri = file_to_data_uri(LAYOUT_BREAKDOWN)
-        health_uri = file_to_data_uri(LAYOUT_HEALTH)
 
         render_html_to_png(
             chrome,
-            gateway_readme_banner_html("dark", icon_uri, framed_combined_uri, breakdown_uri, health_uri),
+            gateway_readme_banner_html("dark", icon_uri, dash_light_uri, framed_combined_uri),
             1800,
             450,
             OUT_DIR / "gateway-readme-banner-dark.png",
@@ -585,7 +576,7 @@ def main() -> None:
         )
         render_html_to_png(
             chrome,
-            gateway_readme_banner_html("light", icon_uri, framed_combined_uri, breakdown_uri, health_uri),
+            gateway_readme_banner_html("light", icon_uri, dash_light_uri, framed_combined_uri),
             1800,
             450,
             OUT_DIR / "gateway-readme-banner-light.png",
