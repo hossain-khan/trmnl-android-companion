@@ -382,12 +382,32 @@ function init() {
     }
   });
 
-  // Start on Dual-Desk Synced Dashboard? No, start on 01 Onboarding or 24?
-  // Starting on 24_dashboard_synced showcases BOTH the phone & TRMNL display immediately with Live Sync ready,
-  // while 01_onboarding is one click away in Chapter 1! Wait: user asked to showcase the user-flow,
-  // so starting on 01 Welcome with dualDesk hero framing lets them see BOTH devices immediately and tap Continue!
-  goToScreen("01", { animate: false, skipCamera: true });
-  studio.flyTo(CAMERA_PRESETS.dualDesk, true);
+  // Optional clean-capture mode (?og=split-dark | split-light | cinema) used by
+  // scripts/site/generate_og_images.py to render real WebGL frames for Open Graph cards.
+  const params = new URLSearchParams(window.location.search);
+  const ogMode = params.get("og");
+  if (ogMode) {
+    document.querySelectorAll(".topbar, .story-card, .chapter-rail, .hover-pill").forEach((el) => {
+      el.style.display = "none";
+    });
+    const ogTheme = ogMode.includes("light") ? "light" : "dark";
+    const meta = document.querySelector('meta[name="color-scheme"]');
+    if (meta) meta.content = ogTheme;
+    currentTheme = ogTheme;
+    studio.applyTheme(ogTheme, true);
+    phone.setShowHotspots(false);
+    const ogScreen = params.get("screen") || "24";
+    goToScreen(ogScreen, { animate: false, skipCamera: true });
+    if (ogMode === "cinema") {
+      studio.flyTo({ pos: [0.35, 1.45, 4.95], target: [0.15, -0.18, -0.05] }, true);
+    } else {
+      // Frame both devices cleanly in the right ~56% of the 1200x630 canvas with zero clipping
+      studio.flyTo({ pos: [-1.45, 0.78, 6.55], target: [-1.35, -0.06, -0.05] }, true);
+    }
+  } else {
+    goToScreen("01", { animate: false, skipCamera: true });
+    studio.flyTo(CAMERA_PRESETS.dualDesk, true);
+  }
 
   // Animation loop
   const clock = new THREE.Clock();

@@ -22,6 +22,7 @@ DARK_SRC = REPO_ROOT / "project-resources/screenshots/pixel-11-pro-2026.12.26-v0
 DISPLAYS_SRC = REPO_ROOT / "project-resources/trmnl-displays"
 OG_MODEL_SRC = REPO_ROOT / "project-resources/trmnl-frame/og_model"
 ICON_SRC = REPO_ROOT / "project-resources/app-icon/play_store_512.png"
+OG_IMAGE_SRC = REPO_ROOT / "project-resources/github-banner/pages-og-variants/og-3d-v1-obsidian-split.png"
 FONT_SRC = REPO_ROOT / "core/ui/src/main/res/font/trmnl_sans_variable.ttf"
 
 
@@ -40,6 +41,8 @@ def stage(out_dir: Path) -> None:
         shutil.copy2(OG_MODEL_SRC / stl_name, models_dst / stl_name)
     (assets / "fonts").mkdir(parents=True, exist_ok=True)
     shutil.copy2(ICON_SRC, assets / "app-icon.png")
+    if OG_IMAGE_SRC.exists():
+        shutil.copy2(OG_IMAGE_SRC, assets / "og-image.png")
     shutil.copy2(FONT_SRC, assets / "fonts" / "trmnl_sans_variable.ttf")
 
     # Add .nojekyll so GitHub Pages serves everything as-is
