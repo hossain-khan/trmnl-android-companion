@@ -39,37 +39,37 @@ Screens automatically switch between Light Mode and Dark Mode based on your GitH
   <tr>
     <td align="center">
       <picture>
-        <source media="(prefers-color-scheme: dark)" srcset="project-resources/screenshots/pixel-11-pro-2026.12.25-v0.3.0-dark/06_pairing.png" />
-        <source media="(prefers-color-scheme: light)" srcset="project-resources/screenshots/pixel-11-pro-2026.12.25-v0.3.0-light/06_pairing.png" />
-        <img alt="Pair TRMNL Display screen" src="project-resources/screenshots/pixel-11-pro-2026.12.25-v0.3.0-light/06_pairing.png" width="160" />
+        <source media="(prefers-color-scheme: dark)" srcset="project-resources/screenshots/pixel-11-pro-2026.12.26-v0.8.0-dark/06_pairing.png" />
+        <source media="(prefers-color-scheme: light)" srcset="project-resources/screenshots/pixel-11-pro-2026.12.26-v0.8.0-light/06_pairing.png" />
+        <img alt="Pair TRMNL Display screen" src="project-resources/screenshots/pixel-11-pro-2026.12.26-v0.8.0-light/06_pairing.png" width="160" />
       </picture>
     </td>
     <td align="center">
       <picture>
-        <source media="(prefers-color-scheme: dark)" srcset="project-resources/screenshots/pixel-11-pro-2026.12.25-v0.3.0-dark/19_dashboard_synced.png" />
-        <source media="(prefers-color-scheme: light)" srcset="project-resources/screenshots/pixel-11-pro-2026.12.25-v0.3.0-light/19_dashboard_synced.png" />
-        <img alt="Connected Dashboard screen" src="project-resources/screenshots/pixel-11-pro-2026.12.25-v0.3.0-light/19_dashboard_synced.png" width="160" />
+        <source media="(prefers-color-scheme: dark)" srcset="project-resources/screenshots/pixel-11-pro-2026.12.26-v0.8.0-dark/24_dashboard_synced.png" />
+        <source media="(prefers-color-scheme: light)" srcset="project-resources/screenshots/pixel-11-pro-2026.12.26-v0.8.0-light/24_dashboard_synced.png" />
+        <img alt="Connected Dashboard screen" src="project-resources/screenshots/pixel-11-pro-2026.12.26-v0.8.0-light/24_dashboard_synced.png" width="160" />
       </picture>
     </td>
     <td align="center">
       <picture>
-        <source media="(prefers-color-scheme: dark)" srcset="project-resources/screenshots/pixel-11-pro-2026.12.25-v0.3.0-dark/20_health_connect_ready.png" />
-        <source media="(prefers-color-scheme: light)" srcset="project-resources/screenshots/pixel-11-pro-2026.12.25-v0.3.0-light/20_health_connect_ready.png" />
-        <img alt="Health Connect settings screen" src="project-resources/screenshots/pixel-11-pro-2026.12.25-v0.3.0-light/20_health_connect_ready.png" width="160" />
+        <source media="(prefers-color-scheme: dark)" srcset="project-resources/screenshots/pixel-11-pro-2026.12.26-v0.8.0-dark/20b_health_connect_ready.png" />
+        <source media="(prefers-color-scheme: light)" srcset="project-resources/screenshots/pixel-11-pro-2026.12.26-v0.8.0-light/20b_health_connect_ready.png" />
+        <img alt="Health Connect settings screen" src="project-resources/screenshots/pixel-11-pro-2026.12.26-v0.8.0-light/20b_health_connect_ready.png" width="160" />
       </picture>
     </td>
     <td align="center">
       <picture>
-        <source media="(prefers-color-scheme: dark)" srcset="project-resources/screenshots/pixel-11-pro-2026.12.25-v0.3.0-dark/17_screen_time_ready.png" />
-        <source media="(prefers-color-scheme: light)" srcset="project-resources/screenshots/pixel-11-pro-2026.12.25-v0.3.0-light/17_screen_time_ready.png" />
-        <img alt="Screen Time settings screen" src="project-resources/screenshots/pixel-11-pro-2026.12.25-v0.3.0-light/17_screen_time_ready.png" width="160" />
+        <source media="(prefers-color-scheme: dark)" srcset="project-resources/screenshots/pixel-11-pro-2026.12.26-v0.8.0-dark/21_screen_time_ready.png" />
+        <source media="(prefers-color-scheme: light)" srcset="project-resources/screenshots/pixel-11-pro-2026.12.26-v0.8.0-light/21_screen_time_ready.png" />
+        <img alt="Screen Time settings screen" src="project-resources/screenshots/pixel-11-pro-2026.12.26-v0.8.0-light/21_screen_time_ready.png" width="160" />
       </picture>
     </td>
     <td align="center">
       <picture>
-        <source media="(prefers-color-scheme: dark)" srcset="project-resources/screenshots/pixel-11-pro-2026.12.25-v0.3.0-dark/21_health_connect_json.png" />
-        <source media="(prefers-color-scheme: light)" srcset="project-resources/screenshots/pixel-11-pro-2026.12.25-v0.3.0-light/21_health_connect_json.png" />
-        <img alt="Verified JSON payload preview" src="project-resources/screenshots/pixel-11-pro-2026.12.25-v0.3.0-light/21_health_connect_json.png" width="160" />
+        <source media="(prefers-color-scheme: dark)" srcset="project-resources/screenshots/pixel-11-pro-2026.12.26-v0.8.0-dark/20_health_connect_json.png" />
+        <source media="(prefers-color-scheme: light)" srcset="project-resources/screenshots/pixel-11-pro-2026.12.26-v0.8.0-light/20_health_connect_json.png" />
+        <img alt="Verified JSON payload preview" src="project-resources/screenshots/pixel-11-pro-2026.12.26-v0.8.0-light/20_health_connect_json.png" width="160" />
       </picture>
     </td>
   </tr>
