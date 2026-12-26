@@ -8,6 +8,19 @@ import android.os.Build
 import android.provider.Settings
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.SizeTransform
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.expandVertically
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.shrinkVertically
+import androidx.compose.animation.togetherWith
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -18,6 +31,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
@@ -49,6 +63,11 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.drawscope.rotate
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.unit.dp
@@ -67,6 +86,7 @@ import dev.zacsweers.metro.AppScope
 import dev.zacsweers.metro.Assisted
 import dev.zacsweers.metro.AssistedFactory
 import dev.zacsweers.metro.AssistedInject
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
 import kotlinx.serialization.Serializable
 import us.trmnl.companion.core.security.CredentialStore
@@ -146,6 +166,7 @@ class SyncSettingsPresenter(
         var isBackgroundRestricted by remember {
             mutableStateOf(batteryRestrictionChecker.isBackgroundRestricted())
         }
+        var intervalUpdateJob by remember { mutableStateOf<Job?>(null) }
         val scope = rememberCoroutineScope()
 
         LaunchedEffect(refreshTrigger) {
@@ -192,12 +213,17 @@ class SyncSettingsPresenter(
                 }
 
                 is SyncSettingsScreen.Event.SelectSyncInterval -> {
-                    scope.launch {
-                        syncPreferences.setSyncIntervalMinutes(event.minutes)
-                        if (credentials != null) {
-                            syncScheduler.schedulePeriodicSync(intervalMinutes = event.minutes, replace = true)
-                        }
+                    if (event.minutes == syncIntervalMinutes && intervalUpdateJob?.isActive != true) {
+                        return@State
                     }
+                    intervalUpdateJob?.cancel()
+                    intervalUpdateJob =
+                        scope.launch {
+                            syncPreferences.setSyncIntervalMinutes(event.minutes)
+                            if (credentials != null) {
+                                syncScheduler.schedulePeriodicSync(intervalMinutes = event.minutes, replace = true)
+                            }
+                        }
                 }
 
                 is SyncSettingsScreen.Event.ToggleStaleSyncAlerts -> {
@@ -289,20 +315,35 @@ fun SyncSettingsContent(
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
             TrmnlPaperCard {
-                Text(
-                    text = "Sync Frequency",
-                    style = MaterialTheme.typography.titleMedium,
-                    color = MaterialTheme.colorScheme.onSurface,
-                )
-                Spacer(modifier = Modifier.height(2.dp))
-                Text(
-                    text = "Syncs ${formatCadenceLabel(state.syncIntervalMinutes)} in the background.",
-                    style =
-                        MaterialTheme.typography.bodySmall.copy(
-                            fontFeatureSettings = "tnum",
-                        ),
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    CadenceClockIcon(syncIntervalMinutes = state.syncIntervalMinutes)
+                    Text(
+                        text = "Sync Frequency",
+                        style = MaterialTheme.typography.titleMedium,
+                        color = MaterialTheme.colorScheme.onSurface,
+                    )
+                }
+                Spacer(modifier = Modifier.height(4.dp))
+                AnimatedContent(
+                    targetState = state.syncIntervalMinutes,
+                    transitionSpec = {
+                        fadeIn(tween(180)) togetherWith fadeOut(tween(140))
+                    },
+                    label = "syncCadenceDescription",
+                ) { targetMinutes ->
+                    Text(
+                        text = "Syncs about ${formatCadenceLabel(targetMinutes)} in the background.",
+                        style =
+                            MaterialTheme.typography.bodySmall.copy(
+                                fontFeatureSettings = "tnum",
+                            ),
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
                 Spacer(modifier = Modifier.height(10.dp))
                 Row(
                     modifier =
@@ -313,6 +354,26 @@ fun SyncSettingsContent(
                 ) {
                     SyncPreferencesRepository.SUPPORTED_INTERVALS_MINUTES.forEach { minutes ->
                         val selected = state.syncIntervalMinutes == minutes
+                        val chipContainerColor by animateColorAsState(
+                            targetValue =
+                                if (selected) {
+                                    MaterialTheme.colorScheme.primaryContainer
+                                } else {
+                                    MaterialTheme.colorScheme.surfaceContainerLowest
+                                },
+                            animationSpec = tween(durationMillis = 200, easing = FastOutSlowInEasing),
+                            label = "intervalChipContainer_$minutes",
+                        )
+                        val chipLabelColor by animateColorAsState(
+                            targetValue =
+                                if (selected) {
+                                    MaterialTheme.colorScheme.onPrimaryContainer
+                                } else {
+                                    MaterialTheme.colorScheme.onSurfaceVariant
+                                },
+                            animationSpec = tween(durationMillis = 200, easing = FastOutSlowInEasing),
+                            label = "intervalChipLabel_$minutes",
+                        )
                         FilterChip(
                             selected = selected,
                             onClick = {
@@ -330,8 +391,10 @@ fun SyncSettingsContent(
                             shape = CircleShape,
                             colors =
                                 FilterChipDefaults.filterChipColors(
-                                    selectedContainerColor = MaterialTheme.colorScheme.primaryContainer,
-                                    selectedLabelColor = MaterialTheme.colorScheme.onPrimaryContainer,
+                                    containerColor = chipContainerColor,
+                                    labelColor = chipLabelColor,
+                                    selectedContainerColor = chipContainerColor,
+                                    selectedLabelColor = chipLabelColor,
                                 ),
                         )
                     }
@@ -339,57 +402,68 @@ fun SyncSettingsContent(
             }
 
             TrmnlPaperCard {
-                if (state.isBackgroundRestricted) {
-                    TrmnlStatusBanner(
-                        title = "Background sync restricted",
-                        message =
-                            "Battery usage is set to Restricted, which can pause automatic updates. " +
-                                "Allow background usage for reliable syncing.",
-                        colors = extendedColors.warning,
-                    )
-                    Spacer(modifier = Modifier.height(10.dp))
-                    OutlinedButton(
-                        onClick = {
-                            val batteryIntent = Intent(Settings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS)
-                            val appDetailsIntent =
-                                Intent(
-                                    Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
-                                    Uri.fromParts("package", context.packageName, null),
-                                )
-                            runCatching { context.startActivity(batteryIntent) }
-                                .onFailure { context.startActivity(appDetailsIntent) }
-                        },
-                        shape = CircleShape,
-                        modifier = Modifier.fillMaxWidth(),
-                    ) {
-                        Text("Battery Settings")
-                    }
-                } else {
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                        verticalAlignment = Alignment.CenterVertically,
-                    ) {
-                        Column(
-                            modifier = Modifier.weight(1f),
-                            verticalArrangement = Arrangement.spacedBy(2.dp),
-                        ) {
-                            Text(
-                                text = "Background Access",
-                                style = MaterialTheme.typography.titleMedium,
-                                color = MaterialTheme.colorScheme.onSurface,
+                AnimatedContent(
+                    targetState = state.isBackgroundRestricted,
+                    transitionSpec = {
+                        (fadeIn(tween(200)) togetherWith fadeOut(tween(150)))
+                            .using(SizeTransform(clip = false))
+                    },
+                    label = "backgroundAccessState",
+                ) { restricted ->
+                    if (restricted) {
+                        Column(modifier = Modifier.fillMaxWidth()) {
+                            TrmnlStatusBanner(
+                                title = "Background sync restricted",
+                                message =
+                                    "Battery usage is set to Restricted, which can pause automatic updates. " +
+                                        "Allow background usage for reliable syncing.",
+                                colors = extendedColors.warning,
                             )
-                            Text(
-                                text = "Android can run scheduled syncs normally.",
-                                style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            Spacer(modifier = Modifier.height(10.dp))
+                            OutlinedButton(
+                                onClick = {
+                                    val batteryIntent = Intent(Settings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS)
+                                    val appDetailsIntent =
+                                        Intent(
+                                            Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
+                                            Uri.fromParts("package", context.packageName, null),
+                                        )
+                                    runCatching { context.startActivity(batteryIntent) }
+                                        .onFailure { context.startActivity(appDetailsIntent) }
+                                },
+                                shape = CircleShape,
+                                modifier = Modifier.fillMaxWidth(),
+                            ) {
+                                Text("Battery Settings")
+                            }
+                        }
+                    } else {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            Column(
+                                modifier = Modifier.weight(1f),
+                                verticalArrangement = Arrangement.spacedBy(2.dp),
+                            ) {
+                                Text(
+                                    text = "Background Access",
+                                    style = MaterialTheme.typography.titleMedium,
+                                    color = MaterialTheme.colorScheme.onSurface,
+                                )
+                                Text(
+                                    text = "Android can run scheduled syncs normally.",
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                )
+                            }
+                            Spacer(modifier = Modifier.width(8.dp))
+                            TrmnlStatusPill(
+                                text = "Allowed",
+                                colors = extendedColors.success,
                             )
                         }
-                        Spacer(modifier = Modifier.width(8.dp))
-                        TrmnlStatusPill(
-                            text = "Allowed",
-                            colors = extendedColors.success,
-                        )
                     }
                 }
             }
@@ -434,6 +508,21 @@ fun SyncSettingsContent(
                             }
                         },
                     )
+                }
+                AnimatedVisibility(
+                    visible = state.staleSyncAlertsEnabled,
+                    enter = expandVertically(expandFrom = Alignment.Top) + fadeIn(tween(180)),
+                    exit = shrinkVertically(shrinkTowards = Alignment.Top) + fadeOut(tween(140)),
+                    label = "staleSyncAlertGuidance",
+                ) {
+                    Column {
+                        Spacer(modifier = Modifier.height(8.dp))
+                        Text(
+                            text = "Alerts stay quiet and trigger at most once per day - never on every sync.",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    }
                 }
             }
 
@@ -508,26 +597,40 @@ fun SyncSettingsContent(
                     }
                 }
 
-                if (state.recentHistory.isEmpty()) {
-                    Spacer(modifier = Modifier.height(10.dp))
-                    Text(
-                        text = "No sync events recorded yet. Run Sync Now from the home screen to test.",
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
-                } else {
-                    Spacer(modifier = Modifier.height(10.dp))
-                    state.recentHistory.forEachIndexed { index, item ->
-                        if (index > 0) {
-                            HorizontalDivider(
-                                modifier = Modifier.padding(vertical = 8.dp),
-                                color = MaterialTheme.colorScheme.outlineVariant,
+                AnimatedContent(
+                    targetState = state.recentHistory,
+                    contentKey = { items -> items.isEmpty() },
+                    transitionSpec = {
+                        (fadeIn(tween(200)) togetherWith fadeOut(tween(150)))
+                            .using(SizeTransform(clip = false))
+                    },
+                    label = "recentActivityContent",
+                ) { items ->
+                    if (items.isEmpty()) {
+                        Column {
+                            Spacer(modifier = Modifier.height(10.dp))
+                            Text(
+                                text = "No sync events recorded yet. Run Sync Now from the home screen to test.",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
                             )
                         }
-                        SyncHistoryRow(
-                            item = item,
-                            timestampLabel = formatSyncTime(item.timestampEpochMs, calendar.is24Hour, calendar.zone),
-                        )
+                    } else {
+                        Column {
+                            Spacer(modifier = Modifier.height(10.dp))
+                            items.forEachIndexed { index, item ->
+                                if (index > 0) {
+                                    HorizontalDivider(
+                                        modifier = Modifier.padding(vertical = 8.dp),
+                                        color = MaterialTheme.colorScheme.outlineVariant,
+                                    )
+                                }
+                                SyncHistoryRow(
+                                    item = item,
+                                    timestampLabel = formatSyncTime(item.timestampEpochMs, calendar.is24Hour, calendar.zone),
+                                )
+                            }
+                        }
                     }
                 }
                 Spacer(modifier = Modifier.height(14.dp))
@@ -546,6 +649,67 @@ fun SyncSettingsContent(
                     )
                 }
             }
+        }
+    }
+}
+
+/**
+ * Compact 12-hour cadence dial whose hand and shaded arc smoothly rotate to reflect the selected
+ * sync interval (`30m = 15°`, `1h = 30°`, `3h = 90°`, `6h = 180°`, `12h = 360°`).
+ */
+@Composable
+private fun CadenceClockIcon(syncIntervalMinutes: Long) {
+    val ringColor = MaterialTheme.colorScheme.onSurfaceVariant
+    val accentColor = MaterialTheme.colorScheme.primary
+    val targetSweepDegrees = (syncIntervalMinutes.coerceIn(30L, 720L) * 0.5f)
+    val sweepDegrees by animateFloatAsState(
+        targetValue = targetSweepDegrees,
+        animationSpec = tween(durationMillis = 320, easing = FastOutSlowInEasing),
+        label = "cadenceDialSweep",
+    )
+
+    Canvas(modifier = Modifier.size(20.dp)) {
+        val strokePx = 1.6.dp.toPx()
+        val center = Offset(size.width / 2f, size.height / 2f)
+        val radius = (size.minDimension - strokePx) / 2f
+        val innerRadius = (radius - strokePx).coerceAtLeast(1f)
+
+        // Proportional shaded wedge from 12 o'clock representing the selected duration on a 12h dial
+        drawArc(
+            color = accentColor.copy(alpha = 0.24f),
+            startAngle = -90f,
+            sweepAngle = sweepDegrees,
+            useCenter = true,
+            topLeft = Offset(center.x - innerRadius, center.y - innerRadius),
+            size = Size(innerRadius * 2f, innerRadius * 2f),
+        )
+
+        // Outer dial ring
+        drawCircle(
+            color = ringColor,
+            radius = radius,
+            center = center,
+            style = Stroke(width = strokePx),
+        )
+
+        // Subtle 12 o'clock reference hand
+        drawLine(
+            color = ringColor.copy(alpha = 0.45f),
+            start = center,
+            end = Offset(center.x, center.y - radius * 0.54f),
+            strokeWidth = 1.2.dp.toPx(),
+            cap = StrokeCap.Round,
+        )
+
+        // Active hand pointing to the selected duration on the 12-hour dial
+        rotate(degrees = sweepDegrees, pivot = center) {
+            drawLine(
+                color = accentColor,
+                start = center,
+                end = Offset(center.x, center.y - radius * 0.62f),
+                strokeWidth = strokePx,
+                cap = StrokeCap.Round,
+            )
         }
     }
 }
