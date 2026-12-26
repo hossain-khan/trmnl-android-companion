@@ -3,6 +3,13 @@ package us.trmnl.companion.source.screentime
 import android.content.Intent
 import android.net.Uri
 import android.provider.Settings
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.expandVertically
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.shrinkVertically
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -357,22 +364,67 @@ fun ScreenTimeSettingsContent(
                     ) {
                         Text("Preview on this phone")
                     }
-                    state.snapshotError?.let { error ->
-                        Spacer(modifier = Modifier.height(10.dp))
-                        TrmnlStatusBanner(
-                            title = "Could not collect snapshot",
-                            message = error,
-                            colors = extendedColors.warning,
-                        )
+                    var lastNonNullError by remember { mutableStateOf(state.snapshotError) }
+                    if (state.snapshotError != null) {
+                        lastNonNullError = state.snapshotError
                     }
-                    state.snapshotPreview?.let { preview ->
-                        Spacer(modifier = Modifier.height(12.dp))
-                        TrmnlCollapsiblePayloadCard(
-                            byteSize = preview.byteSize,
-                            maxBytes = preview.maxBytes,
-                            payloadText = preview.payloadText,
-                            ledgerEntries = preview.ledgerEntries,
-                        )
+                    AnimatedVisibility(
+                        visible = state.snapshotError != null,
+                        enter =
+                            expandVertically(
+                                expandFrom = Alignment.Top,
+                                animationSpec = tween(durationMillis = 220, easing = FastOutSlowInEasing),
+                            ) + fadeIn(tween(durationMillis = 180)),
+                        exit =
+                            shrinkVertically(
+                                shrinkTowards = Alignment.Top,
+                                animationSpec = tween(durationMillis = 180, easing = FastOutSlowInEasing),
+                            ) + fadeOut(tween(durationMillis = 140)),
+                        label = "screenTimeSnapshotError",
+                    ) {
+                        val error = state.snapshotError ?: lastNonNullError
+                        if (error != null) {
+                            Column {
+                                Spacer(modifier = Modifier.height(10.dp))
+                                TrmnlStatusBanner(
+                                    title = "Could not collect snapshot",
+                                    message = error,
+                                    colors = extendedColors.warning,
+                                )
+                            }
+                        }
+                    }
+
+                    var lastNonNullPreview by remember { mutableStateOf(state.snapshotPreview) }
+                    if (state.snapshotPreview != null) {
+                        lastNonNullPreview = state.snapshotPreview
+                    }
+                    AnimatedVisibility(
+                        visible = state.snapshotPreview != null,
+                        enter =
+                            expandVertically(
+                                expandFrom = Alignment.Top,
+                                animationSpec = tween(durationMillis = 260, easing = FastOutSlowInEasing),
+                            ) + fadeIn(tween(durationMillis = 200)),
+                        exit =
+                            shrinkVertically(
+                                shrinkTowards = Alignment.Top,
+                                animationSpec = tween(durationMillis = 200, easing = FastOutSlowInEasing),
+                            ) + fadeOut(tween(durationMillis = 140)),
+                        label = "screenTimeSnapshotPreview",
+                    ) {
+                        val preview = state.snapshotPreview ?: lastNonNullPreview
+                        if (preview != null) {
+                            Column {
+                                Spacer(modifier = Modifier.height(12.dp))
+                                TrmnlCollapsiblePayloadCard(
+                                    byteSize = preview.byteSize,
+                                    maxBytes = preview.maxBytes,
+                                    payloadText = preview.payloadText,
+                                    ledgerEntries = preview.ledgerEntries,
+                                )
+                            }
+                        }
                     }
                 }
             }

@@ -683,17 +683,22 @@ fun TrmnlCollapsiblePayloadCard(
 ) {
     var expanded by remember(payloadText) { mutableStateOf(false) }
     var copied by remember(payloadText) { mutableStateOf(false) }
+    var meterRevealed by remember(payloadText) { mutableStateOf(false) }
     val context = LocalContext.current
     val extendedColors = TrmnlTheme.extendedColors
     val formattedPayload = remember(payloadText) { formatJsonForDisplay(payloadText) }
+
+    LaunchedEffect(payloadText) {
+        meterRevealed = true
+    }
 
     val meterFraction =
         remember(byteSize, maxBytes) {
             if (maxBytes <= 0) 0f else (byteSize.toFloat() / maxBytes.toFloat()).coerceIn(0f, 1f)
         }
     val animatedMeter by animateFloatAsState(
-        targetValue = meterFraction,
-        animationSpec = tween(durationMillis = 260, easing = FastOutSlowInEasing),
+        targetValue = if (meterRevealed) meterFraction else 0f,
+        animationSpec = tween(durationMillis = 320, easing = FastOutSlowInEasing),
         label = "payloadByteMeter",
     )
     val chevronRotation by animateFloatAsState(
