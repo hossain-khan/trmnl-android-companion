@@ -1,0 +1,179 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="color-scheme" content="light dark" />
+  <script>
+    try {
+      const saved = localStorage.getItem("color-scheme");
+      if (saved === "light" || saved === "dark") {
+        document.querySelector('meta[name="color-scheme"]').content = saved;
+      }
+    } catch (_) {}
+  </script>
+  <title>TRMNL Companion - Interactive 3D User Flow</title>
+  <meta
+    name="description"
+    content="Explore TRMNL Companion for Android in an interactive 3D studio: tap through all 27 Light and Dark screens, inspect compact JSON payloads, and watch live e-paper syncs."
+  />
+  <link rel="icon" type="image/png" href="./assets/app-icon.png" />
+  <link rel="stylesheet" href="./styles/main.css" />
+  <script type="importmap">
+    {
+      "imports": {
+        "three": "https://esm.sh/three@0.172.0",
+        "three/addons/": "https://esm.sh/three@0.172.0/examples/jsm/"
+      }
+    }
+  </script>
+</head>
+<body>
+  <canvas id="stage" aria-label="Interactive 3D desk showcasing TRMNL Companion on Android and a TRMNL e-paper display"></canvas>
+
+  <!-- Floating 3D-anchored tooltip & privacy callouts -->
+  <div id="hover-pill" class="hover-pill" role="status" aria-live="polite" hidden>
+    <span class="hover-pill__dot" aria-hidden="true"></span>
+    <span id="hover-pill-text"></span>
+  </div>
+
+  <div id="xray-layer" class="xray-layer" aria-hidden="true" hidden>
+    <div class="xray-tag" data-anchor="raw">
+      <strong>Stays on Phone</strong>
+      <span>Raw Health Connect &amp; app names never leave</span>
+    </div>
+    <div class="xray-tag" data-anchor="tink">
+      <strong>Encrypted Storage</strong>
+      <span>DataStore + Google Tink AEAD credentials</span>
+    </div>
+    <div class="xray-tag" data-anchor="https">
+      <strong>Compact HTTPS Summary</strong>
+      <span>&lt; 4 KB daily totals only to companion.trmnl.us</span>
+    </div>
+    <div class="xray-tag" data-anchor="perms">
+      <strong>Minimal Permissions</strong>
+      <span>No Camera, no AD_ID, no QUERY_ALL_PACKAGES</span>
+    </div>
+  </div>
+
+  <div id="gateway-badge" class="gateway-badge" aria-hidden="true" hidden>
+    <span class="gateway-badge__pulse"></span>
+    <span class="gateway-badge__host">companion.trmnl.us</span>
+    <span id="gateway-badge-bytes" class="gateway-badge__bytes">665 B HTTPS</span>
+  </div>
+
+  <!-- Editorial Top Bar -->
+  <header class="topbar">
+    <div class="brand">
+      <img class="brand__icon" src="./assets/app-icon.png" alt="TRMNL Companion icon" width="34" height="34" />
+      <div class="brand__text">
+        <span class="brand__title">TRMNL Companion</span>
+        <span class="brand__meta">v0.8.0 &middot; 3D Interactive Flow</span>
+      </div>
+    </div>
+
+    <div class="toolbar" role="toolbar" aria-label="Studio controls">
+      <button id="btn-sync" class="pill-btn pill-btn--primary" type="button" title="Watch live 3D sync beam and e-paper refresh (S)">
+        <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <path d="M21 12a9 9 0 0 0-9-9 9.75 9.75 0 0 0-6.74 2.74L3 8" />
+          <path d="M3 3v5h5" />
+          <path d="M3 12a9 9 0 0 0 9 9 9.75 9.75 0 0 0 6.74-2.74L21 16" />
+          <path d="M16 16h5v5" />
+        </svg>
+        <span>Live Sync</span>
+      </button>
+
+      <button id="btn-xray" class="pill-btn" type="button" aria-pressed="false" title="Toggle Privacy X-Ray exploded view (X)">
+        <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z" />
+        </svg>
+        <span>Privacy X-Ray</span>
+      </button>
+
+      <button id="btn-guides" class="pill-btn" type="button" aria-pressed="true" title="Show or hide tappable hotspot guides (G)">
+        <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <circle cx="12" cy="12" r="9" />
+          <circle cx="12" cy="12" r="3" />
+        </svg>
+        <span>Hotspots</span>
+      </button>
+
+      <button id="btn-sound" class="pill-btn pill-btn--icon" type="button" aria-pressed="false" aria-label="Enable tactile sound effects" title="Toggle tactile sound effects (M)">
+        <svg class="icon-muted" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5" />
+          <line x1="23" y1="9" x2="17" y2="15" />
+          <line x1="17" y1="9" x2="23" y2="15" />
+        </svg>
+        <svg class="icon-unmuted" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5" />
+          <path d="M15.54 8.46a5 5 0 0 1 0 7.07" />
+          <path d="M19.07 4.93a10 10 0 0 1 0 14.14" />
+        </svg>
+      </button>
+
+      <button id="btn-theme" class="pill-btn pill-btn--icon" type="button" aria-label="Toggle Light and Dark Mode" title="Switch Day / Night studio & phone theme (T)">
+        <svg class="icon-sun" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <circle cx="12" cy="12" r="4" />
+          <path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41" />
+        </svg>
+        <svg class="icon-moon" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z" />
+        </svg>
+      </button>
+
+      <button id="btn-reset" class="pill-btn pill-btn--icon" type="button" aria-label="Reset 3D camera" title="Reset camera framing (R)">
+        <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <path d="M3 12a9 9 0 1 0 3-6.7L3 8" />
+          <path d="M3 3v5h5" />
+        </svg>
+      </button>
+
+      <a class="pill-btn pill-btn--ghost" href="https://github.com/hossain-khan/trmnl-android-companion" target="_blank" rel="noopener noreferrer">
+        GitHub
+      </a>
+    </div>
+  </header>
+
+  <!-- Floating Editorial Story Card -->
+  <aside class="story-card" aria-label="Current screen details">
+    <div class="story-card__head">
+      <span id="story-badge" class="story-badge">01 / 27 &middot; Onboarding</span>
+      <div class="story-nav">
+        <button id="btn-prev" class="mini-btn" type="button" aria-label="Previous screen" title="Previous screen (Left Arrow)">&larr;</button>
+        <button id="btn-next" class="mini-btn" type="button" aria-label="Next screen" title="Next screen (Right Arrow)">&rarr;</button>
+      </div>
+    </div>
+    <h1 id="story-title" class="story-card__title">Welcome to TRMNL Companion</h1>
+    <p id="story-desc" class="story-card__desc"></p>
+    <div id="story-actions" class="story-card__actions"></div>
+    <p class="story-card__hint">
+      Click highlighted areas on the 3D phone, click the TRMNL display to cycle layouts, or drag to orbit.
+    </p>
+  </aside>
+
+  <!-- Bottom Chapter Rail -->
+  <nav class="chapter-rail" aria-label="User flow chapters">
+    <div id="chapter-list" class="chapter-list"></div>
+    <div class="display-pill">
+      <span class="display-pill__label">E-Paper Layout:</span>
+      <button id="btn-layout" class="display-pill__btn" type="button" title="Click to cycle TRMNL e-paper layout">
+        Combined Goals
+      </button>
+    </div>
+  </nav>
+
+  <!-- Graceful WebGL fallback -->
+  <noscript>
+    <div class="fallback-banner">
+      Enable JavaScript to explore the interactive 3D TRMNL Companion showcase.
+    </div>
+  </noscript>
+  <div id="webgl-fallback" class="fallback-banner" hidden>
+    WebGL is unavailable in this browser. Visit the
+    <a href="https://github.com/hossain-khan/trmnl-android-companion">GitHub repository</a>
+    to browse all screenshots and documentation.
+  </div>
+
+  <script type="module" src="./js/app.js"></script>
+</body>
+</html>
