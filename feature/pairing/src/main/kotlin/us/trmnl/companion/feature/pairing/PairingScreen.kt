@@ -94,6 +94,7 @@ import us.trmnl.companion.core.security.CredentialStore
 import us.trmnl.companion.core.sync.SyncPreferencesRepository
 import us.trmnl.companion.core.sync.SyncScheduler
 import us.trmnl.companion.core.ui.components.TrmnlBackIconButton
+import us.trmnl.companion.core.ui.components.TrmnlChevronRight
 import us.trmnl.companion.core.ui.components.TrmnlPaperCard
 import us.trmnl.companion.core.ui.components.TrmnlSectionIconPlate
 import us.trmnl.companion.core.ui.components.TrmnlStatusBanner
@@ -117,6 +118,7 @@ data class PairingScreen(
         val isCheckingPairing: Boolean,
         val pairedDeviceId: String?,
         val pairedBaseUrl: String?,
+        val syncIntervalMinutes: Long,
         val pairingCode: String,
         val serverUrl: String,
         val showAdvancedUrl: Boolean,
@@ -154,6 +156,8 @@ data class PairingScreen(
 
         data object Disconnect : Event
 
+        data object OpenSyncSettings : Event
+
         data object NavigateBack : Event
     }
 }
@@ -168,6 +172,7 @@ class PairingPresenter(
     private val syncScheduler: SyncScheduler,
     private val networkPolicy: PairingNetworkPolicy,
     private val pairingConfirmation: PairingConfirmation,
+    private val syncSettingsRouteProvider: SyncSettingsRouteProvider,
 ) : Presenter<PairingScreen.State> {
     @Composable
     override fun present(): PairingScreen.State {
@@ -175,6 +180,9 @@ class PairingPresenter(
             credentialStore.credentials.map { CredentialSnapshot(it) }
         }.collectAsState(initial = null)
         val credentials = credentialSnapshot?.credentials
+        val syncIntervalMinutes by syncPreferences.syncIntervalMinutes.collectAsState(
+            initial = SyncScheduler.DEFAULT_INTERVAL_MINUTES,
+        )
         var pairingCode by remember { mutableStateOf(screen.prefilledCode.orEmpty()) }
         var serverUrl by remember {
             mutableStateOf(screen.prefilledApiUrl ?: CompanionDefaults.DEFAULT_BASE_URL)
@@ -245,6 +253,7 @@ class PairingPresenter(
             isCheckingPairing = credentialSnapshot == null,
             pairedDeviceId = credentials?.deviceId,
             pairedBaseUrl = credentials?.baseUrl,
+            syncIntervalMinutes = syncIntervalMinutes,
             pairingCode = pairingCode,
             serverUrl = serverUrl,
             showAdvancedUrl = showAdvancedUrl,
@@ -345,6 +354,10 @@ class PairingPresenter(
                         syncPreferences.resetPairingState()
                         syncPreferences.setUnpairedReason(null)
                     }
+                }
+
+                PairingScreen.Event.OpenSyncSettings -> {
+                    navigator.goTo(syncSettingsRouteProvider.create())
                 }
 
                 PairingScreen.Event.NavigateBack -> {
@@ -489,6 +502,42 @@ fun PairingContent(
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
                 }
+
+                TrmnlPaperCard(
+                    onClick = { state.eventSink(PairingScreen.Event.OpenSyncSettings) },
+                ) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(12.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        TrmnlSectionIconPlate(
+                            containerColor = extendedColors.sectionSand.copy(alpha = 0.7f),
+                            iconRes = UiR.drawable.ic_settings,
+                            size = 38.dp,
+                            iconSize = 19.dp,
+                        )
+                        Column(
+                            modifier = Modifier.weight(1f),
+                            verticalArrangement = Arrangement.spacedBy(2.dp),
+                        ) {
+                            Text(
+                                text = "Data Sync Settings",
+                                style = MaterialTheme.typography.titleMedium,
+                                color = MaterialTheme.colorScheme.onSurface,
+                            )
+                            Text(
+                                text = "Syncs ${formatPairingCadenceLabel(state.syncIntervalMinutes)} · Alerts & activity",
+                                style =
+                                    MaterialTheme.typography.bodySmall.copy(
+                                        fontFeatureSettings = "tnum",
+                                    ),
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
+                        }
+                        TrmnlChevronRight()
+                    }
+                }
             }
 
             if (state.isCheckingPairing) {
@@ -572,6 +621,13 @@ fun PairingContent(
 }
 
 private const val TRMNL_PLUGINS_URL = "https://trmnl.com/plugins"
+
+private fun formatPairingCadenceLabel(minutes: Long): String =
+    when (minutes) {
+        30L -> "every 30 min"
+        60L -> "hourly"
+        else -> "every ${minutes / 60L} hours"
+    }
 
 @Composable
 private fun PairingForm(

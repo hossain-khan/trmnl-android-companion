@@ -7,6 +7,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+- Added a **Data Sync Settings** shortcut card on **Manage TRMNL Display** when paired, showing the active sync cadence and opening Sync Settings directly.
+
 ### Changed
 - Polished **Sync Settings** (R10): animated frequency chip transitions, crossfading approximate cadence copy with a proportional 12-hour cadence dial, serialized rapid frequency changes, animated background-access state changes on return, expandable stale-sync alert guidance, and smooth empty-state transitions after clearing activity.
 - Animated the 3-node **About Gateway Server** schematic (R07) with a single-pass Android -> HTTPS Gateway -> TRMNL ("Next refresh") packet flow, selectable endpoint URL, RTL-aware drawing, and stacked layout at large font scales.
