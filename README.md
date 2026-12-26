@@ -26,7 +26,7 @@ Learn more, set up the plugin, and review full privacy details at **[companion.t
 
 ## Screenshots
 
-Screens automatically switch between Light Mode and Dark Mode based on your GitHub theme.
+Explore all 27 Light & Dark Mode screens and live e-paper syncs in the **[Interactive 3D User-Flow Showcase](https://hossain-khan.github.io/trmnl-android-companion/)**, or browse highlights below (screens automatically switch between Light Mode and Dark Mode based on your GitHub theme).
 
 <table>
   <tr>
