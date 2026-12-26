@@ -114,7 +114,7 @@ export class Phone3D {
     // 1. High-detail sculpted Pixel Pro chassis
     this.bodyGroup = new THREE.Group();
 
-    // Polished Champagne-Titanium mid-frame rail (matches Pixel 11 Pro Olive reference + TRMNL Warm Paper)
+    // Polished Light-Gray / Silver-Titanium mid-frame rail (pairs cleanly with the white TRMNL OG frame)
     const railShape = createRoundedRectShape(PHONE_W - 0.024, PHONE_H - 0.024, 0.155);
     const railGeo = new THREE.ExtrudeGeometry(railShape, {
       depth: PHONE_D - 0.028,
@@ -126,9 +126,9 @@ export class Phone3D {
     });
     railGeo.center();
     const railMat = new THREE.MeshStandardMaterial({
-      color: 0xc4bc9e,
-      roughness: 0.16,
-      metalness: 0.92,
+      color: 0xc9ccd1,
+      roughness: 0.17,
+      metalness: 0.9,
     });
     const railMesh = new THREE.Mesh(railGeo, railMat);
     railMesh.castShadow = true;
@@ -149,14 +149,14 @@ export class Phone3D {
     frontBezel.position.z = PHONE_D / 2 + 0.001;
     this.bodyGroup.add(frontBezel);
 
-    // Matte Olive / Sage frosted rear glass panel (harmonizes with TRMNL's Muted Sage palette)
+    // Matte Light-Gray frosted rear glass panel (complements the matte white TRMNL OG hardware)
     const backPanelGeo = new THREE.ShapeGeometry(frontBezelShape, 24);
     const backPanelMat = new THREE.MeshPhysicalMaterial({
-      color: 0x949c82,
-      roughness: 0.54,
-      metalness: 0.05,
-      clearcoat: 0.16,
-      clearcoatRoughness: 0.42,
+      color: 0xc6c9cd,
+      roughness: 0.48,
+      metalness: 0.06,
+      clearcoat: 0.22,
+      clearcoatRoughness: 0.36,
     });
     const backPanel = new THREE.Mesh(backPanelGeo, backPanelMat);
     backPanel.rotation.y = Math.PI;
@@ -164,7 +164,7 @@ export class Phone3D {
     this.bodyGroup.add(backPanel);
 
     // Subtle antenna band lines on top/bottom of side rails
-    const bandMat = new THREE.MeshStandardMaterial({ color: 0x6f6958, roughness: 0.5, metalness: 0.2 });
+    const bandMat = new THREE.MeshStandardMaterial({ color: 0x8b8f96, roughness: 0.48, metalness: 0.22 });
     [-0.92, 0.92].forEach((by) => {
       [-1, 1].forEach((side) => {
         const band = new THREE.Mesh(new THREE.BoxGeometry(0.006, 0.022, PHONE_D - 0.024), bandMat);
@@ -173,11 +173,11 @@ export class Phone3D {
       });
     });
 
-    // Tactile side power & volume buttons (polished champagne titanium)
+    // Tactile side power & volume buttons (polished silver titanium)
     const btnMat = new THREE.MeshStandardMaterial({
-      color: 0xd0c8ab,
+      color: 0xd5d8dd,
       roughness: 0.15,
-      metalness: 0.94,
+      metalness: 0.92,
     });
     const powerBtn = new THREE.Mesh(new RoundedBoxGeometry(0.022, 0.17, 0.032, 3, 0.008), btnMat);
     powerBtn.position.set(PHONE_W / 2 + 0.006, 0.38, 0);

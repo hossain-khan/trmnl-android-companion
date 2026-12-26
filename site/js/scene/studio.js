@@ -9,13 +9,15 @@ function createDeskGridTexture(isDark) {
   canvas.height = size;
   const ctx = canvas.getContext("2d");
 
-  ctx.fillStyle = isDark ? "#1a1918" : "#ece8e0";
+  // Warm drafting-mat stone in Light Mode so the white TRMNL OG frame pops cleanly
+  ctx.fillStyle = isDark ? "#1a1918" : "#dcd6ca";
   ctx.fillRect(0, 0, size, size);
 
-  ctx.strokeStyle = isDark ? "rgba(239, 235, 228, 0.055)" : "rgba(34, 32, 30, 0.065)";
+  // Minor graph-paper subdivisions (every 32px)
+  const minor = 32;
+  ctx.strokeStyle = isDark ? "rgba(239, 235, 228, 0.035)" : "rgba(34, 32, 30, 0.065)";
   ctx.lineWidth = 1;
-  const step = 64;
-  for (let i = 0; i <= size; i += step) {
+  for (let i = 0; i <= size; i += minor) {
     ctx.beginPath();
     ctx.moveTo(i, 0);
     ctx.lineTo(i, size);
@@ -27,20 +29,47 @@ function createDeskGridTexture(isDark) {
     ctx.stroke();
   }
 
-  // Subtle registration dots at intersections
-  ctx.fillStyle = isDark ? "rgba(248, 101, 75, 0.16)" : "rgba(224, 91, 68, 0.14)";
-  for (let x = 0; x <= size; x += step * 2) {
-    for (let y = 0; y <= size; y += step * 2) {
+  // Major architectural grid lines (every 128px) so the 3D perspective plane reads immediately
+  const major = 128;
+  ctx.strokeStyle = isDark ? "rgba(239, 235, 228, 0.095)" : "rgba(34, 32, 30, 0.16)";
+  ctx.lineWidth = 1.5;
+  for (let i = 0; i <= size; i += major) {
+    ctx.beginPath();
+    ctx.moveTo(i, 0);
+    ctx.lineTo(i, size);
+    ctx.stroke();
+
+    ctx.beginPath();
+    ctx.moveTo(0, i);
+    ctx.lineTo(size, i);
+    ctx.stroke();
+  }
+
+  // Drafting-board crosshair (+) marks and Vermilion accent dots at major intersections
+  for (let x = 0; x <= size; x += major) {
+    for (let y = 0; y <= size; y += major) {
+      ctx.strokeStyle = isDark ? "rgba(239, 235, 228, 0.22)" : "rgba(34, 32, 30, 0.28)";
+      ctx.lineWidth = 1.5;
       ctx.beginPath();
-      ctx.arc(x, y, 2, 0, Math.PI * 2);
-      ctx.fill();
+      ctx.moveTo(x - 6, y);
+      ctx.lineTo(x + 6, y);
+      ctx.moveTo(x, y - 6);
+      ctx.lineTo(x, y + 6);
+      ctx.stroke();
+
+      if ((x / major + y / major) % 2 === 0) {
+        ctx.fillStyle = isDark ? "rgba(248, 101, 75, 0.34)" : "rgba(224, 91, 68, 0.36)";
+        ctx.beginPath();
+        ctx.arc(x, y, 2.5, 0, Math.PI * 2);
+        ctx.fill();
+      }
     }
   }
 
   const tex = new THREE.CanvasTexture(canvas);
   tex.wrapS = THREE.RepeatWrapping;
   tex.wrapT = THREE.RepeatWrapping;
-  tex.repeat.set(16, 16);
+  tex.repeat.set(14, 14);
   tex.colorSpace = THREE.SRGBColorSpace;
   tex.anisotropy = 8;
   return tex;
@@ -149,7 +178,8 @@ export class StudioScene {
 
   applyTheme(theme, immediate = false) {
     const isDark = theme === "dark";
-    this.targetBgColor.set(isDark ? 0x161615 : 0xf2efe9);
+    // Slightly warmer stone-paper sky in Light Mode so the white TRMNL OG bezel stands out clearly
+    this.targetBgColor.set(isDark ? 0x161615 : 0xe5dfd4);
     if (immediate) {
       this.bgColor.copy(this.targetBgColor);
       this.scene.fog.color.copy(this.targetBgColor);
@@ -158,16 +188,16 @@ export class StudioScene {
     this.deskMat.map = isDark ? this.darkGridTex : this.lightGridTex;
     this.deskMat.needsUpdate = true;
 
-    this.ambient.color.set(isDark ? 0x3b3632 : 0xfff9f2);
-    this.ambient.groundColor.set(isDark ? 0x121110 : 0xd9d2c5);
-    this.ambient.intensity = isDark ? 0.72 : 1.05;
+    this.ambient.color.set(isDark ? 0x3b3632 : 0xfff8f0);
+    this.ambient.groundColor.set(isDark ? 0x121110 : 0xcbc3b6);
+    this.ambient.intensity = isDark ? 0.72 : 0.84;
 
     this.keyLight.color.set(isDark ? 0xffdfc8 : 0xfff7ee);
-    this.keyLight.intensity = isDark ? 1.15 : 1.35;
+    this.keyLight.intensity = isDark ? 1.15 : 1.48;
 
-    this.rimLight.intensity = isDark ? 0.72 : 0.28;
-    this.fillLight.intensity = isDark ? 0.65 : 0.38;
-    this.scene.environmentIntensity = isDark ? 0.55 : 0.85;
+    this.rimLight.intensity = isDark ? 0.72 : 0.32;
+    this.fillLight.intensity = isDark ? 0.65 : 0.34;
+    this.scene.environmentIntensity = isDark ? 0.55 : 0.82;
   }
 
   flyTo(preset, instant = false) {

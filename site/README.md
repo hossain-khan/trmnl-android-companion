@@ -31,7 +31,7 @@ site/
     ├── sound.js                # Procedural Web Audio API tactile sounds (zero external audio files)
     └── scene/
         ├── studio.js           # Three.js renderer, RoomEnvironment IBL, OrbitControls, desk grid, Day/Night lights
-        ├── phone3d.js          # Sculpted Pixel 11 Pro Olive chassis, rounded glass & screen shader, tap recoil, X-Ray
+        ├── phone3d.js          # Sculpted Pixel 11 Pro Light-Gray chassis, rounded glass & screen shader, tap recoil, X-Ray
         ├── trmnlDisplay3d.js   # Real TRMNL OG CAD enclosure (STLLoader) + GLSL 1-bit Bayer e-paper shader
         └── syncBeam3d.js       # 3D Bezier Vermilion pixel-packet stream + mid-air Gateway Cloud node
 ```
