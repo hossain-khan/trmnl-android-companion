@@ -40,6 +40,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ColorFilter
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.PathEffect
+import androidx.compose.ui.graphics.PathMeasure
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.translate
@@ -66,15 +67,6 @@ internal fun PhoneToDisplayArtwork(
     modifier: Modifier = Modifier,
     compact: Boolean = false,
 ) {
-    val primary = MaterialTheme.colorScheme.primary
-    val onSurface = MaterialTheme.colorScheme.onSurface
-    val surface = MaterialTheme.colorScheme.surface
-    val surfaceVariant = MaterialTheme.colorScheme.surfaceVariant
-    val outline = MaterialTheme.colorScheme.outline
-    val outlineVariant = MaterialTheme.colorScheme.outlineVariant
-    val successDot = TrmnlTheme.extendedColors.success.rail
-    val ogFramePainter = painterResource(UiR.drawable.ic_trmnl_og_frame)
-
     val infiniteTransition = rememberInfiniteTransition(label = "bridgePulse")
     val pulseProgress by infiniteTransition.animateFloat(
         initialValue = 0f,
@@ -87,11 +79,55 @@ internal fun PhoneToDisplayArtwork(
         label = "pulseProgress",
     )
 
+    PhoneToDisplayDrawing(
+        pageOffsetProvider = pageOffsetProvider,
+        progress = { pulseProgress },
+        modifier = modifier,
+        compact = compact,
+    )
+}
+
+@Composable
+internal fun PairingConfirmationArtwork(
+    progress: () -> Float,
+    modifier: Modifier = Modifier,
+) {
+    PhoneToDisplayDrawing(
+        pageOffsetProvider = { 0f },
+        progress = progress,
+        modifier = modifier,
+        compact = true,
+        confirmsPairing = true,
+    )
+}
+
+@Composable
+private fun PhoneToDisplayDrawing(
+    pageOffsetProvider: () -> Float,
+    progress: () -> Float,
+    modifier: Modifier = Modifier,
+    compact: Boolean = false,
+    confirmsPairing: Boolean = false,
+) {
+    val primary = MaterialTheme.colorScheme.primary
+    val onSurface = MaterialTheme.colorScheme.onSurface
+    val surface = MaterialTheme.colorScheme.surface
+    val surfaceVariant = MaterialTheme.colorScheme.surfaceVariant
+    val outline = MaterialTheme.colorScheme.outline
+    val outlineVariant = MaterialTheme.colorScheme.outlineVariant
+    val successDot = TrmnlTheme.extendedColors.success.rail
+    val ogFramePainter = painterResource(UiR.drawable.ic_trmnl_og_frame)
+
     Box(
         modifier =
             modifier.size(
                 width = if (compact) 256.dp else 300.dp,
-                height = if (compact) 184.dp else 220.dp,
+                height =
+                    when {
+                        confirmsPairing -> 128.dp
+                        compact -> 184.dp
+                        else -> 220.dp
+                    },
             ),
         contentAlignment = Alignment.Center,
     ) {
@@ -110,6 +146,8 @@ internal fun PhoneToDisplayArtwork(
             val w = size.width
             val h = size.height
             val offset = pageOffsetProvider().coerceIn(-1f, 1f)
+
+            val t = progress()
 
             // Soft backdrop glow
             drawCircle(
@@ -198,43 +236,62 @@ internal fun PhoneToDisplayArtwork(
                 cornerRadius = CornerRadius(2.5.dp.toPx(), 2.5.dp.toPx()),
             )
 
-            // E-paper miniature wellness lines + 7-day sparkline inside the OG screen window
-            val screenPadX = windowW * 0.075f
-            val screenPadY = windowH * 0.10f
-            val screenLeft = windowLeft + screenPadX
-            val screenTop = windowTop + screenPadY
-            val screenW = windowW - screenPadX * 2
+            if (confirmsPairing) {
+                val center = Offset(windowLeft + windowW * 0.5f, windowTop + windowH * 0.5f)
+                val checkProgress = ((t - 0.62f) / 0.38f).coerceIn(0f, 1f)
+                if (checkProgress > 0f) {
+                    val radius = windowH * 0.31f
+                    drawCircle(successDot.copy(alpha = 0.16f * checkProgress), radius, center)
+                    val checkPath =
+                        Path().apply {
+                            moveTo(center.x - radius * 0.46f, center.y)
+                            lineTo(center.x - radius * 0.12f, center.y + radius * 0.33f)
+                            lineTo(center.x + radius * 0.50f, center.y - radius * 0.38f)
+                        }
+                    val measure = PathMeasure().apply { setPath(checkPath, forceClosed = false) }
+                    val visibleCheck = Path()
+                    measure.getSegment(0f, measure.length * checkProgress, visibleCheck)
+                    drawPath(visibleCheck, successDot, style = Stroke(width = 3.dp.toPx(), cap = StrokeCap.Round))
+                }
+            } else {
+                // E-paper miniature wellness lines + 7-day sparkline inside the OG screen window
+                val screenPadX = windowW * 0.075f
+                val screenPadY = windowH * 0.10f
+                val screenLeft = windowLeft + screenPadX
+                val screenTop = windowTop + screenPadY
+                val screenW = windowW - screenPadX * 2
 
-            drawCircle(
-                color = successDot,
-                radius = 3.dp.toPx(),
-                center = Offset(windowLeft + windowW - screenPadX - 2.dp.toPx(), screenTop + 2.5.dp.toPx()),
-            )
-            drawRoundRect(
-                color = onSurface.copy(alpha = 0.78f),
-                topLeft = Offset(screenLeft, screenTop),
-                size = Size(screenW * 0.42f, 4.5.dp.toPx()),
-                cornerRadius = CornerRadius(2.5.dp.toPx(), 2.5.dp.toPx()),
-            )
-            drawRoundRect(
-                color = outline.copy(alpha = 0.50f),
-                topLeft = Offset(screenLeft, screenTop + 10.dp.toPx()),
-                size = Size(screenW * 0.70f, 3.5.dp.toPx()),
-                cornerRadius = CornerRadius(2.dp.toPx(), 2.dp.toPx()),
-            )
-            val barHeights = listOf(0.45f, 0.72f, 0.55f, 0.92f, 0.64f, 0.82f, 0.68f)
-            val barAreaTop = screenTop + windowH * 0.28f
-            val barAreaH = windowH * 0.50f
-            val barStep = screenW / barHeights.size
-            val barW = barStep * 0.58f
-            barHeights.forEachIndexed { idx, frac ->
-                val bh = barAreaH * frac
+                drawCircle(
+                    color = successDot,
+                    radius = 3.dp.toPx(),
+                    center = Offset(windowLeft + windowW - screenPadX - 2.dp.toPx(), screenTop + 2.5.dp.toPx()),
+                )
                 drawRoundRect(
-                    color = if (idx == 3) primary else onSurface.copy(alpha = 0.55f),
-                    topLeft = Offset(screenLeft + idx * barStep, barAreaTop + (barAreaH - bh)),
-                    size = Size(barW, bh),
+                    color = onSurface.copy(alpha = 0.78f),
+                    topLeft = Offset(screenLeft, screenTop),
+                    size = Size(screenW * 0.42f, 4.5.dp.toPx()),
+                    cornerRadius = CornerRadius(2.5.dp.toPx(), 2.5.dp.toPx()),
+                )
+                drawRoundRect(
+                    color = outline.copy(alpha = 0.50f),
+                    topLeft = Offset(screenLeft, screenTop + 10.dp.toPx()),
+                    size = Size(screenW * 0.70f, 3.5.dp.toPx()),
                     cornerRadius = CornerRadius(2.dp.toPx(), 2.dp.toPx()),
                 )
+                val barHeights = listOf(0.45f, 0.72f, 0.55f, 0.92f, 0.64f, 0.82f, 0.68f)
+                val barAreaTop = screenTop + windowH * 0.28f
+                val barAreaH = windowH * 0.50f
+                val barStep = screenW / barHeights.size
+                val barW = barStep * 0.58f
+                barHeights.forEachIndexed { idx, frac ->
+                    val bh = barAreaH * frac
+                    drawRoundRect(
+                        color = if (idx == 3) primary else onSurface.copy(alpha = 0.55f),
+                        topLeft = Offset(screenLeft + idx * barStep, barAreaTop + (barAreaH - bh)),
+                        size = Size(barW, bh),
+                        cornerRadius = CornerRadius(2.dp.toPx(), 2.dp.toPx()),
+                    )
+                }
             }
 
             // Overlay iconic TRMNL OG vector chassis, recessed bezel & bottom chin logo
@@ -257,32 +314,48 @@ internal fun PhoneToDisplayArtwork(
                     moveTo(start.x, start.y)
                     quadraticTo(control.x, control.y, end.x, end.y)
                 }
-            drawPath(
-                path = arcPath,
-                color = primary.copy(alpha = 0.45f),
-                style =
-                    Stroke(
-                        width = 2.dp.toPx(),
-                        cap = StrokeCap.Round,
-                        pathEffect = PathEffect.dashPathEffect(floatArrayOf(10f, 10f), 0f),
-                    ),
-            )
+            if (confirmsPairing) {
+                val reveal = (t / 0.62f).coerceIn(0f, 1f)
+                val measure = PathMeasure().apply { setPath(arcPath, forceClosed = false) }
+                val visibleArc = Path()
+                measure.getSegment(0f, measure.length * reveal, visibleArc)
+                drawPath(
+                    path = visibleArc,
+                    color = primary,
+                    style =
+                        Stroke(
+                            width = 2.dp.toPx(),
+                            cap = StrokeCap.Round,
+                            pathEffect = PathEffect.dashPathEffect(floatArrayOf(1.dp.toPx(), 5.dp.toPx()), 0f),
+                        ),
+                )
+            } else {
+                drawPath(
+                    path = arcPath,
+                    color = primary.copy(alpha = 0.45f),
+                    style =
+                        Stroke(
+                            width = 2.dp.toPx(),
+                            cap = StrokeCap.Round,
+                            pathEffect = PathEffect.dashPathEffect(floatArrayOf(10f, 10f), 0f),
+                        ),
+                )
 
-            // Animated pulse dot along quadratic Bezier curve
-            val t = pulseProgress
-            val oneMinusT = 1f - t
-            val px = oneMinusT.pow(2) * start.x + 2 * oneMinusT * t * control.x + t.pow(2) * end.x
-            val py = oneMinusT.pow(2) * start.y + 2 * oneMinusT * t * control.y + t.pow(2) * end.y
-            drawCircle(
-                color = primary.copy(alpha = 0.24f),
-                radius = 9.dp.toPx(),
-                center = Offset(px, py),
-            )
-            drawCircle(
-                color = primary,
-                radius = 4.5.dp.toPx(),
-                center = Offset(px, py),
-            )
+                // Animated pulse dot along quadratic Bezier curve
+                val oneMinusT = 1f - t
+                val px = oneMinusT.pow(2) * start.x + 2 * oneMinusT * t * control.x + t.pow(2) * end.x
+                val py = oneMinusT.pow(2) * start.y + 2 * oneMinusT * t * control.y + t.pow(2) * end.y
+                drawCircle(
+                    color = primary.copy(alpha = 0.24f),
+                    radius = 9.dp.toPx(),
+                    center = Offset(px, py),
+                )
+                drawCircle(
+                    color = primary,
+                    radius = 4.5.dp.toPx(),
+                    center = Offset(px, py),
+                )
+            }
         }
     }
 }

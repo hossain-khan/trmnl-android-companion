@@ -24,6 +24,7 @@ import us.trmnl.companion.core.sync.SyncPreferencesRepository
 import us.trmnl.companion.core.sync.SyncScheduler
 import us.trmnl.companion.core.sync.SyncSource
 import us.trmnl.companion.core.ui.components.DisplaySyncFeedback
+import us.trmnl.companion.feature.pairing.PairingConfirmation
 import us.trmnl.companion.feature.pairing.PairingScreen
 import java.time.Instant
 
@@ -45,6 +46,7 @@ class DashboardPresenterTest {
                     syncScheduler = scheduler,
                     batteryRestrictionChecker = FakeBatteryRestrictionChecker(),
                     syncSources = setOf(fakeSource),
+                    pairingConfirmation = PairingConfirmation(),
                 )
 
             presenter.test {
@@ -94,6 +96,7 @@ class DashboardPresenterTest {
                     syncScheduler = FakeSyncScheduler(),
                     batteryRestrictionChecker = FakeBatteryRestrictionChecker(),
                     syncSources = setOf(fakeSource),
+                    pairingConfirmation = PairingConfirmation(),
                 )
 
             presenter.test {
@@ -127,6 +130,7 @@ class DashboardPresenterTest {
                     syncScheduler = FakeSyncScheduler(),
                     batteryRestrictionChecker = FakeBatteryRestrictionChecker(),
                     syncSources = setOf(fakeSource),
+                    pairingConfirmation = PairingConfirmation(),
                 )
 
             presenter.test {
@@ -182,6 +186,7 @@ class DashboardPresenterTest {
                     syncScheduler = FakeSyncScheduler(),
                     batteryRestrictionChecker = FakeBatteryRestrictionChecker(),
                     syncSources = setOf(readySource, fgSource),
+                    pairingConfirmation = PairingConfirmation(),
                 )
 
             presenter.test {
@@ -237,6 +242,7 @@ class DashboardPresenterTest {
                     syncScheduler = FakeSyncScheduler(),
                     batteryRestrictionChecker = FakeBatteryRestrictionChecker(),
                     syncSources = setOf(FakeSyncSource(status = SourceStatus.Ready)),
+                    pairingConfirmation = PairingConfirmation(),
                 )
 
             presenter.test {
@@ -314,6 +320,7 @@ class DashboardPresenterTest {
                     syncScheduler = scheduler,
                     batteryRestrictionChecker = FakeBatteryRestrictionChecker(),
                     syncSources = setOf(health, screenTime),
+                    pairingConfirmation = PairingConfirmation(),
                 )
 
             presenter.test {
@@ -369,6 +376,52 @@ class DashboardPresenterTest {
                 do {
                     state = awaitItem()
                 } while (state.primaryAction != DashboardScreen.PrimaryAction.SEND_FIRST_SUMMARY)
+                cancelAndIgnoreRemainingEvents()
+            }
+        }
+
+    @Test
+    fun `only a fresh confirmation for the active pairing is offered once`() =
+        runTest {
+            val credentials = PairingCredentials("dev-1", "token", "https://companion.trmnl.us/", 1_000L)
+            val store = FakeCredentialStore().apply { save(credentials) }
+            val confirmation = PairingConfirmation()
+            val presenter =
+                DashboardPresenter(
+                    navigator = FakeNavigator(DashboardScreen),
+                    credentialStore = store,
+                    syncPreferences = FakeSyncPreferencesRepository(),
+                    syncScheduler = FakeSyncScheduler(),
+                    batteryRestrictionChecker = FakeBatteryRestrictionChecker(),
+                    syncSources = setOf(FakeSyncSource()),
+                    pairingConfirmation = confirmation,
+                )
+
+            presenter.test {
+                var state = awaitItem()
+                while (state.primaryAction != DashboardScreen.PrimaryAction.CHOOSE_DATA_SOURCES) {
+                    state = awaitItem()
+                }
+                assertThat(state.pairingConfirmation).isNull()
+
+                confirmation.publish(PairingConfirmation.Receipt("dev-1", 999L))
+                store.save(credentials.copy(pairedAtEpochMs = 2_000L))
+                do {
+                    state = awaitItem()
+                } while ((state.pairingState as? PairingState.Paired)?.pairedAtEpochMs != 2_000L)
+                assertThat(state.pairingConfirmation).isNull()
+
+                val receipt = PairingConfirmation.Receipt("dev-1", 2_000L)
+                confirmation.publish(receipt)
+                var connected = awaitItem()
+                while (connected.pairingConfirmation == null) {
+                    connected = awaitItem()
+                }
+                assertThat(connected.pairingConfirmation).isEqualTo(receipt)
+                assertThat(connected.primaryAction).isEqualTo(DashboardScreen.PrimaryAction.CHOOSE_DATA_SOURCES)
+                connected.eventSink(DashboardScreen.Event.AcknowledgePairing(receipt))
+                assertThat(awaitItem().pairingConfirmation).isNull()
+                assertThat(confirmation.pending.value).isNull()
                 cancelAndIgnoreRemainingEvents()
             }
         }

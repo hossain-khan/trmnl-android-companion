@@ -30,6 +30,7 @@ class PairingPresenterTest {
             val store = FakeCredentialStore()
             val prefs = FakeSyncPreferencesRepository()
             val scheduler = FakeSyncScheduler()
+            val confirmation = PairingConfirmation()
             val api =
                 FakeCompanionApiClient(
                     pairResult = PairApiResult.Success(deviceId = "dev-99", ingestToken = "tc_live_xyz"),
@@ -43,6 +44,7 @@ class PairingPresenterTest {
                     syncPreferences = prefs,
                     syncScheduler = scheduler,
                     networkPolicy = PairingNetworkPolicy(allowHttp = false),
+                    pairingConfirmation = confirmation,
                 )
 
             presenter.test {
@@ -54,7 +56,10 @@ class PairingPresenterTest {
                         "trmnlcompanion://pair?code=k7m9p2qr&api=https%3A%2F%2Fcustom.trmnl.us",
                     ),
                 )
-                val scanned = awaitItem()
+                var scanned = awaitItem()
+                while (scanned.pairingCode.isEmpty()) {
+                    scanned = awaitItem()
+                }
                 assertThat(scanned.pairingCode).isEqualTo("K7M9-P2QR")
                 assertThat(scanned.serverUrl).isEqualTo("https://custom.trmnl.us/")
 
@@ -74,7 +79,11 @@ class PairingPresenterTest {
             assertThat(saved?.ingestToken).isEqualTo("tc_live_xyz")
             assertThat(saved?.baseUrl).isEqualTo("https://custom.trmnl.us/")
             assertThat(scheduler.cancelled).isTrue()
-            assertThat(scheduler.periodicScheduled).isTrue()
+            assertThat(scheduler.periodicSchedules).isEqualTo(1)
+            val receipt = PairingConfirmation.Receipt("dev-99", checkNotNull(saved).pairedAtEpochMs)
+            assertThat(confirmation.pending.value).isEqualTo(receipt)
+            assertThat(confirmation.consume(receipt)).isTrue()
+            assertThat(confirmation.consume(receipt)).isFalse()
         }
 
     @Test
@@ -107,6 +116,7 @@ class PairingPresenterTest {
                     syncPreferences = FakeSyncPreferencesRepository(),
                     syncScheduler = FakeSyncScheduler(),
                     networkPolicy = PairingNetworkPolicy(allowHttp = false),
+                    pairingConfirmation = PairingConfirmation(),
                 )
 
             presenter.test {
@@ -150,12 +160,16 @@ class PairingPresenterTest {
                     syncPreferences = FakeSyncPreferencesRepository(),
                     syncScheduler = FakeSyncScheduler(),
                     networkPolicy = PairingNetworkPolicy(allowHttp = false),
+                    pairingConfirmation = PairingConfirmation(),
                 )
 
             presenter.test {
                 val initial = awaitItem()
                 initial.eventSink(PairingScreen.Event.SubmitPairing)
-                val errorState = awaitItem()
+                var errorState = awaitItem()
+                while (errorState.errorMessage == null) {
+                    errorState = awaitItem()
+                }
                 assertThat(errorState.errorMessage).isEqualTo("Enter a valid https:// gateway origin URL.")
                 assertThat(errorState.pendingCustomServerUrl).isNull()
                 cancelAndIgnoreRemainingEvents()
@@ -178,6 +192,7 @@ class PairingPresenterTest {
                     syncPreferences = FakeSyncPreferencesRepository(),
                     syncScheduler = FakeSyncScheduler(),
                     networkPolicy = PairingNetworkPolicy(allowHttp = false),
+                    pairingConfirmation = PairingConfirmation(),
                 )
 
             presenter.test {
@@ -185,10 +200,75 @@ class PairingPresenterTest {
                 initial.eventSink(PairingScreen.Event.SubmitPairing)
 
                 var next = awaitItem()
-                if (next.isSubmitting) {
+                while (next.errorMessage == null) {
                     next = awaitItem()
                 }
                 assertThat(next.errorMessage).isEqualTo("Code expired")
+            }
+        }
+
+    @Test
+    fun `rate limiting keeps the pairing form open and sends no confirmation`() =
+        runTest {
+            val confirmation = PairingConfirmation()
+            val scheduler = FakeSyncScheduler()
+            val presenter =
+                PairingPresenter(
+                    screen = PairingScreen(prefilledCode = "K7M9-P2QR"),
+                    navigator = FakeNavigator(PairingScreen()),
+                    apiClient = FakeCompanionApiClient(PairApiResult.RateLimited(retryAfterSeconds = 30L, message = "Try again later")),
+                    credentialStore = FakeCredentialStore(),
+                    syncPreferences = FakeSyncPreferencesRepository(),
+                    syncScheduler = scheduler,
+                    networkPolicy = PairingNetworkPolicy(allowHttp = false),
+                    pairingConfirmation = confirmation,
+                )
+
+            presenter.test {
+                awaitItem().eventSink(PairingScreen.Event.SubmitPairing)
+                var state = awaitItem()
+                while (state.errorMessage == null) {
+                    state = awaitItem()
+                }
+                assertThat(state.errorMessage).isEqualTo("Try again later Retry in 30s.")
+                assertThat(state.isSubmitting).isFalse()
+                assertThat(confirmation.pending.value).isNull()
+                assertThat(scheduler.periodicSchedules).isEqualTo(0)
+                cancelAndIgnoreRemainingEvents()
+            }
+        }
+
+    @Test
+    fun `manual code uses the same confirmation as QR`() =
+        runTest {
+            val navigator = FakeNavigator(PairingScreen())
+            val scheduler = FakeSyncScheduler()
+            val confirmation = PairingConfirmation()
+            val api = FakeCompanionApiClient(PairApiResult.Success("dev-1", "tok-1"))
+            val presenter =
+                PairingPresenter(
+                    screen = PairingScreen(),
+                    navigator = navigator,
+                    apiClient = api,
+                    credentialStore = FakeCredentialStore(),
+                    syncPreferences = FakeSyncPreferencesRepository(),
+                    syncScheduler = scheduler,
+                    networkPolicy = PairingNetworkPolicy(allowHttp = false),
+                    pairingConfirmation = confirmation,
+                )
+
+            presenter.test {
+                awaitItem().eventSink(PairingScreen.Event.PairingCodeChanged("k7m9p2qr"))
+                var edited = awaitItem()
+                while (edited.pairingCode.isEmpty()) {
+                    edited = awaitItem()
+                }
+                edited.eventSink(PairingScreen.Event.SubmitPairing)
+                navigator.awaitPop()
+                assertThat(confirmation.pending.value?.deviceId).isEqualTo("dev-1")
+                assertThat(api.pairCallCount).isEqualTo(1)
+                assertThat(scheduler.periodicSchedules).isEqualTo(1)
+                cancelAndIgnoreRemainingEvents()
             }
         }
 
@@ -215,6 +295,7 @@ class PairingPresenterTest {
                     syncPreferences = FakeSyncPreferencesRepository(),
                     syncScheduler = scheduler,
                     networkPolicy = PairingNetworkPolicy(allowHttp = false),
+                    pairingConfirmation = PairingConfirmation(),
                 )
 
             presenter.test {
@@ -352,7 +433,7 @@ class PairingPresenterTest {
     }
 
     private class FakeSyncScheduler : SyncScheduler {
-        var periodicScheduled = false
+        var periodicSchedules = 0
         var cancelled = false
 
         override fun observeManualSyncRunning(): Flow<Boolean> = MutableStateFlow(false)
@@ -363,7 +444,7 @@ class PairingPresenterTest {
             intervalMinutes: Long,
             replace: Boolean,
         ) {
-            periodicScheduled = true
+            periodicSchedules++
         }
 
         override fun triggerImmediateSync() = Unit

@@ -47,6 +47,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshots.Snapshot
 import androidx.compose.ui.Alignment
@@ -80,6 +81,7 @@ import dev.zacsweers.metro.AppScope
 import dev.zacsweers.metro.Assisted
 import dev.zacsweers.metro.AssistedFactory
 import dev.zacsweers.metro.AssistedInject
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 import kotlinx.serialization.Serializable
 import us.trmnl.companion.core.model.CompanionDefaults
@@ -112,6 +114,7 @@ data class PairingScreen(
 ) : Screen {
     @Immutable
     data class State(
+        val isCheckingPairing: Boolean,
         val pairedDeviceId: String?,
         val pairedBaseUrl: String?,
         val pairingCode: String,
@@ -164,10 +167,14 @@ class PairingPresenter(
     private val syncPreferences: SyncPreferencesRepository,
     private val syncScheduler: SyncScheduler,
     private val networkPolicy: PairingNetworkPolicy,
+    private val pairingConfirmation: PairingConfirmation,
 ) : Presenter<PairingScreen.State> {
     @Composable
     override fun present(): PairingScreen.State {
-        val credentials by credentialStore.credentials.collectAsState(initial = null)
+        val credentialSnapshot by remember(credentialStore) {
+            credentialStore.credentials.map { CredentialSnapshot(it) }
+        }.collectAsState(initial = null)
+        val credentials = credentialSnapshot?.credentials
         var pairingCode by remember { mutableStateOf(screen.prefilledCode.orEmpty()) }
         var serverUrl by remember {
             mutableStateOf(screen.prefilledApiUrl ?: CompanionDefaults.DEFAULT_BASE_URL)
@@ -196,17 +203,19 @@ class PairingPresenter(
                         // Save new credentials before resetting pairing-scoped sync state so any
                         // in-flight sync using the previous token fails its pairing check and
                         // cannot write stale hashes or history back after resetPairingState().
+                        val pairedAt = System.currentTimeMillis()
                         credentialStore.save(
                             PairingCredentials(
                                 deviceId = result.deviceId,
                                 ingestToken = result.ingestToken,
                                 baseUrl = normalizedUrl,
-                                pairedAtEpochMs = System.currentTimeMillis(),
+                                pairedAtEpochMs = pairedAt,
                             ),
                         )
                         syncPreferences.resetPairingState()
                         syncPreferences.setUnpairedReason(null)
                         syncScheduler.schedulePeriodicSync()
+                        pairingConfirmation.publish(PairingConfirmation.Receipt(result.deviceId, pairedAt))
                         isSubmitting = false
                         navigator.pop()
                     }
@@ -233,6 +242,7 @@ class PairingPresenter(
         }
 
         return PairingScreen.State(
+            isCheckingPairing = credentialSnapshot == null,
             pairedDeviceId = credentials?.deviceId,
             pairedBaseUrl = credentials?.baseUrl,
             pairingCode = pairingCode,
@@ -354,6 +364,10 @@ class PairingPresenter(
     }
 }
 
+private data class CredentialSnapshot(
+    val credentials: PairingCredentials?,
+)
+
 @OptIn(ExperimentalMaterial3Api::class)
 @CircuitInject(PairingScreen::class, AppScope::class)
 @Composable
@@ -361,16 +375,17 @@ fun PairingContent(
     state: PairingScreen.State,
     modifier: Modifier = Modifier,
 ) {
-    val context = LocalContext.current
     val extendedColors = TrmnlTheme.extendedColors
     var showGatewayInfo by remember { mutableStateOf(false) }
+    var showReplacementForm by rememberSaveable { mutableStateOf(state.pairingCode.isNotBlank()) }
+    val showForm = !state.isCheckingPairing && (state.pairedDeviceId == null || showReplacementForm)
 
     Scaffold(
         modifier = modifier.fillMaxSize(),
         containerColor = MaterialTheme.colorScheme.background,
         topBar = {
             TopAppBar(
-                title = { Text("Pair TRMNL Display") },
+                title = { Text(if (state.pairedDeviceId == null) "Pair TRMNL Display" else "Manage TRMNL Display") },
                 colors =
                     TopAppBarDefaults.topAppBarColors(
                         containerColor = MaterialTheme.colorScheme.background,
@@ -438,7 +453,19 @@ fun PairingContent(
                     )
                     Spacer(modifier = Modifier.height(16.dp))
                     OutlinedButton(
-                        onClick = { state.eventSink(PairingScreen.Event.Disconnect) },
+                        onClick = { showReplacementForm = !showReplacementForm },
+                        enabled = !state.isSubmitting,
+                        shape = CircleShape,
+                        modifier = Modifier.fillMaxWidth(),
+                    ) {
+                        Text(if (showReplacementForm) "Hide pairing form" else "Pair another device")
+                    }
+                    OutlinedButton(
+                        onClick = {
+                            showReplacementForm = false
+                            state.eventSink(PairingScreen.Event.Disconnect)
+                        },
+                        enabled = !state.isSubmitting,
                         shape = CircleShape,
                         modifier = Modifier.fillMaxWidth(),
                     ) {
@@ -455,7 +482,11 @@ fun PairingContent(
                 }
             }
 
-            state.errorMessage?.let { error ->
+            if (state.isCheckingPairing) {
+                Text("Checking connection…", style = MaterialTheme.typography.bodyMedium)
+            }
+
+            state.errorMessage?.takeIf { showForm }?.let { error ->
                 TrmnlStatusBanner(
                     title = "Pairing issue",
                     message = error,
@@ -463,255 +494,13 @@ fun PairingContent(
                 )
             }
 
-            TrmnlPaperCard {
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(12.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    TrmnlSectionIconPlate(
-                        containerColor = extendedColors.sectionSand,
-                        iconRes = UiR.drawable.ic_qr_code,
-                    )
-                    Column(modifier = Modifier.weight(1f)) {
-                        Text(
-                            text = "Scan or Enter Code",
-                            style = MaterialTheme.typography.titleMedium,
-                        )
-                        Text(
-                            text = "Single-use 8-character pairing code",
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        )
-                    }
-                }
-
-                Spacer(modifier = Modifier.height(12.dp))
-
-                val linkColor = MaterialTheme.colorScheme.primary
-                val pairingInstructions =
-                    remember(linkColor) {
-                        buildAnnotatedString {
-                            append("Open your TRMNL Companion ")
-                            withLink(
-                                LinkAnnotation.Url(
-                                    url = TRMNL_PLUGINS_URL,
-                                    styles =
-                                        TextLinkStyles(
-                                            style =
-                                                SpanStyle(
-                                                    color = linkColor,
-                                                    fontWeight = FontWeight.Medium,
-                                                    textDecoration = TextDecoration.Underline,
-                                                ),
-                                        ),
-                                ),
-                            ) {
-                                append("plugin\u00A0settings")
-                            }
-                            append(" and scan the QR code, or type the 8-character code below.")
-                        }
-                    }
-
-                Text(
-                    text = pairingInstructions,
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
-                Spacer(modifier = Modifier.height(16.dp))
-
-                OutlinedButton(
-                    onClick = {
-                        val options =
-                            GmsBarcodeScannerOptions
-                                .Builder()
-                                .setBarcodeFormats(Barcode.FORMAT_QR_CODE)
-                                .enableAutoZoom()
-                                .build()
-                        GmsBarcodeScanning
-                            .getClient(context, options)
-                            .startScan()
-                            .addOnSuccessListener { barcode ->
-                                val raw = barcode.rawValue
-                                if (!raw.isNullOrBlank()) {
-                                    state.eventSink(PairingScreen.Event.QrCodeScanned(raw))
-                                } else {
-                                    state.eventSink(
-                                        PairingScreen.Event.QrScanFailed("QR code did not contain text."),
-                                    )
-                                }
-                            }.addOnFailureListener { e ->
-                                state.eventSink(
-                                    PairingScreen.Event.QrScanFailed(
-                                        e.message ?: "QR scanner unavailable. Enter the 8-character code manually.",
-                                    ),
-                                )
-                            }
-                    },
-                    shape = CircleShape,
-                    modifier = Modifier.fillMaxWidth(),
-                    enabled = !state.isSubmitting,
-                ) {
-                    Icon(
-                        painter = painterResource(UiR.drawable.ic_qr_code),
-                        contentDescription = null,
-                        modifier = Modifier.size(18.dp),
-                    )
-                    Spacer(modifier = Modifier.width(8.dp))
-                    Text("Scan Pairing QR Code")
-                }
-
-                Spacer(modifier = Modifier.height(16.dp))
-
-                OutlinedTextField(
-                    value = state.pairingCode,
-                    onValueChange = { state.eventSink(PairingScreen.Event.PairingCodeChanged(it)) },
-                    label = { Text("8-Character Code") },
-                    placeholder = { Text("K7M9-P2QR") },
-                    textStyle = TrmnlMonoTextStyle,
-                    singleLine = true,
-                    keyboardOptions =
-                        KeyboardOptions(
-                            capitalization = KeyboardCapitalization.Characters,
-                            autoCorrectEnabled = false,
-                            imeAction = ImeAction.Done,
-                        ),
-                    keyboardActions =
-                        KeyboardActions(
-                            onDone = {
-                                if (!state.isSubmitting && state.pairingCode.isNotBlank()) {
-                                    state.eventSink(PairingScreen.Event.SubmitPairing)
-                                }
-                            },
-                        ),
-                    trailingIcon =
-                        if (state.pairingCode.isBlank()) {
-                            {
-                                IconButton(
-                                    onClick = {
-                                        val clipboard =
-                                            context.getSystemService(ClipboardManager::class.java)
-                                        val pasted =
-                                            clipboard
-                                                ?.primaryClip
-                                                ?.takeIf { it.itemCount > 0 }
-                                                ?.getItemAt(0)
-                                                ?.coerceToText(context)
-                                                ?.toString()
-                                                ?.trim()
-                                                .orEmpty()
-                                        if (pasted.isNotEmpty()) {
-                                            if (
-                                                PairingLinkParser.parseDeepLink(
-                                                    raw = pasted,
-                                                    allowHttp = state.allowHttp,
-                                                ) != null
-                                            ) {
-                                                state.eventSink(PairingScreen.Event.QrCodeScanned(pasted))
-                                            } else {
-                                                val normalized =
-                                                    PairingLinkParser.normalizeCode(pasted) ?: pasted
-                                                state.eventSink(PairingScreen.Event.PairingCodeChanged(normalized))
-                                            }
-                                        }
-                                    },
-                                    enabled = !state.isSubmitting,
-                                ) {
-                                    Icon(
-                                        painter = painterResource(UiR.drawable.ic_content_paste),
-                                        contentDescription = "Paste pairing code",
-                                    )
-                                }
-                            }
-                        } else {
-                            null
-                        },
-                    shape = MaterialTheme.shapes.medium,
-                    modifier = Modifier.fillMaxWidth(),
-                    enabled = !state.isSubmitting,
-                )
-
-                Spacer(modifier = Modifier.height(4.dp))
-
-                val chevronRotation by animateFloatAsState(
-                    targetValue = if (state.showAdvancedUrl) 180f else 0f,
-                    label = "gatewayChevronRotation",
-                )
-
-                TextButton(
-                    onClick = { state.eventSink(PairingScreen.Event.ToggleAdvancedUrl) },
-                    contentPadding = PaddingValues(horizontal = 0.dp),
-                ) {
-                    Text(if (state.showAdvancedUrl) "Hide gateway URL" else "Custom gateway URL")
-                    Spacer(modifier = Modifier.width(4.dp))
-                    Icon(
-                        painter = painterResource(UiR.drawable.ic_expand_more),
-                        contentDescription = null,
-                        modifier =
-                            Modifier
-                                .size(18.dp)
-                                .graphicsLayer { rotationZ = chevronRotation },
-                    )
-                }
-
-                AnimatedVisibility(
-                    visible = state.showAdvancedUrl,
-                    enter = expandVertically(expandFrom = Alignment.Top) + fadeIn(),
-                    exit = shrinkVertically(shrinkTowards = Alignment.Top) + fadeOut(),
-                ) {
-                    Column(modifier = Modifier.fillMaxWidth()) {
-                        OutlinedTextField(
-                            value = state.serverUrl,
-                            onValueChange = { state.eventSink(PairingScreen.Event.ServerUrlChanged(it)) },
-                            label = { Text("Gateway Server URL") },
-                            supportingText = {
-                                val defaultHost =
-                                    CompanionDefaults.DEFAULT_BASE_URL
-                                        .removePrefix("https://")
-                                        .removePrefix("http://")
-                                        .trimEnd('/')
-                                Text("Default: $defaultHost - tap info to learn more")
-                            },
-                            trailingIcon = {
-                                IconButton(onClick = { showGatewayInfo = true }) {
-                                    Icon(
-                                        painter = painterResource(UiR.drawable.ic_info),
-                                        contentDescription = "About Gateway Server URL",
-                                    )
-                                }
-                            },
-                            singleLine = true,
-                            shape = MaterialTheme.shapes.medium,
-                            modifier = Modifier.fillMaxWidth(),
-                            enabled = !state.isSubmitting,
-                        )
-                        Spacer(modifier = Modifier.height(8.dp))
-                    }
-                }
-
-                Spacer(modifier = Modifier.height(8.dp))
-
-                Button(
-                    onClick = { state.eventSink(PairingScreen.Event.SubmitPairing) },
-                    shape = CircleShape,
-                    modifier = Modifier.fillMaxWidth(),
-                    enabled = !state.isSubmitting && state.pairingCode.isNotBlank(),
-                ) {
-                    if (state.isSubmitting) {
-                        CircularProgressIndicator(
-                            modifier = Modifier.size(18.dp),
-                            strokeWidth = 2.dp,
-                            color = MaterialTheme.colorScheme.onPrimary,
-                        )
-                    } else {
-                        Text("Connect Device")
-                    }
-                }
+            if (showForm) {
+                PairingForm(state, onGatewayInfo = { showGatewayInfo = true })
             }
         }
     }
 
-    if (showGatewayInfo) {
+    if (showForm && showGatewayInfo) {
         GatewayInfoBottomSheet(
             isCustomUrl = state.serverUrl.trim() != CompanionDefaults.DEFAULT_BASE_URL,
             onResetToDefault = {
@@ -773,3 +562,266 @@ fun PairingContent(
 }
 
 private const val TRMNL_PLUGINS_URL = "https://trmnl.com/plugins"
+
+@Composable
+private fun PairingForm(
+    state: PairingScreen.State,
+    onGatewayInfo: () -> Unit,
+) {
+    val context = LocalContext.current
+    val extendedColors = TrmnlTheme.extendedColors
+
+    TrmnlPaperCard {
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(12.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            TrmnlSectionIconPlate(
+                containerColor = extendedColors.sectionSand,
+                iconRes = UiR.drawable.ic_qr_code,
+            )
+            Column(modifier = Modifier.weight(1f)) {
+                Text(
+                    text = "Scan or Enter Code",
+                    style = MaterialTheme.typography.titleMedium,
+                )
+                Text(
+                    text = "Single-use 8-character pairing code",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
+        }
+
+        Spacer(modifier = Modifier.height(12.dp))
+
+        val linkColor = MaterialTheme.colorScheme.primary
+        val pairingInstructions =
+            remember(linkColor) {
+                buildAnnotatedString {
+                    append("Open your TRMNL Companion ")
+                    withLink(
+                        LinkAnnotation.Url(
+                            url = TRMNL_PLUGINS_URL,
+                            styles =
+                                TextLinkStyles(
+                                    style =
+                                        SpanStyle(
+                                            color = linkColor,
+                                            fontWeight = FontWeight.Medium,
+                                            textDecoration = TextDecoration.Underline,
+                                        ),
+                                ),
+                        ),
+                    ) {
+                        append("plugin\u00A0settings")
+                    }
+                    append(" and scan the QR code, or type the 8-character code below.")
+                }
+            }
+
+        Text(
+            text = pairingInstructions,
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+        Spacer(modifier = Modifier.height(16.dp))
+
+        OutlinedButton(
+            onClick = {
+                val options =
+                    GmsBarcodeScannerOptions
+                        .Builder()
+                        .setBarcodeFormats(Barcode.FORMAT_QR_CODE)
+                        .enableAutoZoom()
+                        .build()
+                GmsBarcodeScanning
+                    .getClient(context, options)
+                    .startScan()
+                    .addOnSuccessListener { barcode ->
+                        val raw = barcode.rawValue
+                        if (!raw.isNullOrBlank()) {
+                            state.eventSink(PairingScreen.Event.QrCodeScanned(raw))
+                        } else {
+                            state.eventSink(
+                                PairingScreen.Event.QrScanFailed("QR code did not contain text."),
+                            )
+                        }
+                    }.addOnFailureListener { e ->
+                        state.eventSink(
+                            PairingScreen.Event.QrScanFailed(
+                                e.message ?: "QR scanner unavailable. Enter the 8-character code manually.",
+                            ),
+                        )
+                    }
+            },
+            shape = CircleShape,
+            modifier = Modifier.fillMaxWidth(),
+            enabled = !state.isSubmitting,
+        ) {
+            Icon(
+                painter = painterResource(UiR.drawable.ic_qr_code),
+                contentDescription = null,
+                modifier = Modifier.size(18.dp),
+            )
+            Spacer(modifier = Modifier.width(8.dp))
+            Text("Scan Pairing QR Code")
+        }
+
+        Spacer(modifier = Modifier.height(16.dp))
+
+        OutlinedTextField(
+            value = state.pairingCode,
+            onValueChange = { state.eventSink(PairingScreen.Event.PairingCodeChanged(it)) },
+            label = { Text("8-Character Code") },
+            placeholder = { Text("K7M9-P2QR") },
+            textStyle = TrmnlMonoTextStyle,
+            singleLine = true,
+            keyboardOptions =
+                KeyboardOptions(
+                    capitalization = KeyboardCapitalization.Characters,
+                    autoCorrectEnabled = false,
+                    imeAction = ImeAction.Done,
+                ),
+            keyboardActions =
+                KeyboardActions(
+                    onDone = {
+                        if (!state.isSubmitting && state.pairingCode.isNotBlank()) {
+                            state.eventSink(PairingScreen.Event.SubmitPairing)
+                        }
+                    },
+                ),
+            trailingIcon =
+                if (PairingLinkParser.normalizeCode(state.pairingCode) != null) {
+                    {
+                        Icon(
+                            painter = painterResource(R.drawable.ic_pairing_code_check),
+                            contentDescription = "Valid code format",
+                            tint = extendedColors.success.content,
+                        )
+                    }
+                } else if (state.pairingCode.isBlank()) {
+                    {
+                        IconButton(
+                            onClick = {
+                                val clipboard =
+                                    context.getSystemService(ClipboardManager::class.java)
+                                val pasted =
+                                    clipboard
+                                        ?.primaryClip
+                                        ?.takeIf { it.itemCount > 0 }
+                                        ?.getItemAt(0)
+                                        ?.coerceToText(context)
+                                        ?.toString()
+                                        ?.trim()
+                                        .orEmpty()
+                                if (pasted.isNotEmpty()) {
+                                    if (
+                                        PairingLinkParser.parseDeepLink(
+                                            raw = pasted,
+                                            allowHttp = state.allowHttp,
+                                        ) != null
+                                    ) {
+                                        state.eventSink(PairingScreen.Event.QrCodeScanned(pasted))
+                                    } else {
+                                        val normalized =
+                                            PairingLinkParser.normalizeCode(pasted) ?: pasted
+                                        state.eventSink(PairingScreen.Event.PairingCodeChanged(normalized))
+                                    }
+                                }
+                            },
+                            enabled = !state.isSubmitting,
+                        ) {
+                            Icon(
+                                painter = painterResource(UiR.drawable.ic_content_paste),
+                                contentDescription = "Paste pairing code",
+                            )
+                        }
+                    }
+                } else {
+                    null
+                },
+            shape = MaterialTheme.shapes.medium,
+            modifier = Modifier.fillMaxWidth(),
+            enabled = !state.isSubmitting,
+        )
+
+        Spacer(modifier = Modifier.height(4.dp))
+
+        val chevronRotation by animateFloatAsState(
+            targetValue = if (state.showAdvancedUrl) 180f else 0f,
+            label = "gatewayChevronRotation",
+        )
+
+        TextButton(
+            onClick = { state.eventSink(PairingScreen.Event.ToggleAdvancedUrl) },
+            contentPadding = PaddingValues(horizontal = 0.dp),
+        ) {
+            Text(if (state.showAdvancedUrl) "Hide gateway URL" else "Custom gateway URL")
+            Spacer(modifier = Modifier.width(4.dp))
+            Icon(
+                painter = painterResource(UiR.drawable.ic_expand_more),
+                contentDescription = null,
+                modifier =
+                    Modifier
+                        .size(18.dp)
+                        .graphicsLayer { rotationZ = chevronRotation },
+            )
+        }
+
+        AnimatedVisibility(
+            visible = state.showAdvancedUrl,
+            enter = expandVertically(expandFrom = Alignment.Top) + fadeIn(),
+            exit = shrinkVertically(shrinkTowards = Alignment.Top) + fadeOut(),
+        ) {
+            Column(modifier = Modifier.fillMaxWidth()) {
+                OutlinedTextField(
+                    value = state.serverUrl,
+                    onValueChange = { state.eventSink(PairingScreen.Event.ServerUrlChanged(it)) },
+                    label = { Text("Gateway Server URL") },
+                    supportingText = {
+                        val defaultHost =
+                            CompanionDefaults.DEFAULT_BASE_URL
+                                .removePrefix("https://")
+                                .removePrefix("http://")
+                                .trimEnd('/')
+                        Text("Default: $defaultHost - tap info to learn more")
+                    },
+                    trailingIcon = {
+                        IconButton(onClick = { onGatewayInfo() }) {
+                            Icon(
+                                painter = painterResource(UiR.drawable.ic_info),
+                                contentDescription = "About Gateway Server URL",
+                            )
+                        }
+                    },
+                    singleLine = true,
+                    shape = MaterialTheme.shapes.medium,
+                    modifier = Modifier.fillMaxWidth(),
+                    enabled = !state.isSubmitting,
+                )
+                Spacer(modifier = Modifier.height(8.dp))
+            }
+        }
+
+        Spacer(modifier = Modifier.height(8.dp))
+
+        Button(
+            onClick = { state.eventSink(PairingScreen.Event.SubmitPairing) },
+            shape = CircleShape,
+            modifier = Modifier.fillMaxWidth(),
+            enabled = !state.isSubmitting && state.pairingCode.isNotBlank(),
+        ) {
+            if (state.isSubmitting) {
+                CircularProgressIndicator(
+                    modifier = Modifier.size(18.dp),
+                    strokeWidth = 2.dp,
+                    color = MaterialTheme.colorScheme.onPrimary,
+                )
+            } else {
+                Text("Connect Device")
+            }
+        }
+    }
+}

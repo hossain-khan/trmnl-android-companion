@@ -8,9 +8,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 ### Added
+- The Dashboard confirms a new pairing with a short phone-to-display animation and an immediate next step.
 - Animated e-paper sync feedback on the Dashboard miniature TRMNL display (R01): rotating sync icon while sending, narrow 1-bit dithered ink sweep + confirmation check + light haptic on gateway acceptance, check-only confirmation when up to date, and typed pairing-scoped manual sync results.
 
 ### Changed
+- The device management screen keeps replacement pairing controls behind **Pair another device**.
 - The Dashboard now guides paired users through choosing data sources, resolving access, and sending their first summary.
 
 ## [0.6.0] - 2026-12-25
