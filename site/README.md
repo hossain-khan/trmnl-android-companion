@@ -93,13 +93,17 @@ Each preset specifies `{ pos: [x, y, z], target: [x, y, z] }`. Keeping `target.x
 - Change `speed` in `TrmnlDisplay3D.update()` to make the sweep faster or slower.
 - Change `paperTint` in `EPAPER_FRAG` to adjust the warm e-paper substrate hue.
 
-### 4. Tweak Tactile Sound Effects (`site/js/sound.js`)
+### 4. Tweak Ambient Music & Tactile Sound Effects (`site/js/sound.js`)
 
-All sounds are synthesized on the fly with the browser's native **Web Audio API** (oscillators + bandpass-filtered noise bursts), so there are zero external audio files or licensing concerns:
-- `playTap()` - short triangle-wave pitch drop for UI taps
-- `playSyncStart()` - soft three-note ascending chime
-- `playEpaperRefresh()` - bandpass-filtered paper shimmer + warm settle note
-- `playXrayToggle(opening)` - gentle pitch glide for Privacy X-Ray
+Sound is **enabled by default** and fades in smoothly on the visitor's first pointer or keyboard interaction (respecting browser autoplay policies), pausing automatically when the tab is hidden. Everything is synthesized live with the browser's native **Web Audio API** (zero external audio files or third-party licensing):
+- **Calm Ambient Studio Music** - Continuous constant-energy overlapping `Cmaj9 / Am9 / Fmaj7 / Dm9` pads routed through a `145 Hz` rumble-cut high-pass filter and a procedurally generated `4.0s` stereo convolution reverb, paired with sparse felt-piano notes and subtle tape echo.
+- **Easy Tuning Constants (top of `site/js/sound.js`):**
+  - `MUSIC_MASTER_GAIN` (`0.048`) - overall background music volume
+  - `PAD_ROOT_GAIN` (`0.06`) & `PAD_HARMONY_GAIN` (`0.045`) - background pad warmth / low-end hum balance
+  - `FELT_PIANO_GAIN` (`0.16`) - delicate felt-piano note level
+  - `REVERB_WET_GAIN` (`0.72`) - acoustic room reverb lushness
+  - `CHORD_INTERVAL_MS` (`11000`) - pacing of seamless overlapping chord crossfades
+- **Tactile SFX:** `playTap()`, `playSyncStart()`, `playEpaperRefresh()`, and `playXrayToggle(opening)`.
 
 ### 5. Upgrade to a Newer Screenshot Release
 

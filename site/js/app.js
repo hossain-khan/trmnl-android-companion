@@ -69,6 +69,15 @@ function init() {
   const syncBeam = new SyncBeam3D();
   const sound = new SoundEngine();
 
+  // Unlock Web Audio and fade in calm ambient music on the visitor's first interaction
+  const unlockAudioOnce = () => {
+    sound.unlockAndStartAmbient();
+    window.removeEventListener("pointerdown", unlockAudioOnce);
+    window.removeEventListener("keydown", unlockAudioOnce);
+  };
+  window.addEventListener("pointerdown", unlockAudioOnce, { passive: true });
+  window.addEventListener("keydown", unlockAudioOnce, { passive: true });
+
   studio.scene.add(phone.group);
   studio.scene.add(display.group);
   studio.scene.add(syncBeam.group);
