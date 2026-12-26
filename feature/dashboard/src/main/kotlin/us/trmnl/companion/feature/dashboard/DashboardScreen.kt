@@ -293,23 +293,21 @@ class DashboardPresenter(
 
                 DashboardScreen.Event.DismissSyncMessage -> {
                     toggleFeedbackMessage = null
+                    val currentResult = lastManualResult
                     scope.launch {
                         syncPreferences.setLastManualSyncSummary(null)
-                        val currentKind = lastManualResult?.kind
                         if (
-                            currentKind != null &&
-                            currentKind != ManualSyncResultKind.SENT &&
-                            currentKind != ManualSyncResultKind.UP_TO_DATE
+                            currentResult != null &&
+                            currentResult.kind != ManualSyncResultKind.SENT &&
+                            currentResult.kind != ManualSyncResultKind.UP_TO_DATE
                         ) {
-                            syncPreferences.setLastManualSyncResult(null)
+                            syncPreferences.clearLastManualSyncResultIfMatching(currentResult.eventId)
                         }
                     }
                 }
 
                 is DashboardScreen.Event.AcknowledgeSyncFeedback -> {
-                    if (lastManualResult?.eventId == event.eventId) {
-                        scope.launch { syncPreferences.setLastManualSyncResult(null) }
-                    }
+                    scope.launch { syncPreferences.clearLastManualSyncResultIfMatching(event.eventId) }
                 }
 
                 DashboardScreen.Event.RefreshStatuses -> {

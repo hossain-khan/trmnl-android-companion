@@ -7,6 +7,8 @@ import kotlinx.coroutines.test.runTest
 import org.junit.Rule
 import org.junit.Test
 import org.junit.rules.TemporaryFolder
+import us.trmnl.companion.core.model.ManualSyncResult
+import us.trmnl.companion.core.model.ManualSyncResultKind
 import us.trmnl.companion.core.model.SyncSourceId
 
 class DataStoreSyncPreferencesRepositoryTest {
@@ -72,5 +74,47 @@ class DataStoreSyncPreferencesRepositoryTest {
             assertThat(afterReset?.lastError).isNull()
             assertThat(repo.rateLimitedUntilEpochMs.first()).isNull()
             assertThat(repo.hasCompletedOnboarding.first()).isTrue()
+        }
+
+    @Test
+    fun `clearLastManualSyncResultIfMatching leaves newer event intact`() =
+        runTest {
+            val file = tempFolder.newFile("sync_prefs_manual_result.preferences_pb")
+            val dataStore =
+                PreferenceDataStoreFactory.create(
+                    scope = backgroundScope,
+                    produceFile = { file },
+                )
+            val repo = DataStoreSyncPreferencesRepository(dataStore)
+
+            repo.setLastManualSyncResult(
+                ManualSyncResult(
+                    eventId = 1L,
+                    deviceId = "dev-1",
+                    kind = ManualSyncResultKind.SENT,
+                    message = "Sent to gateway",
+                ),
+            )
+            val firstEvent = repo.lastManualSyncResult.first()
+            assertThat(firstEvent?.eventId).isEqualTo(1L)
+
+            repo.setLastManualSyncResult(
+                ManualSyncResult(
+                    eventId = 1L,
+                    deviceId = "dev-1",
+                    kind = ManualSyncResultKind.UP_TO_DATE,
+                    message = "Already up to date",
+                ),
+            )
+            val secondEvent = repo.lastManualSyncResult.first()
+            assertThat(secondEvent?.eventId).isEqualTo(2L)
+
+            // Late acknowledgment of event A must leave newer event B intact.
+            repo.clearLastManualSyncResultIfMatching(eventId = 1L)
+            assertThat(repo.lastManualSyncResult.first()).isEqualTo(secondEvent)
+
+            // Matching acknowledgment clears event B.
+            repo.clearLastManualSyncResultIfMatching(eventId = 2L)
+            assertThat(repo.lastManualSyncResult.first()).isNull()
         }
 }

@@ -88,6 +88,12 @@ interface SyncPreferencesRepository {
      */
     suspend fun setLastManualSyncResult(result: ManualSyncResult?)
 
+    /**
+     * Atomically clears the stored manual sync result only if its [ManualSyncResult.eventId]
+     * still matches [eventId], preventing a late acknowledgment from erasing a newer sync result.
+     */
+    suspend fun clearLastManualSyncResultIfMatching(eventId: Long)
+
     suspend fun setOnboardingCompleted(completed: Boolean)
 
     /**
@@ -289,6 +295,15 @@ internal class DataStoreSyncPreferencesRepository(
                 val normalized = result.copy(eventId = nextId)
                 prefs[lastManualSyncEventIdKey] = nextId
                 prefs[lastManualSyncResultKey] = json.encodeToString(ManualSyncResult.serializer(), normalized)
+            }
+        }
+    }
+
+    override suspend fun clearLastManualSyncResultIfMatching(eventId: Long) {
+        dataStore.edit { prefs ->
+            val existing = decodeManualResult(prefs[lastManualSyncResultKey])
+            if (existing?.eventId == eventId) {
+                prefs.remove(lastManualSyncResultKey)
             }
         }
     }

@@ -163,6 +163,12 @@ internal class FakeSyncPreferencesRepository(
         }
     }
 
+    override suspend fun clearLastManualSyncResultIfMatching(eventId: Long) {
+        if (manualResultFlow.value?.eventId == eventId) {
+            manualResultFlow.value = null
+        }
+    }
+
     override suspend fun setOnboardingCompleted(completed: Boolean) {
         onboardingCompletedFlow.value = completed
     }

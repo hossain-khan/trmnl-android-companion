@@ -320,6 +320,8 @@ class PairingPresenterTest {
 
         override suspend fun setLastManualSyncResult(result: ManualSyncResult?) = Unit
 
+        override suspend fun clearLastManualSyncResultIfMatching(eventId: Long) = Unit
+
         override suspend fun setOnboardingCompleted(completed: Boolean) {
             onboardingCompleted.value = completed
         }

@@ -121,6 +121,8 @@ class OnboardingPresenterTest {
 
         override suspend fun setLastManualSyncResult(result: ManualSyncResult?) = Unit
 
+        override suspend fun clearLastManualSyncResultIfMatching(eventId: Long) = Unit
+
         override suspend fun setOnboardingCompleted(completed: Boolean) {
             this.completed.value = completed
         }

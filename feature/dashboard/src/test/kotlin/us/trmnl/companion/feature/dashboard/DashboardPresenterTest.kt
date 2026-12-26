@@ -255,7 +255,11 @@ class DashboardPresenterTest {
                 assertThat(sentState.displaySyncFeedback).isEqualTo(DisplaySyncFeedback.Sent(10L))
                 assertThat(sentState.syncMessage).isEqualTo("Sent to gateway")
 
-                // Acknowledging clears one-shot feedback so it will not replay
+                // Acknowledging an older event ID must leave a newer result intact
+                sentState.eventSink(DashboardScreen.Event.AcknowledgeSyncFeedback(9L))
+                expectNoEvents()
+
+                // Acknowledging the matching event ID clears one-shot feedback so it will not replay
                 sentState.eventSink(DashboardScreen.Event.AcknowledgeSyncFeedback(10L))
                 val settled = awaitItem()
                 assertThat(settled.displaySyncFeedback).isEqualTo(DisplaySyncFeedback.Idle)
@@ -383,6 +387,12 @@ class DashboardPresenterTest {
 
         override suspend fun setLastManualSyncResult(result: ManualSyncResult?) {
             manualResult.value = result
+        }
+
+        override suspend fun clearLastManualSyncResultIfMatching(eventId: Long) {
+            if (manualResult.value?.eventId == eventId) {
+                manualResult.value = null
+            }
         }
 
         override suspend fun setOnboardingCompleted(completed: Boolean) {

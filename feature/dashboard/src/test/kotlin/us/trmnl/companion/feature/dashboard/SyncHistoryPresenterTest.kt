@@ -156,6 +156,8 @@ class SyncHistoryPresenterTest {
 
         override suspend fun setLastManualSyncResult(result: ManualSyncResult?) = Unit
 
+        override suspend fun clearLastManualSyncResultIfMatching(eventId: Long) = Unit
+
         override suspend fun setOnboardingCompleted(completed: Boolean) = Unit
 
         override suspend fun setRateLimitedUntilEpochMs(epochMs: Long?) = Unit
