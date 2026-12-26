@@ -176,11 +176,12 @@ function init() {
       updateDisplayLabel(targetScreen.display);
     }
 
-    // Preload immediate next screen in current theme for zero-latency clicks
-    const preloadTarget = targetScreen.hotspots[0]?.target;
-    if (preloadTarget && SCREEN_BY_ID.has(preloadTarget)) {
-      phone.loadTexture(currentTheme, SCREEN_BY_ID.get(preloadTarget).file);
-    }
+    // Preload immediate next screen(s) in current theme for zero-latency clicks
+    targetScreen.hotspots.slice(0, 6).forEach((h) => {
+      if (h.target && SCREEN_BY_ID.has(h.target)) {
+        phone.loadTexture(currentTheme, SCREEN_BY_ID.get(h.target).file);
+      }
+    });
   }
 
   function triggerLiveSync(targetScreenId = "24") {
@@ -205,6 +206,9 @@ function init() {
     phone.triggerTapRecoil();
     if (hotspot.action === "sync") {
       triggerLiveSync(hotspot.target || "24");
+    } else if (hotspot.action === "inplace") {
+      sound.playTap();
+      goToScreen(hotspot.target, { animate: false, skipCamera: true });
     } else {
       sound.playTap();
       goToScreen(hotspot.target);

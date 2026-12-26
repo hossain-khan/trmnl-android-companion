@@ -400,6 +400,10 @@ export class Phone3D {
     this.hotspotMeshes = [];
 
     hotspots.forEach((h, idx) => {
+      if (h.hideMarker) {
+        this.hotspotMeshes.push(null);
+        return;
+      }
       const [x, y, w, hgt] = h.uv;
       const cx = (x + w / 2 - 0.5) * SCREEN_W;
       const cy = (0.5 - (y + hgt / 2)) * SCREEN_H;
@@ -442,7 +446,7 @@ export class Phone3D {
 
   setHoveredHotspot(index) {
     this.hotspotMeshes.forEach((holder, i) => {
-      holder.userData.hovered = i === index;
+      if (holder) holder.userData.hovered = i === index;
     });
   }
 
@@ -483,6 +487,7 @@ export class Phone3D {
 
     if (this.showHotspots) {
       this.hotspotMeshes.forEach((holder, idx) => {
+        if (!holder) return;
         const hovered = holder.userData.hovered;
         const pulse = reducedMotion
           ? 1.0
