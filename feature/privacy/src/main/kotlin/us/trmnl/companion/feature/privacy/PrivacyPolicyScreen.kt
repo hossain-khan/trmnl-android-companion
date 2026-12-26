@@ -14,6 +14,8 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Scaffold
@@ -26,6 +28,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalUriHandler
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.unit.dp
 import com.slack.circuit.codegen.annotations.CircuitInject
 import com.slack.circuit.runtime.CircuitUiEvent
@@ -60,6 +63,8 @@ data object PrivacyPolicyScreen : Screen {
 
     sealed interface Event : CircuitUiEvent {
         data object NavigateBack : Event
+
+        data object OpenAboutApp : Event
     }
 }
 
@@ -72,6 +77,7 @@ class PrivacyPolicyPresenter(
         PrivacyPolicyScreen.State { event ->
             when (event) {
                 PrivacyPolicyScreen.Event.NavigateBack -> navigator.pop()
+                PrivacyPolicyScreen.Event.OpenAboutApp -> navigator.goTo(AboutAppScreen)
             }
         }
 
@@ -106,6 +112,16 @@ fun PrivacyPolicyContent(
                     TrmnlBackIconButton(
                         onClick = { state.eventSink(PrivacyPolicyScreen.Event.NavigateBack) },
                     )
+                },
+                actions = {
+                    IconButton(
+                        onClick = { state.eventSink(PrivacyPolicyScreen.Event.OpenAboutApp) },
+                    ) {
+                        Icon(
+                            painter = painterResource(UiR.drawable.ic_info),
+                            contentDescription = "About TRMNL Companion",
+                        )
+                    }
                 },
             )
         },
