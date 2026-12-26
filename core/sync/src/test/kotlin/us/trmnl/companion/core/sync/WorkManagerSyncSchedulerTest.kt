@@ -77,18 +77,24 @@ class WorkManagerSyncSchedulerTest {
         }
 
     @Test
-    fun `scheduleDelayedRetry enqueues unique delayed work and cancelAll cancels it`() {
-        scheduler.scheduleDelayedRetry(delaySeconds = 180L, isManual = true)
+    fun `scheduleDelayedRetry enqueues unique delayed work and cancelAll cancels it`() =
+        runTest {
+            assertThat(scheduler.observeDelayedRetryActive().first()).isFalse()
 
-        val retryWork = workInfo(SyncScheduler.RETRY_WORK_NAME)
-        assertThat(retryWork.state).isEqualTo(WorkInfo.State.ENQUEUED)
-        assertThat(retryWork.workerClassName).isEqualTo(CompanionSyncWorker::class.java.name)
-        assertThat(retryWork.constraints.requiredNetworkType).isEqualTo(NetworkType.CONNECTED)
-        assertThat(retryWork.initialDelayMillis).isEqualTo(TimeUnit.SECONDS.toMillis(180L))
+            scheduler.scheduleDelayedRetry(delaySeconds = 180L, isManual = true)
 
-        scheduler.cancelAll()
-        assertThat(workInfo(SyncScheduler.RETRY_WORK_NAME).state).isEqualTo(WorkInfo.State.CANCELLED)
-    }
+            val retryWork = workInfo(SyncScheduler.RETRY_WORK_NAME)
+            assertThat(retryWork.state).isEqualTo(WorkInfo.State.ENQUEUED)
+            assertThat(retryWork.workerClassName).isEqualTo(CompanionSyncWorker::class.java.name)
+            assertThat(retryWork.constraints.requiredNetworkType).isEqualTo(NetworkType.CONNECTED)
+            assertThat(retryWork.initialDelayMillis).isEqualTo(TimeUnit.SECONDS.toMillis(180L))
+
+            assertThat(scheduler.observeDelayedRetryActive().first()).isTrue()
+
+            scheduler.cancelAll()
+            assertThat(workInfo(SyncScheduler.RETRY_WORK_NAME).state).isEqualTo(WorkInfo.State.CANCELLED)
+            assertThat(scheduler.observeDelayedRetryActive().first()).isFalse()
+        }
 
     private fun workInfo(name: String): WorkInfo = workManager.getWorkInfosForUniqueWork(name).get(5, TimeUnit.SECONDS).single()
 }

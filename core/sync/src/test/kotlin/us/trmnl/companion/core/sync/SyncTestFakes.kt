@@ -210,6 +210,8 @@ internal class FakeSyncScheduler : SyncScheduler {
 
     override fun observeManualSyncRunning(): Flow<Boolean> = MutableStateFlow(false)
 
+    override fun observeDelayedRetryActive(): Flow<Boolean> = MutableStateFlow(false)
+
     override fun schedulePeriodicSync(
         intervalMinutes: Long,
         replace: Boolean,
