@@ -31,9 +31,3 @@ DATA RETENTION & DELETION
 - Synced daily summaries are stored with a rolling 30-day retention window and automatically pruned.
 - Disconnect locally anytime with "Disconnect Device" to immediately wipe encrypted credentials.
 - Revoke any device token, erase all synced data without uninstalling, or permanently delete everything by uninstalling the TRMNL plugin.
-
-## What's New in 0.7.0 (max 500 chars)
-- Animated e-paper sync feedback on the Dashboard with a 1-bit dithered ink sweep and confirmation check.
-- Guided Dashboard setup and new-pairing confirmation to help you connect sources and send your first summary.
-- Responsive data source cards with smooth status transitions, crossfading sync timestamps, and subtle enable confirmations.
-- Upgraded "What gets shared" local preview with a daily totals ledger, byte budget meter, and collapsible exact JSON.
