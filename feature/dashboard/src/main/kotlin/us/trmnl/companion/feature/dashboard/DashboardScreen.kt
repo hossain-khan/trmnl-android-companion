@@ -1,14 +1,17 @@
 package us.trmnl.companion.feature.dashboard
 
+import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.RepeatMode
 import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.infiniteRepeatable
 import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.focusable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -63,8 +66,13 @@ import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.text
+import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
@@ -103,6 +111,7 @@ import us.trmnl.companion.core.ui.components.TrmnlSectionIconPlate
 import us.trmnl.companion.core.ui.components.TrmnlStatusBanner
 import us.trmnl.companion.core.ui.components.TrmnlStatusPill
 import us.trmnl.companion.core.ui.theme.TrmnlTheme
+import us.trmnl.companion.feature.pairing.PairingConfirmation
 import us.trmnl.companion.feature.pairing.PairingScreen
 import us.trmnl.companion.feature.privacy.PrivacyPolicyScreen
 import us.trmnl.companion.core.ui.R as UiR
@@ -144,6 +153,7 @@ data object DashboardScreen : Screen {
     @Immutable
     data class State(
         val pairingState: PairingState,
+        val pairingConfirmation: PairingConfirmation.Receipt?,
         val unpairedReason: String?,
         val primaryAction: PrimaryAction,
         val displaySyncFeedback: DisplaySyncFeedback,
@@ -169,6 +179,10 @@ data object DashboardScreen : Screen {
             val eventId: Long,
         ) : Event
 
+        data class AcknowledgePairing(
+            val receipt: PairingConfirmation.Receipt,
+        ) : Event
+
         data object RefreshStatuses : Event
 
         data class ToggleSourceEnabled(
@@ -190,6 +204,7 @@ class DashboardPresenter(
     private val syncScheduler: SyncScheduler,
     private val batteryRestrictionChecker: BatteryRestrictionChecker,
     private val syncSources: Set<SyncSource>,
+    private val pairingConfirmation: PairingConfirmation,
 ) : Presenter<DashboardScreen.State> {
     @Composable
     override fun present(): DashboardScreen.State {
@@ -197,6 +212,7 @@ class DashboardPresenter(
             credentialStore.credentials.map { credentials -> PairingSnapshot(credentials) }
         }.collectAsState(initial = null)
         val credentials = credentialSnapshot?.credentials
+        val pendingPairing by pairingConfirmation.pending.collectAsState()
         val unpairedReason by syncPreferences.unpairedReason.collectAsState(initial = null)
         val metadataMap by remember(syncPreferences) {
             syncPreferences.observeAllMetadata()
@@ -307,6 +323,10 @@ class DashboardPresenter(
 
         return DashboardScreen.State(
             pairingState = pairingState,
+            pairingConfirmation =
+                pendingPairing?.takeIf {
+                    it.deviceId == credentials?.deviceId && it.pairedAtEpochMs == credentials.pairedAtEpochMs
+                },
             unpairedReason = unpairedReason,
             primaryAction = primaryAction,
             displaySyncFeedback = displaySyncFeedback,
@@ -384,6 +404,10 @@ class DashboardPresenter(
 
                 is DashboardScreen.Event.AcknowledgeSyncFeedback -> {
                     scope.launch { syncPreferences.clearLastManualSyncResultIfMatching(event.eventId) }
+                }
+
+                is DashboardScreen.Event.AcknowledgePairing -> {
+                    pairingConfirmation.consume(event.receipt)
                 }
 
                 DashboardScreen.Event.RefreshStatuses -> {
@@ -487,10 +511,41 @@ fun DashboardContent(
     var acknowledgedEventId by rememberSaveable { mutableLongStateOf(-1L) }
     var activeDisplayFeedback by remember { mutableStateOf<DisplaySyncFeedback>(DisplaySyncFeedback.Idle) }
 
+    val pairedAt = (state.pairingState as? PairingState.Paired)?.pairedAtEpochMs
+    var confirmedAt by rememberSaveable { mutableStateOf<Long?>(null) }
+    val pairingProgress = remember { Animatable(1f) }
+    var pairingConfirmationDismissed by rememberSaveable { mutableStateOf(false) }
+    val pairingConfirmationAlpha =
+        animateFloatAsState(
+            targetValue = if (pairingConfirmationDismissed) 0f else 1f,
+            animationSpec = tween(durationMillis = 150),
+            label = "pairingConfirmationAlpha",
+        )
+
+    LaunchedEffect(state.pairingConfirmation) {
+        val receipt = state.pairingConfirmation ?: return@LaunchedEffect
+        if (confirmedAt != receipt.pairedAtEpochMs) {
+            pairingProgress.snapTo(0f)
+            pairingConfirmationDismissed = state.displaySyncFeedback !is DisplaySyncFeedback.Idle
+            confirmedAt = receipt.pairedAtEpochMs
+            haptic.performHapticFeedback(HapticFeedbackType.Confirm)
+        }
+        state.eventSink(DashboardScreen.Event.AcknowledgePairing(receipt))
+    }
+
+    LaunchedEffect(confirmedAt) {
+        if (confirmedAt != null && pairingProgress.value < 1f) {
+            pairingProgress.animateTo(1f, tween(durationMillis = 900, easing = LinearEasing))
+        }
+    }
+
     // Acknowledge fresh one-shot outcomes immediately so rotating or navigating away mid-animation
     // cannot replay the sweep or duplicate haptic feedback, while allowing the local animation
     // to finish cleanly on the current screen.
     LaunchedEffect(state.displaySyncFeedback) {
+        if (state.displaySyncFeedback !is DisplaySyncFeedback.Idle) {
+            pairingConfirmationDismissed = true
+        }
         when (val feedback = state.displaySyncFeedback) {
             DisplaySyncFeedback.Syncing -> {
                 activeDisplayFeedback = DisplaySyncFeedback.Syncing
@@ -598,6 +653,10 @@ fun DashboardContent(
             item(key = "pairing_card") {
                 PairingStatusCard(
                     pairingState = state.pairingState,
+                    newlyPaired = pairedAt != null && pairedAt == confirmedAt,
+                    pairingConfirmationDismissed = pairingConfirmationDismissed,
+                    pairingProgress = { pairingProgress.value },
+                    pairingConfirmationAlpha = { pairingConfirmationAlpha.value },
                     primaryAction = state.primaryAction,
                     displaySyncFeedback = activeDisplayFeedback,
                     syncIntervalMinutes = state.syncIntervalMinutes,
@@ -605,6 +664,14 @@ fun DashboardContent(
                     onOpenPairing = { state.eventSink(DashboardScreen.Event.OpenPairing) },
                     onOpenSyncSettings = { state.eventSink(DashboardScreen.Event.OpenSyncSettings) },
                     onPrimaryAction = {
+                        when (state.primaryAction) {
+                            DashboardScreen.PrimaryAction.SEND_FIRST_SUMMARY,
+                            DashboardScreen.PrimaryAction.SYNC_NOW,
+                            DashboardScreen.PrimaryAction.RETRY_SYNC,
+                            -> pairingConfirmationDismissed = true
+
+                            else -> Unit
+                        }
                         if (state.primaryAction == DashboardScreen.PrimaryAction.CHOOSE_DATA_SOURCES) {
                             scope.launch {
                                 val headerIndex = if (state.unpairedReason == null) 1 else 2
@@ -661,6 +728,10 @@ fun DashboardContent(
 @Composable
 private fun PairingStatusCard(
     pairingState: PairingState,
+    newlyPaired: Boolean,
+    pairingConfirmationDismissed: Boolean,
+    pairingProgress: () -> Float,
+    pairingConfirmationAlpha: () -> Float,
     primaryAction: DashboardScreen.PrimaryAction,
     displaySyncFeedback: DisplaySyncFeedback,
     syncIntervalMinutes: Long,
@@ -691,52 +762,16 @@ private fun PairingStatusCard(
         }
 
     TrmnlPaperCard {
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.SpaceBetween,
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            Column(
-                modifier = Modifier.weight(1f),
-                verticalArrangement = Arrangement.spacedBy(6.dp),
-            ) {
-                TrmnlStatusPill(
-                    text =
-                        if (isPaired) {
-                            "Connected"
-                        } else if (isCheckingPairing) {
-                            "Checking…"
-                        } else {
-                            "Not Paired"
-                        },
-                    colors = if (isPaired) extendedColors.success else extendedColors.info,
-                )
-                Text(
-                    text =
-                        when (pairingState) {
-                            is PairingState.Unpaired -> if (isCheckingPairing) "TRMNL Display" else "Pair your TRMNL display"
-                            is PairingState.Paired -> "TRMNL Display"
-                        },
-                    style = MaterialTheme.typography.titleLarge,
-                    color = MaterialTheme.colorScheme.onBackground,
-                )
-                Text(
-                    text =
-                        when (pairingState) {
-                            is PairingState.Unpaired -> CompanionDefaults.DEFAULT_BASE_URL
-                            is PairingState.Paired -> pairingState.baseUrl
-                        },
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
-            }
-            Spacer(modifier = Modifier.width(12.dp))
-            TrmnlDisplayIllustration(
-                isConnected = isPaired,
-                syncFeedback = displaySyncFeedback,
-                onFeedbackSettled = onFeedbackSettled,
-            )
-        }
+        PairingStatusHeader(
+            pairingState = pairingState,
+            isCheckingPairing = isCheckingPairing,
+            newlyPaired = newlyPaired,
+            pairingConfirmationDismissed = pairingConfirmationDismissed,
+            pairingProgress = pairingProgress,
+            pairingConfirmationAlpha = pairingConfirmationAlpha,
+            displaySyncFeedback = displaySyncFeedback,
+            onFeedbackSettled = onFeedbackSettled,
+        )
 
         Spacer(modifier = Modifier.height(16.dp))
 
@@ -850,6 +885,105 @@ private fun PairingStatusCard(
                 }
             }
         }
+    }
+}
+
+@Composable
+private fun PairingStatusHeader(
+    pairingState: PairingState,
+    isCheckingPairing: Boolean,
+    newlyPaired: Boolean,
+    pairingConfirmationDismissed: Boolean,
+    pairingProgress: () -> Float,
+    pairingConfirmationAlpha: () -> Float,
+    displaySyncFeedback: DisplaySyncFeedback,
+    onFeedbackSettled: (Long) -> Unit,
+) {
+    val isPaired = pairingState is PairingState.Paired
+    val extendedColors = TrmnlTheme.extendedColors
+    Row(
+        modifier = Modifier.fillMaxWidth(),
+        horizontalArrangement = Arrangement.SpaceBetween,
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Column(
+            modifier = Modifier.weight(1f),
+            verticalArrangement = Arrangement.spacedBy(6.dp),
+        ) {
+            TrmnlStatusPill(
+                text =
+                    when {
+                        isPaired -> "Connected"
+                        isCheckingPairing -> "Checking…"
+                        else -> "Not Paired"
+                    },
+                colors = if (isPaired) extendedColors.success else extendedColors.info,
+            )
+            val displayTitle = if (isPaired || isCheckingPairing) "TRMNL Display" else "Pair your TRMNL display"
+            if (newlyPaired) {
+                PairingConfirmationTitle(
+                    displayTitle = displayTitle,
+                    dismissed = pairingConfirmationDismissed,
+                    confirmationAlpha = pairingConfirmationAlpha,
+                )
+            } else {
+                Text(
+                    text = displayTitle,
+                    style = MaterialTheme.typography.titleLarge,
+                    color = MaterialTheme.colorScheme.onBackground,
+                )
+            }
+            Text(
+                text =
+                    when (pairingState) {
+                        is PairingState.Unpaired -> CompanionDefaults.DEFAULT_BASE_URL
+                        is PairingState.Paired -> pairingState.baseUrl
+                    },
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+        }
+        Spacer(modifier = Modifier.width(12.dp))
+        TrmnlDisplayIllustration(
+            isConnected = isPaired,
+            syncFeedback = displaySyncFeedback,
+            onFeedbackSettled = onFeedbackSettled,
+            pairingProgress = pairingProgress.takeIf { newlyPaired },
+            pairingArtworkAlpha = pairingConfirmationAlpha,
+        )
+    }
+}
+
+@Composable
+private fun PairingConfirmationTitle(
+    displayTitle: String,
+    dismissed: Boolean,
+    confirmationAlpha: () -> Float,
+) {
+    val confirmationTitle = "You're connected!"
+    val titleStyle = MaterialTheme.typography.titleLarge
+    val titleColor = MaterialTheme.colorScheme.onBackground
+
+    // Both titles reserve space throughout the crossfade, even if either wraps.
+    Box(
+        modifier =
+            Modifier.clearAndSetSemantics {
+                text = AnnotatedString(if (dismissed) displayTitle else confirmationTitle)
+                if (!dismissed) liveRegion = LiveRegionMode.Polite
+            },
+    ) {
+        Text(
+            text = displayTitle,
+            style = titleStyle,
+            color = titleColor,
+            modifier = Modifier.graphicsLayer { alpha = 1f - confirmationAlpha() },
+        )
+        Text(
+            text = confirmationTitle,
+            style = titleStyle,
+            color = titleColor,
+            modifier = Modifier.graphicsLayer { alpha = confirmationAlpha() },
+        )
     }
 }
 
