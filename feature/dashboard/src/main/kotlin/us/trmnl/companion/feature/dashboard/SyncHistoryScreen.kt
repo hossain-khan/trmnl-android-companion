@@ -1,6 +1,14 @@
 package us.trmnl.companion.feature.dashboard
 
+import android.content.BroadcastReceiver
+import android.content.Context
+import android.content.Intent
+import android.content.IntentFilter
 import android.text.format.DateFormat
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.tween
+import androidx.compose.foundation.focusable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -12,14 +20,17 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.FilterChipDefaults
+import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Scaffold
@@ -28,18 +39,36 @@ import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.Immutable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshots.Snapshot
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.stateDescription
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
+import androidx.core.content.ContextCompat
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LifecycleEventEffect
 import com.slack.circuit.codegen.annotations.CircuitInject
 import com.slack.circuit.runtime.CircuitUiEvent
 import com.slack.circuit.runtime.CircuitUiState
@@ -53,17 +82,22 @@ import dev.zacsweers.metro.AssistedFactory
 import dev.zacsweers.metro.AssistedInject
 import kotlinx.coroutines.launch
 import kotlinx.serialization.Serializable
-import us.trmnl.companion.core.model.SyncLogEntry
 import us.trmnl.companion.core.model.SyncLogOutcome
 import us.trmnl.companion.core.model.SyncSourceId
 import us.trmnl.companion.core.sync.SyncPreferencesRepository
 import us.trmnl.companion.core.ui.components.TrmnlBackIconButton
 import us.trmnl.companion.core.ui.components.TrmnlPaperCard
+import us.trmnl.companion.core.ui.components.TrmnlSectionIconPlate
 import us.trmnl.companion.core.ui.components.TrmnlStatusPill
+import us.trmnl.companion.core.ui.theme.StatusColorTriplet
 import us.trmnl.companion.core.ui.theme.TrmnlTheme
 import java.time.Instant
+import java.time.LocalDate
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
+import java.time.format.FormatStyle
+import java.util.Locale
+import us.trmnl.companion.core.ui.R as UiR
 
 /**
  * Dedicated Circuit screen displaying the full on-device sync activity log (up to 100 events)
@@ -76,6 +110,7 @@ data object SyncHistoryScreen : Screen {
     data class State(
         val items: List<SyncHistoryItem>,
         val totalCount: Int,
+        val isLoading: Boolean,
         val selectedSource: SyncSourceId?,
         val selectedOutcome: SyncLogOutcome?,
         val eventSink: (Event) -> Unit,
@@ -98,15 +133,6 @@ data object SyncHistoryScreen : Screen {
     }
 }
 
-@Immutable
-data class SyncHistoryItem(
-    val timestampEpochMs: Long,
-    val sourceId: SyncSourceId,
-    val sourceLabel: String,
-    val outcome: SyncLogOutcome,
-    val detailLabel: String,
-)
-
 @AssistedInject
 class SyncHistoryPresenter(
     @Assisted private val navigator: Navigator,
@@ -114,24 +140,24 @@ class SyncHistoryPresenter(
 ) : Presenter<SyncHistoryScreen.State> {
     @Composable
     override fun present(): SyncHistoryScreen.State {
-        val rawHistory by syncPreferences.syncHistory.collectAsState(initial = emptyList())
-        var selectedSource by remember { mutableStateOf<SyncSourceId?>(null) }
-        var selectedOutcome by remember { mutableStateOf<SyncLogOutcome?>(null) }
+        val rawHistory by syncPreferences.syncHistory.collectAsState(initial = null)
+        var selectedSource by rememberSaveable { mutableStateOf<SyncSourceId?>(null) }
+        var selectedOutcome by rememberSaveable { mutableStateOf<SyncLogOutcome?>(null) }
         val scope = rememberCoroutineScope()
 
+        val historyItems = remember(rawHistory) { rawHistory.orEmpty().toSyncHistoryItems() }
         val filteredItems =
-            remember(rawHistory, selectedSource, selectedOutcome) {
-                rawHistory
-                    .asSequence()
-                    .filter { entry -> selectedSource == null || entry.sourceId == selectedSource }
-                    .filter { entry -> selectedOutcome == null || entry.outcome == selectedOutcome }
-                    .map { it.toSyncHistoryItem() }
-                    .toList()
+            remember(historyItems, selectedSource, selectedOutcome) {
+                historyItems.filter { item ->
+                    (selectedSource == null || item.sourceId == selectedSource) &&
+                        (selectedOutcome == null || item.outcome == selectedOutcome)
+                }
             }
 
         return SyncHistoryScreen.State(
             items = filteredItems,
-            totalCount = rawHistory.size,
+            totalCount = historyItems.size,
+            isLoading = rawHistory == null,
             selectedSource = selectedSource,
             selectedOutcome = selectedOutcome,
         ) { event ->
@@ -183,8 +209,18 @@ fun SyncHistoryContent(
     modifier: Modifier = Modifier,
 ) {
     val context = LocalContext.current
-    val is24Hour = remember(context) { DateFormat.is24HourFormat(context) }
-    val hasActiveFilter = state.selectedSource != null || state.selectedOutcome != null
+    val locale = LocalConfiguration.current.locales[0]
+    val calendar = rememberHistoryCalendar(context)
+    val groups = remember(state.items, calendar.zone) { state.items.groupByLocalDay(calendar.zone) }
+    val listState = rememberLazyListState()
+    val sourceFilterFocus = remember { FocusRequester() }
+    val emptyHeadingFocus = remember { FocusRequester() }
+    var focusEmptyHeading by remember { mutableStateOf(false) }
+
+    LaunchedEffect(state.selectedSource, state.selectedOutcome) {
+        // Keep the scroll anchor on inserts. A new filter is a different view of the history.
+        listState.scrollToItem(0)
+    }
 
     Scaffold(
         modifier = modifier.fillMaxSize(),
@@ -204,7 +240,10 @@ fun SyncHistoryContent(
                 actions = {
                     if (state.totalCount > 0) {
                         TextButton(
-                            onClick = { state.eventSink(SyncHistoryScreen.Event.ClearHistory) },
+                            onClick = {
+                                focusEmptyHeading = true
+                                state.eventSink(SyncHistoryScreen.Event.ClearHistory)
+                            },
                         ) {
                             Text("Clear")
                         }
@@ -226,65 +265,75 @@ fun SyncHistoryContent(
                     selectedOutcome = state.selectedOutcome,
                     showingCount = state.items.size,
                     totalCount = state.totalCount,
+                    sourceFilterFocus = sourceFilterFocus,
                     onSelectSource = { state.eventSink(SyncHistoryScreen.Event.SelectSourceFilter(it)) },
                     onSelectOutcome = { state.eventSink(SyncHistoryScreen.Event.SelectOutcomeFilter(it)) },
                 )
             }
 
-            if (state.items.isEmpty()) {
-                Column(
-                    modifier =
-                        Modifier
-                            .fillMaxWidth()
-                            .padding(horizontal = 16.dp, vertical = 12.dp),
-                ) {
-                    TrmnlPaperCard {
-                        Text(
-                            text =
-                                if (hasActiveFilter) {
-                                    "No matching events"
-                                } else {
-                                    "No sync activity yet"
-                                },
-                            style = MaterialTheme.typography.titleMedium,
-                            color = MaterialTheme.colorScheme.onSurface,
-                        )
-                        Spacer(modifier = Modifier.height(6.dp))
-                        Text(
-                            text =
-                                if (hasActiveFilter) {
-                                    "Try clearing or changing your source and status filters."
-                                } else {
-                                    "On-device sync events (last ${SyncPreferencesRepository.MAX_SYNC_HISTORY_ENTRIES}) will appear here after your next sync."
-                                },
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        )
-                        if (hasActiveFilter) {
-                            Spacer(modifier = Modifier.height(12.dp))
-                            OutlinedButton(
-                                onClick = { state.eventSink(SyncHistoryScreen.Event.ResetFilters) },
-                                shape = CircleShape,
-                            ) {
-                                Text("Reset Filters")
-                            }
+            LazyColumn(
+                state = listState,
+                modifier = Modifier.fillMaxSize(),
+                contentPadding = PaddingValues(horizontal = 16.dp, vertical = 12.dp),
+            ) {
+                when {
+                    state.isLoading -> {
+                        item(key = "loading") {
+                            Text("Checking sync activity…", style = MaterialTheme.typography.bodyMedium)
                         }
                     }
-                }
-            } else {
-                LazyColumn(
-                    modifier = Modifier.fillMaxSize(),
-                    contentPadding = PaddingValues(horizontal = 16.dp, vertical = 12.dp),
-                    verticalArrangement = Arrangement.spacedBy(10.dp),
-                ) {
-                    items(
-                        items = state.items,
-                        key = { item ->
-                            "${item.timestampEpochMs}_${item.sourceId.name}_${item.outcome.name}_${item.detailLabel}"
-                        },
-                    ) { item ->
-                        TrmnlPaperCard {
-                            SyncHistoryRow(item = item, is24Hour = is24Hour)
+
+                    state.items.isEmpty() -> {
+                        item(key = "empty") {
+                            val matchingFilters = state.totalCount > 0
+                            LaunchedEffect(matchingFilters, focusEmptyHeading) {
+                                if (!matchingFilters && focusEmptyHeading) {
+                                    emptyHeadingFocus.requestFocus()
+                                    focusEmptyHeading = false
+                                }
+                            }
+                            SyncHistoryEmpty(
+                                matchingFilters = matchingFilters,
+                                headingModifier = Modifier.focusRequester(emptyHeadingFocus).focusable(),
+                                onReset = {
+                                    sourceFilterFocus.requestFocus()
+                                    state.eventSink(SyncHistoryScreen.Event.ResetFilters)
+                                },
+                            )
+                        }
+                    }
+
+                    else -> {
+                        groups.forEach { (day, entries) ->
+                            item(key = "day:$day", contentType = "day") {
+                                Text(
+                                    text =
+                                        when (day) {
+                                            calendar.today -> "Today"
+                                            calendar.today.minusDays(1) -> "Yesterday"
+                                            else -> day.format(DateTimeFormatter.ofLocalizedDate(FormatStyle.MEDIUM).withLocale(locale))
+                                        },
+                                    style = MaterialTheme.typography.titleSmall,
+                                    modifier =
+                                        Modifier
+                                            .padding(top = 8.dp, bottom = 8.dp, start = 24.dp)
+                                            .semantics { heading() },
+                                )
+                            }
+                            itemsIndexed(entries, key = { _, item -> item.key }, contentType = { _, _ -> "event" }) { index, item ->
+                                TimelineEvent(
+                                    item = item,
+                                    timestampLabel = formatHistoryTime(item.timestampEpochMs, calendar, locale),
+                                    connectAbove = index > 0,
+                                    connectBelow = index < entries.lastIndex,
+                                    modifier =
+                                        Modifier.animateItem(
+                                            fadeInSpec = tween(durationMillis = 170),
+                                            placementSpec = null,
+                                            fadeOutSpec = null,
+                                        ),
+                                )
+                            }
                         }
                     }
                 }
@@ -299,6 +348,7 @@ private fun SyncHistoryFilterBar(
     selectedOutcome: SyncLogOutcome?,
     showingCount: Int,
     totalCount: Int,
+    sourceFilterFocus: FocusRequester,
     onSelectSource: (SyncSourceId?) -> Unit,
     onSelectOutcome: (SyncLogOutcome?) -> Unit,
 ) {
@@ -324,6 +374,7 @@ private fun SyncHistoryFilterBar(
         ) {
             FilterChip(
                 selected = selectedSource == null,
+                modifier = Modifier.focusRequester(sourceFilterFocus),
                 onClick = { onSelectSource(null) },
                 label = { Text("All sources") },
                 shape = CircleShape,
@@ -392,7 +443,7 @@ private fun SyncHistoryFilterBar(
         Text(
             text =
                 if (showingCount == totalCount) {
-                    "$totalCount on-device events (last ${SyncPreferencesRepository.MAX_SYNC_HISTORY_ENTRIES})"
+                    if (totalCount == 1) "1 on-device event" else "$totalCount on-device events"
                 } else {
                     "Showing $showingCount of $totalCount on-device events"
                 },
@@ -407,54 +458,231 @@ private fun SyncHistoryFilterBar(
 }
 
 @Composable
-internal fun SyncHistoryRow(
+private fun SyncHistoryEmpty(
+    matchingFilters: Boolean,
+    headingModifier: Modifier,
+    onReset: () -> Unit,
+) {
+    TrmnlPaperCard {
+        Column(
+            modifier = Modifier.fillMaxWidth().padding(vertical = 8.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.spacedBy(10.dp),
+        ) {
+            if (matchingFilters) {
+                TrmnlSectionIconPlate(
+                    containerColor = TrmnlTheme.extendedColors.sectionSand,
+                    iconRes = R.drawable.ic_activity_search,
+                    size = 48.dp,
+                    iconSize = 24.dp,
+                )
+            } else {
+                Icon(
+                    painter = painterResource(R.drawable.ic_activity_sleeping_display),
+                    contentDescription = null,
+                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.size(width = 84.dp, height = 54.dp),
+                )
+            }
+            Text(
+                text = if (matchingFilters) "No matching events" else "All quiet for now",
+                style = MaterialTheme.typography.titleMedium,
+                modifier = headingModifier.semantics { heading() },
+            )
+            Text(
+                text =
+                    if (matchingFilters) {
+                        "Change your filters to see more events."
+                    } else {
+                        "Manual and background syncs will appear here. This phone keeps up to " +
+                            "${SyncPreferencesRepository.MAX_SYNC_HISTORY_ENTRIES} events."
+                    },
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                textAlign = TextAlign.Center,
+            )
+            if (matchingFilters) {
+                OutlinedButton(onClick = onReset, shape = CircleShape) { Text("Reset Filters") }
+            }
+        }
+    }
+}
+
+@Composable
+private fun TimelineEvent(
     item: SyncHistoryItem,
-    is24Hour: Boolean,
+    timestampLabel: String,
+    connectAbove: Boolean,
+    connectBelow: Boolean,
     modifier: Modifier = Modifier,
 ) {
-    val extendedColors = TrmnlTheme.extendedColors
-    val (pillText, pillColors) =
-        when (item.outcome) {
-            SyncLogOutcome.SENT -> "Sent" to extendedColors.success
-            SyncLogOutcome.UNCHANGED -> "Up to date" to extendedColors.info
-            SyncLogOutcome.SKIPPED -> "Skipped" to extendedColors.warning
-            SyncLogOutcome.FAILED -> "Failed" to extendedColors.errorStatus
-        }
-    val timestampLabel = remember(item.timestampEpochMs, is24Hour) { formatSyncTime(item.timestampEpochMs, is24Hour) }
-
+    val railColor = MaterialTheme.colorScheme.outlineVariant
+    val markerColor = activityOutcomeColors(item.outcome).rail
     Row(
-        modifier = modifier.fillMaxWidth(),
-        horizontalArrangement = Arrangement.SpaceBetween,
-        verticalAlignment = Alignment.CenterVertically,
+        modifier =
+            modifier
+                .fillMaxWidth()
+                .drawBehind {
+                    val railInset = 9.dp.toPx()
+                    val x = if (layoutDirection == LayoutDirection.Ltr) railInset else size.width - railInset
+                    val y = minOf(31.dp.toPx(), size.height * 0.5f)
+                    if (connectAbove) drawLine(railColor, Offset(x, 0f), Offset(x, y), 1.dp.toPx())
+                    if (connectBelow) drawLine(railColor, Offset(x, y), Offset(x, size.height), 1.dp.toPx())
+                    drawCircle(markerColor, radius = 3.dp.toPx(), center = Offset(x, y))
+                }.padding(start = 24.dp, bottom = 8.dp),
     ) {
-        Column(
-            modifier = Modifier.weight(1f),
-            verticalArrangement = Arrangement.spacedBy(2.dp),
+        TrmnlPaperCard {
+            SyncHistoryRow(item, timestampLabel, showDetailsControl = true)
+        }
+    }
+}
+
+@Composable
+private fun activityOutcomeColors(outcome: SyncLogOutcome) =
+    when (outcome) {
+        SyncLogOutcome.SENT -> {
+            TrmnlTheme.extendedColors.success
+        }
+
+        SyncLogOutcome.UNCHANGED -> {
+            StatusColorTriplet(
+                container = MaterialTheme.colorScheme.surfaceContainer,
+                content = MaterialTheme.colorScheme.onSurfaceVariant,
+                rail = MaterialTheme.colorScheme.outline,
+            )
+        }
+
+        SyncLogOutcome.SKIPPED -> {
+            TrmnlTheme.extendedColors.warning
+        }
+
+        SyncLogOutcome.FAILED -> {
+            TrmnlTheme.extendedColors.errorStatus
+        }
+    }
+
+@Composable
+internal fun SyncHistoryRow(
+    item: SyncHistoryItem,
+    timestampLabel: String,
+    modifier: Modifier = Modifier,
+    showDetailsControl: Boolean = false,
+) {
+    val extendedColors = TrmnlTheme.extendedColors
+    val pillText =
+        when (item.outcome) {
+            SyncLogOutcome.SENT -> "Sent"
+            SyncLogOutcome.UNCHANGED -> "Up to date"
+            SyncLogOutcome.SKIPPED -> "Skipped"
+            SyncLogOutcome.FAILED -> "Failed"
+        }
+    var expanded by rememberSaveable(item.key) { mutableStateOf(false) }
+
+    Column(modifier = modifier.fillMaxWidth()) {
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            verticalAlignment = Alignment.CenterVertically,
         ) {
+            if (showDetailsControl) {
+                val isHealth = item.sourceId == SyncSourceId.HEALTH_CONNECT
+                TrmnlSectionIconPlate(
+                    containerColor = if (isHealth) extendedColors.sectionRose else extendedColors.sectionLavender,
+                    iconRes = if (isHealth) UiR.drawable.ic_heart_outline else UiR.drawable.ic_clock,
+                    size = 32.dp,
+                    iconSize = 16.dp,
+                )
+            }
             Text(
                 text = item.sourceLabel,
                 style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.onSurface,
+                modifier = Modifier.weight(1f),
             )
-            val subtitle =
-                if (item.detailLabel.isBlank()) {
-                    timestampLabel
-                } else {
-                    "$timestampLabel · ${item.detailLabel}"
-                }
-            Text(
-                text = subtitle,
-                style =
-                    MaterialTheme.typography.labelSmall.copy(
-                        fontFeatureSettings = "tnum",
-                    ),
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
+            TrmnlStatusPill(text = pillText, colors = activityOutcomeColors(item.outcome))
         }
-        Spacer(modifier = Modifier.width(8.dp))
-        TrmnlStatusPill(text = pillText, colors = pillColors)
+        val subtitle =
+            listOfNotNull(
+                timestampLabel,
+                item.byteSize?.let { "%,d B".format(it) },
+                if (item.isManual) "Manual" else "Background",
+            ).joinToString(" · ")
+        Text(
+            text = subtitle,
+            style = MaterialTheme.typography.labelSmall.copy(fontFeatureSettings = "tnum"),
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            modifier = Modifier.padding(top = 4.dp),
+        )
+        if (showDetailsControl && item.explanation != null) {
+            val chevron = animateFloatAsState(if (expanded) 180f else 0f, label = "activityDetailsChevron")
+            TextButton(
+                onClick = { expanded = !expanded },
+                modifier = Modifier.semantics { stateDescription = if (expanded) "Expanded" else "Collapsed" },
+            ) {
+                Text(if (expanded) "Hide details" else "Show details")
+                Icon(
+                    painter = painterResource(UiR.drawable.ic_expand_more),
+                    contentDescription = null,
+                    modifier = Modifier.size(18.dp).graphicsLayer { rotationZ = chevron.value },
+                )
+            }
+            AnimatedVisibility(visible = expanded, label = "activityDetails") {
+                Text(
+                    text = item.explanation,
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.padding(bottom = 4.dp),
+                )
+            }
+        }
     }
 }
+
+internal data class HistoryCalendar(
+    val zone: ZoneId,
+    val today: LocalDate,
+    val is24Hour: Boolean,
+)
+
+@Composable
+internal fun rememberHistoryCalendar(context: Context): HistoryCalendar {
+    fun current(): HistoryCalendar {
+        val zone = ZoneId.systemDefault()
+        return HistoryCalendar(zone, LocalDate.now(zone), DateFormat.is24HourFormat(context))
+    }
+
+    var calendar by remember(context) { mutableStateOf(current()) }
+    LifecycleEventEffect(Lifecycle.Event.ON_RESUME) { calendar = current() }
+    DisposableEffect(context) {
+        val receiver =
+            object : BroadcastReceiver() {
+                override fun onReceive(
+                    context: Context,
+                    intent: Intent,
+                ) {
+                    calendar = current()
+                }
+            }
+        val filter =
+            IntentFilter().apply {
+                addAction(Intent.ACTION_DATE_CHANGED)
+                addAction(Intent.ACTION_TIME_CHANGED)
+                addAction(Intent.ACTION_TIMEZONE_CHANGED)
+            }
+        ContextCompat.registerReceiver(context, receiver, filter, ContextCompat.RECEIVER_NOT_EXPORTED)
+        onDispose { context.unregisterReceiver(receiver) }
+    }
+    return calendar
+}
+
+private fun formatHistoryTime(
+    epochMs: Long,
+    calendar: HistoryCalendar,
+    locale: Locale,
+): String =
+    Instant.ofEpochMilli(epochMs).atZone(calendar.zone).format(
+        DateTimeFormatter.ofPattern(if (calendar.is24Hour) "HH:mm" else "h:mm a", locale),
+    )
 
 private val syncTimeFormatter24h: DateTimeFormatter = DateTimeFormatter.ofPattern("MMM d, HH:mm")
 private val syncTimeFormatter12h: DateTimeFormatter = DateTimeFormatter.ofPattern("MMM d, h:mm a")
@@ -462,29 +690,9 @@ private val syncTimeFormatter12h: DateTimeFormatter = DateTimeFormatter.ofPatter
 internal fun formatSyncTime(
     epochMs: Long,
     is24Hour: Boolean = true,
+    zone: ZoneId = ZoneId.systemDefault(),
 ): String =
     Instant
         .ofEpochMilli(epochMs)
-        .atZone(ZoneId.systemDefault())
+        .atZone(zone)
         .format(if (is24Hour) syncTimeFormatter24h else syncTimeFormatter12h)
-
-internal fun SyncLogEntry.toSyncHistoryItem(): SyncHistoryItem {
-    val sourceLabel =
-        when (sourceId) {
-            SyncSourceId.HEALTH_CONNECT -> "Health Connect"
-            SyncSourceId.SCREEN_TIME -> "Screen Time"
-        }
-    val detailParts =
-        buildList {
-            if (byteSize != null) add("$byteSize B")
-            if (!message.isNullOrBlank() && outcome != SyncLogOutcome.UNCHANGED) add(message)
-            if (isManual) add("Manual")
-        }
-    return SyncHistoryItem(
-        timestampEpochMs = timestampEpochMs,
-        sourceId = sourceId,
-        sourceLabel = sourceLabel,
-        outcome = outcome,
-        detailLabel = detailParts.joinToString(" · "),
-    )
-}

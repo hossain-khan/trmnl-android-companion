@@ -11,6 +11,7 @@ import us.trmnl.companion.core.model.ManualSyncResult
 import us.trmnl.companion.core.model.SourceSyncMetadata
 import us.trmnl.companion.core.model.SyncLogEntry
 import us.trmnl.companion.core.model.SyncLogOutcome
+import us.trmnl.companion.core.model.SyncLogReason
 import us.trmnl.companion.core.model.SyncSourceId
 import us.trmnl.companion.core.sync.SyncPreferencesRepository
 import us.trmnl.companion.core.sync.SyncScheduler
@@ -20,6 +21,7 @@ class SyncHistoryPresenterTest {
         listOf(
             SyncLogEntry(
                 timestampEpochMs = 4_000L,
+                eventId = 4L,
                 sourceId = SyncSourceId.SCREEN_TIME,
                 outcome = SyncLogOutcome.SENT,
                 byteSize = 449,
@@ -27,26 +29,28 @@ class SyncHistoryPresenterTest {
             ),
             SyncLogEntry(
                 timestampEpochMs = 3_000L,
+                eventId = 3L,
                 sourceId = SyncSourceId.HEALTH_CONNECT,
                 outcome = SyncLogOutcome.FAILED,
                 byteSize = 213,
                 isManual = false,
-                message = "Rate limited",
+                reason = SyncLogReason.RATE_LIMITED,
             ),
             SyncLogEntry(
                 timestampEpochMs = 2_000L,
+                eventId = 2L,
                 sourceId = SyncSourceId.HEALTH_CONNECT,
                 outcome = SyncLogOutcome.UNCHANGED,
                 byteSize = 213,
                 isManual = false,
-                message = "No new changes",
             ),
             SyncLogEntry(
                 timestampEpochMs = 1_000L,
+                eventId = 1L,
                 sourceId = SyncSourceId.SCREEN_TIME,
                 outcome = SyncLogOutcome.SKIPPED,
                 isManual = false,
-                message = "Permission required",
+                reason = SyncLogReason.PERMISSION_REQUIRED,
             ),
         )
 
@@ -79,18 +83,28 @@ class SyncHistoryPresenterTest {
                 val healthFailed = awaitItem()
                 assertThat(healthFailed.items).hasSize(1)
                 assertThat(healthFailed.items.single().outcome).isEqualTo(SyncLogOutcome.FAILED)
-                assertThat(healthFailed.items.single().detailLabel).contains("Rate limited")
+                assertThat(healthFailed.items.single().explanation).contains("gateway limited uploads")
+
+                healthFailed.eventSink(SyncHistoryScreen.Event.SelectSourceFilter(SyncSourceId.SCREEN_TIME))
+                val noMatches = awaitItem()
+                assertThat(noMatches.items).isEmpty()
+                assertThat(noMatches.totalCount).isEqualTo(4)
 
                 // Reset filters restores full list
-                healthFailed.eventSink(SyncHistoryScreen.Event.ResetFilters)
+                noMatches.eventSink(SyncHistoryScreen.Event.ResetFilters)
                 val restored = awaitItem()
                 assertThat(restored.selectedSource).isNull()
                 assertThat(restored.selectedOutcome).isNull()
                 assertThat(restored.items).hasSize(4)
 
-                // Clear history empties list
-                restored.eventSink(SyncHistoryScreen.Event.ClearHistory)
-                val cleared = awaitItem()
+                // Clear history empties the list even with a filter active.
+                restored.eventSink(SyncHistoryScreen.Event.SelectSourceFilter(SyncSourceId.SCREEN_TIME))
+                val filtered = awaitItem()
+                filtered.eventSink(SyncHistoryScreen.Event.ClearHistory)
+                var cleared = awaitItem()
+                while (cleared.totalCount != 0 || cleared.selectedSource != null) {
+                    cleared = awaitItem()
+                }
                 assertThat(cleared.totalCount).isEqualTo(0)
                 assertThat(cleared.items).isEmpty()
 

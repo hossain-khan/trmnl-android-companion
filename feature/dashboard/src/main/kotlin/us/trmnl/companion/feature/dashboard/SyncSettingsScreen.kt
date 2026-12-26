@@ -6,7 +6,6 @@ import android.content.pm.PackageManager
 import android.net.Uri
 import android.os.Build
 import android.provider.Settings
-import android.text.format.DateFormat
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.horizontalScroll
@@ -157,7 +156,7 @@ class SyncSettingsPresenter(
             remember(rawHistory) {
                 rawHistory
                     .take(SyncSettingsScreen.INLINE_RECENT_HISTORY_LIMIT)
-                    .map { it.toSyncHistoryItem() }
+                    .toSyncHistoryItems()
             }
 
         return SyncSettingsScreen.State(
@@ -228,7 +227,7 @@ fun SyncSettingsContent(
     modifier: Modifier = Modifier,
 ) {
     val context = LocalContext.current
-    val is24Hour = remember(context) { DateFormat.is24HourFormat(context) }
+    val calendar = rememberHistoryCalendar(context)
     val lifecycleOwner = LocalLifecycleOwner.current
     val extendedColors = TrmnlTheme.extendedColors
     val permissionLauncher =
@@ -525,23 +524,26 @@ fun SyncSettingsContent(
                                 color = MaterialTheme.colorScheme.outlineVariant,
                             )
                         }
-                        SyncHistoryRow(item = item, is24Hour = is24Hour)
-                    }
-                    Spacer(modifier = Modifier.height(14.dp))
-                    OutlinedButton(
-                        onClick = { state.eventSink(SyncSettingsScreen.Event.OpenSyncHistory) },
-                        shape = CircleShape,
-                        modifier = Modifier.fillMaxWidth(),
-                    ) {
-                        Text(
-                            text =
-                                if (state.totalHistoryCount > state.recentHistory.size) {
-                                    "View All Activity (${state.totalHistoryCount})"
-                                } else {
-                                    "View All Activity & Filters"
-                                },
+                        SyncHistoryRow(
+                            item = item,
+                            timestampLabel = formatSyncTime(item.timestampEpochMs, calendar.is24Hour, calendar.zone),
                         )
                     }
+                }
+                Spacer(modifier = Modifier.height(14.dp))
+                OutlinedButton(
+                    onClick = { state.eventSink(SyncSettingsScreen.Event.OpenSyncHistory) },
+                    shape = CircleShape,
+                    modifier = Modifier.fillMaxWidth(),
+                ) {
+                    Text(
+                        text =
+                            if (state.totalHistoryCount > state.recentHistory.size) {
+                                "View All Activity (${state.totalHistoryCount})"
+                            } else {
+                                "View All Activity & Filters"
+                            },
+                    )
                 }
             }
         }

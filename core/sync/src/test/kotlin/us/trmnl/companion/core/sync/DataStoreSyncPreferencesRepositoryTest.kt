@@ -2,6 +2,8 @@ package us.trmnl.companion.core.sync
 
 import androidx.datastore.preferences.core.PreferenceDataStoreFactory
 import com.google.common.truth.Truth.assertThat
+import kotlinx.coroutines.async
+import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.test.runTest
 import org.junit.Rule
@@ -9,6 +11,9 @@ import org.junit.Test
 import org.junit.rules.TemporaryFolder
 import us.trmnl.companion.core.model.ManualSyncResult
 import us.trmnl.companion.core.model.ManualSyncResultKind
+import us.trmnl.companion.core.model.SyncLogEntry
+import us.trmnl.companion.core.model.SyncLogOutcome
+import us.trmnl.companion.core.model.SyncLogReason
 import us.trmnl.companion.core.model.SyncSourceId
 
 class DataStoreSyncPreferencesRepositoryTest {
@@ -150,5 +155,40 @@ class DataStoreSyncPreferencesRepositoryTest {
             // Matching acknowledgment clears event 4.
             repo.clearLastManualSyncResultIfMatching(eventId = 4L)
             assertThat(repo.lastManualSyncResult.first()).isNull()
+        }
+
+    @Test
+    fun `history assigns unique IDs and caps the log without reusing IDs after clear`() =
+        runTest {
+            val file = tempFolder.newFile("sync_history.preferences_pb")
+            val dataStore = PreferenceDataStoreFactory.create(scope = backgroundScope, produceFile = { file })
+            val repo = DataStoreSyncPreferencesRepository(dataStore)
+            val entry =
+                SyncLogEntry(
+                    timestampEpochMs = 123L,
+                    sourceId = SyncSourceId.HEALTH_CONNECT,
+                    outcome = SyncLogOutcome.FAILED,
+                    reason = SyncLogReason.RATE_LIMITED,
+                )
+            listOf(async { repo.appendSyncLog(entry) }, async { repo.appendSyncLog(entry) }).awaitAll()
+            val initial = repo.syncHistory.first()
+            assertThat(initial.map { it.eventId }).containsExactly(2L, 1L).inOrder()
+            assertThat(initial.first().reason).isEqualTo(SyncLogReason.RATE_LIMITED)
+
+            repeat(SyncPreferencesRepository.MAX_SYNC_HISTORY_ENTRIES) { repo.appendSyncLog(entry) }
+            val capped = repo.syncHistory.first()
+            assertThat(capped).hasSize(SyncPreferencesRepository.MAX_SYNC_HISTORY_ENTRIES)
+            assertThat(capped.map { it.eventId }.distinct()).hasSize(capped.size)
+            val newestId = capped.first().eventId
+
+            repo.clearSyncHistory()
+            assertThat(repo.syncHistory.first()).isEmpty()
+            repo.appendSyncLog(entry)
+            assertThat(
+                repo.syncHistory
+                    .first()
+                    .single()
+                    .eventId,
+            ).isEqualTo(newestId + 1L)
         }
 }
