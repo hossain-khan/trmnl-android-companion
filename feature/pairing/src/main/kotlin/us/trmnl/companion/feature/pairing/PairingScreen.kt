@@ -385,7 +385,15 @@ fun PairingContent(
         containerColor = MaterialTheme.colorScheme.background,
         topBar = {
             TopAppBar(
-                title = { Text(if (state.pairedDeviceId == null) "Pair TRMNL Display" else "Manage TRMNL Display") },
+                title = {
+                    Text(
+                        when {
+                            state.isCheckingPairing -> "TRMNL Display"
+                            state.pairedDeviceId != null -> "Manage TRMNL Display"
+                            else -> "Pair TRMNL Display"
+                        },
+                    )
+                },
                 colors =
                     TopAppBarDefaults.topAppBarColors(
                         containerColor = MaterialTheme.colorScheme.background,
@@ -460,6 +468,7 @@ fun PairingContent(
                     ) {
                         Text(if (showReplacementForm) "Hide pairing form" else "Pair another device")
                     }
+                    Spacer(modifier = Modifier.height(8.dp))
                     OutlinedButton(
                         onClick = {
                             showReplacementForm = false

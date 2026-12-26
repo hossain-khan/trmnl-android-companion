@@ -433,6 +433,22 @@ fun TrmnlDisplayIllustration(
             )
         }
 
+        pairingProgress?.invoke()?.let { progress ->
+            val alpha = pairingArtworkAlpha()
+            if (alpha > 0f) {
+                drawPairingConfirmation(
+                    topLeft = Offset(windowLeft, windowTop),
+                    panelSize = Size(windowW, windowH),
+                    progress = progress,
+                    alpha = alpha,
+                    paper = surfaceVariant,
+                    ink = onSurface,
+                    accent = brandOrange,
+                    success = successColor,
+                )
+            }
+        }
+
         // Subtle traveling pixel dots inside the top margin while a manual sync is in flight
         val phase = syncPhaseState?.value
         if (phase != null) {
@@ -522,22 +538,6 @@ fun TrmnlDisplayIllustration(
                         join = StrokeJoin.Round,
                     ),
             )
-        }
-
-        pairingProgress?.invoke()?.let { progress ->
-            val alpha = pairingArtworkAlpha()
-            if (alpha > 0f) {
-                drawPairingConfirmation(
-                    topLeft = Offset(windowLeft, windowTop),
-                    panelSize = Size(windowW, windowH),
-                    progress = progress,
-                    alpha = alpha,
-                    paper = surfaceVariant,
-                    ink = onSurface,
-                    accent = brandOrange,
-                    success = successColor,
-                )
-            }
         }
 
         // Overlay iconic TRMNL OG vector chassis, recessed bezel & bottom chin logo

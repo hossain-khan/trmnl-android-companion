@@ -526,7 +526,7 @@ fun DashboardContent(
         val receipt = state.pairingConfirmation ?: return@LaunchedEffect
         if (confirmedAt != receipt.pairedAtEpochMs) {
             pairingProgress.snapTo(0f)
-            pairingConfirmationDismissed = false
+            pairingConfirmationDismissed = state.displaySyncFeedback !is DisplaySyncFeedback.Idle
             confirmedAt = receipt.pairedAtEpochMs
             haptic.performHapticFeedback(HapticFeedbackType.Confirm)
         }
@@ -543,6 +543,9 @@ fun DashboardContent(
     // cannot replay the sweep or duplicate haptic feedback, while allowing the local animation
     // to finish cleanly on the current screen.
     LaunchedEffect(state.displaySyncFeedback) {
+        if (state.displaySyncFeedback !is DisplaySyncFeedback.Idle) {
+            pairingConfirmationDismissed = true
+        }
         when (val feedback = state.displaySyncFeedback) {
             DisplaySyncFeedback.Syncing -> {
                 activeDisplayFeedback = DisplaySyncFeedback.Syncing
