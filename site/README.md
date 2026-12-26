@@ -106,11 +106,29 @@ Sound is **enabled by default** and fades in smoothly on the visitor's first poi
   - `CHORD_INTERVAL_MS` (`11000`) - pacing of seamless overlapping chord crossfades
 - **Tactile SFX:** `playTap()`, `playSyncStart()`, `playEpaperRefresh()`, and `playXrayToggle(opening)`.
 
-### 5. Upgrade to a Newer Screenshot Release
+### 5. Upgrade to a Newer Screenshot Release (Full 31-Screen Checklist)
 
+When recapturing screenshots for a new release (with Android Demo Mode enabled: `5:00`, `LTE`, `Wifi`, `100%`), capture **every variation in both Light Mode and Dark Mode** across 4 stages so no interactive state breaks:
+
+- **Stage 1 - Before Pairing (10 screens):**
+  - `01_onboarding_welcome.png`, `02_onboarding_sources.png`, `03_onboarding_privacy.png`, `04_onboarding_ready.png`
+  - `05_dashboard_unpaired.png`, `06_pairing.png`, `07_pairing_gateway_expanded.png`, `08_pairing_gateway_info_sheet.png`
+  - `09_privacy_policy.png`, `11_about_app.png`
+- **Stage 2 - Paired, Before Sources (5 screens):**
+  - `12_dashboard_paired_guided.png`, `13_manage_paired.png`, `14_manage_paired_expanded.png`
+  - `15_health_connect_ungranted.png`, `16_screen_time_ungranted.png`
+- **Stage 3 - Sources Connected, Before First Sync (8 screens):**
+  - `17_dashboard_send_first_summary.png` (Screen Time `Ready`, Health Connect `Permission needed`)
+  - `18_health_connect_foreground_only.png`, `19_health_connect_what_gets_shared.png`, `20_health_connect_json.png`, `20b_health_connect_ready.png` (after granting Background Read)
+  - `21_screen_time_ready.png`, `22_screen_time_what_gets_shared.png`, `23_screen_time_json.png`
+- **Stage 4 - After 10+ Syncs & All 5 Sync Frequencies (8 screens):**
+  - `10a_sync_settings_30m.png`, `10_sync_settings.png` (`1h`), `10b_sync_settings_3h.png`, `10c_sync_settings_6h.png`, `10d_sync_settings_12h.png`
+  - `24_dashboard_synced.png`, `25_sync_settings_activity.png` (10-item cap + `View All Activity`), `26_sync_activity_all.png`
+
+After capturing:
 1. Update `LIGHT_SRC` and `DARK_SRC` in `scripts/site/stage_site.py` to the new `project-resources/screenshots/...` folder.
 2. Update the matching `paths:` filter in `.github/workflows/pages.yml`.
-3. Update `file:` names in `site/js/screens.js` if any filenames changed, then run `python3 scripts/site/stage_site.py --out _site` (the script automatically verifies every referenced PNG exists).
+3. Add or update entries in `site/js/screens.js` for any new screens or changed button positions, then run `python3 scripts/site/stage_site.py --out _site` (automatically verifies 1-to-1 Light/Dark parity, missing files, and warns on any unwired screenshots).
 
 ---
 

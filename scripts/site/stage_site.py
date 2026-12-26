@@ -49,11 +49,13 @@ def stage(out_dir: Path) -> None:
     screens_js = (SITE_SRC / "js" / "screens.js").read_text(encoding="utf-8")
     screen_files = re.findall(r'file:\s*"([^"]+\.png)"', screens_js)
     missing: list[str] = []
+    referenced_screens: set[str] = set()
     for fname in screen_files:
         if "og_png" in fname:
             if not (assets / "displays" / fname).exists():
                 missing.append(f"displays/{fname}")
         else:
+            referenced_screens.add(fname)
             for theme in ("light", "dark"):
                 if not (assets / "screens" / theme / fname).exists():
                     missing.append(f"screens/{theme}/{fname}")
@@ -62,10 +64,25 @@ def stage(out_dir: Path) -> None:
         print(f"ERROR: Missing staged assets: {missing}", file=sys.stderr)
         sys.exit(1)
 
+    # Verify strict 1-to-1 filename parity between Light and Dark screenshot folders
+    light_files = {p.name for p in (assets / "screens" / "light").glob("*.png")}
+    dark_files = {p.name for p in (assets / "screens" / "dark").glob("*.png")}
+    if light_files != dark_files:
+        only_light = sorted(light_files - dark_files)
+        only_dark = sorted(dark_files - light_files)
+        print(
+            f"ERROR: Light/Dark screenshot mismatch! only_light={only_light}, only_dark={only_dark}",
+            file=sys.stderr,
+        )
+        sys.exit(1)
+
+    unwired = sorted(light_files - referenced_screens)
+    if unwired:
+        print(f"WARNING: Captured screenshots not yet wired in site/js/screens.js: {unwired}")
+
     print(
         f"Staged site to {out_dir} "
-        f"({len(list((assets / 'screens' / 'light').glob('*.png')))} light + "
-        f"{len(list((assets / 'screens' / 'dark').glob('*.png')))} dark screens, "
+        f"({len(light_files)} light + {len(dark_files)} dark screens, "
         f"{len(list((assets / 'displays').glob('*.png')))} TRMNL displays)."
     )
 
