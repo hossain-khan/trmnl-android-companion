@@ -32,12 +32,13 @@ site/
     └── scene/
         ├── studio.js           # Three.js renderer, OrbitControls, desk grid, Day/Night lights, camera flights
         ├── phone3d.js          # Procedural 3D Pixel phone, screen transition shader, tap recoil, X-Ray layers
-        ├── trmnlDisplay3d.js   # Procedural 3D TRMNL OG white frame + custom GLSL 1-bit Bayer e-paper shader
+        ├── trmnlDisplay3d.js   # Real TRMNL OG CAD enclosure (STLLoader) + GLSL 1-bit Bayer e-paper shader
         └── syncBeam3d.js       # 3D Bezier Vermilion pixel-packet stream + mid-air Gateway Cloud node
 ```
 
 Supporting files outside `site/`:
-- `scripts/site/stage_site.py` - Copies `site/`, `v0.8.0` Light/Dark screenshots, TRMNL display PNGs, app icon, and `trmnl_sans_variable.ttf` into `_site/`, and verifies every file referenced in `screens.js` exists.
+- `scripts/site/stage_site.py` - Copies `site/`, `v0.8.0` Light/Dark screenshots, TRMNL display PNGs, TRMNL OG STL meshes, app icon, and `trmnl_sans_variable.ttf` into `_site/`, and verifies every file referenced in `screens.js` exists.
+- `project-resources/trmnl-frame/og_model/` - Official TRMNL OG 3D CAD enclosure STLs (`ENCLOSURE_FRONT-2.4.stl`, `ENCLOSURE_BACK-2.4.stl`, `KICKSTAND-2.4.stl`) sourced from **[usetrmnl/mounts](https://github.com/usetrmnl/mounts)** under the **MIT License**.
 - `.github/workflows/pages.yml` - Builds `_site/` and deploys via `actions/deploy-pages`.
 
 ---

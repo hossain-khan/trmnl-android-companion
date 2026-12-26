@@ -20,6 +20,7 @@ SITE_SRC = REPO_ROOT / "site"
 LIGHT_SRC = REPO_ROOT / "project-resources/screenshots/pixel-11-pro-2026.12.26-v0.8.0-light"
 DARK_SRC = REPO_ROOT / "project-resources/screenshots/pixel-11-pro-2026.12.26-v0.8.0-dark"
 DISPLAYS_SRC = REPO_ROOT / "project-resources/trmnl-displays"
+OG_MODEL_SRC = REPO_ROOT / "project-resources/trmnl-frame/og_model"
 ICON_SRC = REPO_ROOT / "project-resources/app-icon/play_store_512.png"
 FONT_SRC = REPO_ROOT / "core/ui/src/main/res/font/trmnl_sans_variable.ttf"
 
@@ -33,6 +34,10 @@ def stage(out_dir: Path) -> None:
     shutil.copytree(LIGHT_SRC, assets / "screens" / "light")
     shutil.copytree(DARK_SRC, assets / "screens" / "dark")
     shutil.copytree(DISPLAYS_SRC, assets / "displays")
+    models_dst = assets / "models" / "trmnl-og"
+    models_dst.mkdir(parents=True, exist_ok=True)
+    for stl_name in ("ENCLOSURE_FRONT-2.4.stl", "ENCLOSURE_BACK-2.4.stl", "KICKSTAND-2.4.stl"):
+        shutil.copy2(OG_MODEL_SRC / stl_name, models_dst / stl_name)
     (assets / "fonts").mkdir(parents=True, exist_ok=True)
     shutil.copy2(ICON_SRC, assets / "app-icon.png")
     shutil.copy2(FONT_SRC, assets / "fonts" / "trmnl_sans_variable.ttf")

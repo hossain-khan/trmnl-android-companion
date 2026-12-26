@@ -9,6 +9,7 @@ on:
       - "project-resources/screenshots/pixel-11-pro-2026.12.26-v0.8.0-light/**"
       - "project-resources/screenshots/pixel-11-pro-2026.12.26-v0.8.0-dark/**"
       - "project-resources/trmnl-displays/**"
+      - "project-resources/trmnl-frame/og_model/**"
       - ".github/workflows/pages.yml"
   workflow_dispatch:
 
