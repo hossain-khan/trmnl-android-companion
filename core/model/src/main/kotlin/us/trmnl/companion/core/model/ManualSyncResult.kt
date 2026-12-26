@@ -38,4 +38,5 @@ data class ManualSyncResult(
     val kind: ManualSyncResultKind,
     val message: String,
     val affectedSourceId: SyncSourceId? = null,
+    val animationAcknowledged: Boolean = false,
 )

@@ -63,7 +63,6 @@ class SyncEngine(
                 if (isManual) {
                     val result = buildManualResult(outcome, credentials.deviceId, nowMs, firstFailedSourceId = null)
                     syncPreferences.setLastManualSyncResult(result)
-                    syncPreferences.setLastManualSyncSummary(result.message)
                 }
                 return outcome
             } else {
@@ -325,7 +324,6 @@ class SyncEngine(
         if (isManual) {
             val result = buildManualResult(outcome, credentials.deviceId, nowMs, firstFailedSourceId)
             syncPreferences.setLastManualSyncResult(result)
-            syncPreferences.setLastManualSyncSummary(result.message)
         }
 
         return outcome

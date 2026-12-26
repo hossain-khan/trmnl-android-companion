@@ -119,8 +119,14 @@ class DataStoreSyncPreferencesRepositoryTest {
             assertThat(secondEvent?.eventId).isEqualTo(2L)
 
             // Late acknowledgment of event A must leave newer event B intact.
+            repo.acknowledgeManualSyncAnimation(eventId = 1L)
             repo.clearLastManualSyncResultIfMatching(eventId = 1L)
             assertThat(repo.lastManualSyncResult.first()).isEqualTo(secondEvent)
+
+            repo.acknowledgeManualSyncAnimation(eventId = 2L)
+            val acknowledged = repo.lastManualSyncResult.first()
+            assertThat(acknowledged?.animationAcknowledged).isTrue()
+            assertThat(acknowledged?.message).isEqualTo(secondEvent?.message)
 
             // clearSyncHistory() clears the typed result while retaining the monotonic ID counter.
             repo.clearSyncHistory()

@@ -214,7 +214,7 @@ class DashboardPresenterTest {
                 assertThat(afterFgOn.syncMessage)
                     .isEqualTo("Health Connect sync enabled - syncs when app is open.")
 
-                afterFgOn.eventSink(DashboardScreen.Event.DismissSyncMessage)
+                afterFgOn.eventSink(DashboardScreen.Event.DismissSyncMessage(null))
                 val cleared = awaitItem()
                 assertThat(cleared.syncMessage).isNull()
                 cancelAndIgnoreRemainingEvents()
@@ -274,6 +274,9 @@ class DashboardPresenterTest {
                 sentState.eventSink(DashboardScreen.Event.AcknowledgeSyncFeedback(10L))
                 val settled = awaitItem()
                 assertThat(settled.displaySyncFeedback).isEqualTo(DisplaySyncFeedback.Idle)
+                assertThat(settled.syncMessage).isEqualTo("Synced with TRMNL plugin")
+                settled.eventSink(DashboardScreen.Event.DismissSyncMessage(10L))
+                assertThat(awaitItem().syncMessage).isNull()
 
                 // Stale result from another pairing is ignored
                 syncPrefs.setLastManualSyncResult(
@@ -296,7 +299,7 @@ class DashboardPresenterTest {
                 val failedState = awaitItem()
                 assertThat(failedState.displaySyncFeedback).isEqualTo(DisplaySyncFeedback.Idle)
                 assertThat(failedState.syncMessage).contains("error")
-                failedState.eventSink(DashboardScreen.Event.DismissSyncMessage)
+                failedState.eventSink(DashboardScreen.Event.DismissSyncMessage(12L))
                 val dismissedFailedState = awaitItem()
                 assertThat(dismissedFailedState.syncMessage).isNull()
                 cancelAndIgnoreRemainingEvents()
@@ -563,7 +566,6 @@ class DashboardPresenterTest {
         private val interval = MutableStateFlow(SyncScheduler.DEFAULT_INTERVAL_MINUTES)
         private val history = MutableStateFlow<List<SyncLogEntry>>(emptyList())
         private val alerts = MutableStateFlow(false)
-        private val manualSummary = MutableStateFlow<String?>(null)
         private val manualResult = MutableStateFlow<ManualSyncResult?>(null)
         private val onboardingCompleted = MutableStateFlow(false)
         private val meta = MutableStateFlow<Map<SyncSourceId, SourceSyncMetadata>>(emptyMap())
@@ -572,7 +574,6 @@ class DashboardPresenterTest {
         override val syncIntervalMinutes: Flow<Long> = interval
         override val syncHistory: Flow<List<SyncLogEntry>> = history
         override val staleSyncAlertsEnabled: Flow<Boolean> = alerts
-        override val lastManualSyncSummary: Flow<String?> = manualSummary
         override val lastManualSyncResult: Flow<ManualSyncResult?> = manualResult
         override val hasCompletedOnboarding: Flow<Boolean> = onboardingCompleted
         override val rateLimitedUntilEpochMs: Flow<Long?> = MutableStateFlow(null)
@@ -622,13 +623,11 @@ class DashboardPresenterTest {
 
         override suspend fun clearSyncHistory() {
             history.value = emptyList()
-            manualSummary.value = null
             manualResult.value = null
         }
 
         override suspend fun resetPairingState() {
             history.value = emptyList()
-            manualSummary.value = null
             manualResult.value = null
             meta.value = meta.value.mapValues { (id, data) -> SourceSyncMetadata(id, enabled = data.enabled) }
         }
@@ -637,12 +636,15 @@ class DashboardPresenterTest {
             alerts.value = enabled
         }
 
-        override suspend fun setLastManualSyncSummary(summary: String?) {
-            manualSummary.value = summary
-        }
-
         override suspend fun setLastManualSyncResult(result: ManualSyncResult?) {
             manualResult.value = result
+        }
+
+        override suspend fun acknowledgeManualSyncAnimation(eventId: Long) {
+            val result = manualResult.value
+            if (result != null && result.eventId == eventId) {
+                manualResult.value = result.copy(animationAcknowledged = true)
+            }
         }
 
         override suspend fun clearLastManualSyncResultIfMatching(eventId: Long) {
