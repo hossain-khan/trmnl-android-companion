@@ -83,6 +83,7 @@ import java.util.Locale
 import us.trmnl.companion.core.ui.R as UiR
 
 private const val REPO_URL = "https://github.com/hossain-khan/trmnl-android-companion"
+private const val GATEWAY_REPO_URL = "https://github.com/hossain-khan/trmnl-companion-worker"
 private const val RELEASES_URL = "$REPO_URL/releases"
 private const val ISSUES_URL = "$REPO_URL/issues"
 private const val TRMNL_PLUGINS_URL = "https://trmnl.com/plugins"
@@ -677,9 +678,20 @@ private fun AboutLinksCard(onOpenUrl: (String) -> Unit) {
         AboutLinkRow(
             iconRes = UiR.drawable.ic_github,
             iconContainerColor = extendedColors.sectionSand,
-            title = "GitHub Repository",
+            title = "Android App Repository",
             subtitle = "hossain-khan/trmnl-android-companion",
             onClick = { onOpenUrl(REPO_URL) },
+        )
+        HorizontalDivider(
+            modifier = Modifier.padding(vertical = 8.dp),
+            color = MaterialTheme.colorScheme.outlineVariant,
+        )
+        AboutLinkRow(
+            iconRes = UiR.drawable.ic_cloud_sync,
+            iconContainerColor = extendedColors.sectionSand,
+            title = "API Gateway Repository",
+            subtitle = "hossain-khan/trmnl-companion-worker",
+            onClick = { onOpenUrl(GATEWAY_REPO_URL) },
         )
         HorizontalDivider(
             modifier = Modifier.padding(vertical = 8.dp),

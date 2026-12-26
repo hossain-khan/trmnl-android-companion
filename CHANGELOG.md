@@ -7,6 +7,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+- Linked the newly open-sourced API Gateway repository (`trmnl-companion-worker`) across the About screen, Privacy & Disclosures screen, About Gateway Server sheet, and README.
+
 ## [0.5.0] - 2026-12-25
 
 ### Added

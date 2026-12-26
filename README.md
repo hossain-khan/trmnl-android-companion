@@ -10,7 +10,7 @@
 
 A calm, privacy-first Android app that syncs optional daily **Health Connect** and **Screen Time** summaries to your **TRMNL e-paper display**.
 
-Learn more, set up the plugin, and review full privacy details at **[companion.trmnl.us](https://companion.trmnl.us/)**.
+Learn more, set up the plugin, and review full privacy details at **[companion.trmnl.us](https://companion.trmnl.us/)**. Both this Android app and the **[API Gateway & e-paper renderer (`trmnl-companion-worker`)](https://github.com/hossain-khan/trmnl-companion-worker)** are open source under Apache 2.0.
 
 ---
 

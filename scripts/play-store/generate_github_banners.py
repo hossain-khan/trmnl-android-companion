@@ -12,7 +12,7 @@ import shutil
 import subprocess
 import tempfile
 from pathlib import Path
-from PIL import Image
+from PIL import Image, ImageChops, ImageDraw
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
 OUT_DIR = REPO_ROOT / "project-resources" / "github-banner"
@@ -22,6 +22,11 @@ SHOT_DASH_LIGHT = REPO_ROOT / "project-resources/screenshots/pixel-11-pro-2026.1
 SHOT_DASH_DARK = REPO_ROOT / "project-resources/screenshots/pixel-11-pro-2026.12.25-v0.3.0-dark/19_dashboard_synced.png"
 SHOT_HC_LIGHT = REPO_ROOT / "project-resources/screenshots/pixel-11-pro-2026.12.25-v0.3.0-light/20_health_connect_ready.png"
 SHOT_ST_LIGHT = REPO_ROOT / "project-resources/screenshots/pixel-11-pro-2026.12.25-v0.3.0-light/17_screen_time_ready.png"
+
+TRMNL_WHITE_FRAME = REPO_ROOT / "project-resources/trmnl-frame/trmnl-frame-og-model-white.webp"
+LAYOUT_COMBINED = REPO_ROOT / "project-resources/trmnl-displays/combined-og_png-landscape-full.png"
+LAYOUT_BREAKDOWN = REPO_ROOT / "project-resources/trmnl-displays/breakdown_combined-og_png-landscape-full.png"
+LAYOUT_HEALTH = REPO_ROOT / "project-resources/trmnl-displays/health-og_png-landscape-full.png"
 
 CROP_TOP = 0.068
 CROP_BOTTOM = 0.028
@@ -62,6 +67,210 @@ def crop_phone_to_uri(src: Path, tmp_dir: Path) -> str:
     dst = tmp_dir / f"cropped_{src.parent.name}_{src.name}"
     cropped.save(dst, "PNG")
     return file_to_data_uri(dst)
+
+
+def composite_trmnl_white_frame_to_uri(layout_png: Path, tmp_dir: Path) -> str:
+    """Composite an 800x480 1-bit e-paper layout inside the recessed white TRMNL OG frame.
+
+    Uses multiply blending over the frame's warm e-paper interior so the natural inner
+    bezel shadow falls realistically across the rendered layout, then trims outer empty padding.
+    """
+    frame = Image.open(TRMNL_WHITE_FRAME).convert("RGBA")
+    layout = Image.open(layout_png).convert("RGB")
+
+    # Inner recessed window of trmnl-frame-og-model-white.webp (1556x1162):
+    # outer frame body is x=180..1375, y=180..981; recessed screen is x=232..1324, y=236..908.
+    screen_w, screen_h = 1068, 641  # exact 800:480 (5:3) aspect ratio
+    screen_x = 228 + (1102 - screen_w) // 2
+    screen_y = 226 + (692 - screen_h) // 2
+
+    resized_layout = layout.resize((screen_w, screen_h), Image.LANCZOS)
+    region_rgba = frame.crop((screen_x, screen_y, screen_x + screen_w, screen_y + screen_h))
+    blended_rgb = ImageChops.multiply(region_rgba.convert("RGB"), resized_layout)
+    blended_rgba = blended_rgb.convert("RGBA")
+    blended_rgba.putalpha(region_rgba.getchannel("A"))
+    frame.paste(blended_rgba, (screen_x, screen_y))
+
+    # Crop tightly to the solid white frame body (x=180..1376, y=180..982) and apply a
+    # clean rounded-corner mask so the source WebP's baked-in shadow is completely removed.
+    # CSS box-shadow then renders a smooth, unclipped shadow in both Light and Dark themes.
+    tight = frame.crop((180, 180, 1376, 982))
+    mask = Image.new("L", tight.size, 0)
+    ImageDraw.Draw(mask).rounded_rectangle(
+        (0, 0, tight.size[0] - 1, tight.size[1] - 1),
+        radius=16,
+        fill=255,
+    )
+    tight.putalpha(mask)
+
+    dst = tmp_dir / f"framed_{layout_png.stem}.png"
+    tight.save(dst, "PNG")
+    return file_to_data_uri(dst)
+
+
+def gateway_readme_banner_html(
+    theme: str,
+    icon_uri: str,
+    framed_combined_uri: str,
+    breakdown_uri: str,
+    health_uri: str,
+) -> str:
+    if theme == "dark":
+        bg = "#171614"
+        bg_accent = "radial-gradient(circle at 78% 45%, rgba(248, 101, 75, 0.22), transparent 54%)"
+        ink = "#F7F5F0"
+        ink_sub = "rgba(247, 245, 240, 0.76)"
+        eyebrow_bg = "rgba(248, 101, 75, 0.18)"
+        eyebrow_ink = "#FF9A85"
+        eyebrow_border = "rgba(248, 101, 75, 0.38)"
+        pill_bg = "rgba(255, 255, 255, 0.08)"
+        pill_border = "rgba(255, 255, 255, 0.20)"
+        grid_color = "rgba(255, 255, 255, 0.035)"
+        grain_opacity = "0.045"
+        card_border = "rgba(255, 255, 255, 0.22)"
+        card_shadow = "0 18px 38px rgba(0, 0, 0, 0.56), 0 4px 12px rgba(0, 0, 0, 0.36)"
+        frame_shadow = "0 24px 52px rgba(0, 0, 0, 0.58), 0 6px 18px rgba(0, 0, 0, 0.38)"
+    else:
+        bg = "#F7F5F0"
+        bg_accent = "radial-gradient(circle at 78% 45%, rgba(248, 101, 75, 0.13), transparent 56%)"
+        ink = "#171614"
+        ink_sub = "rgba(23, 22, 20, 0.72)"
+        eyebrow_bg = "rgba(248, 101, 75, 0.12)"
+        eyebrow_ink = "#C8432B"
+        eyebrow_border = "rgba(248, 101, 75, 0.28)"
+        pill_bg = "rgba(23, 22, 20, 0.06)"
+        pill_border = "rgba(23, 22, 20, 0.15)"
+        grid_color = "rgba(23, 22, 20, 0.04)"
+        grain_opacity = "0.03"
+        card_border = "rgba(23, 22, 20, 0.18)"
+        card_shadow = "0 16px 32px rgba(23, 22, 20, 0.18), 0 4px 10px rgba(23, 22, 20, 0.10)"
+        frame_shadow = "0 20px 44px rgba(23, 22, 20, 0.18), 0 6px 14px rgba(23, 22, 20, 0.10)"
+
+    return f"""<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<link rel="preconnect" href="https://fonts.googleapis.com" />
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" />
+<style>
+* {{ box-sizing: border-box; margin: 0; padding: 0; }}
+html, body {{ width: 1800px; height: 450px; overflow: hidden; background: {bg}; font-family: 'Inter', -apple-system, sans-serif; color: {ink}; }}
+.canvas {{
+  position: relative; width: 1800px; height: 450px;
+  background: {bg_accent}, {bg};
+  overflow: hidden;
+}}
+.grid-lines {{
+  position: absolute; inset: 0;
+  background-image:
+    linear-gradient(to right, {grid_color} 1px, transparent 1px),
+    linear-gradient(to bottom, {grid_color} 1px, transparent 1px);
+  background-size: 54px 54px;
+  pointer-events: none;
+}}
+.grain {{
+  position: absolute; inset: 0;
+  background-image: url("{GRAIN_SVG}");
+  opacity: {grain_opacity};
+  pointer-events: none;
+}}
+.copy {{
+  position: absolute; left: 96px; top: 50%; transform: translateY(-50%);
+  width: 780px; z-index: 5;
+}}
+.brand-row {{
+  display: flex; align-items: center; gap: 18px; margin-bottom: 18px;
+}}
+.app-icon {{
+  width: 68px; height: 68px; border-radius: 17px;
+  box-shadow: 0 12px 28px rgba(0,0,0,0.32), 0 0 0 1px rgba(255,255,255,0.14);
+}}
+.eyebrow {{
+  display: inline-flex; align-items: center; gap: 8px;
+  padding: 6px 14px; border-radius: 999px;
+  background: {eyebrow_bg}; color: {eyebrow_ink}; border: 1px solid {eyebrow_border};
+  font-size: 13px; font-weight: 600; letter-spacing: 0.10em;
+}}
+.dot {{ width: 6px; height: 6px; border-radius: 50%; background: #F8654B; }}
+h1 {{
+  font-size: 68px; font-weight: 600; line-height: 1.03; letter-spacing: -0.03em; margin-bottom: 14px;
+}}
+.subtitle {{
+  font-size: 23px; font-weight: 400; line-height: 1.36; color: {ink_sub}; max-width: 720px; margin-bottom: 22px;
+}}
+.pills {{ display: flex; gap: 10px; }}
+.pill {{
+  padding: 7px 16px; border-radius: 999px;
+  background: {pill_bg}; border: 1px solid {pill_border}; color: {ink};
+  font-size: 13px; font-weight: 600; letter-spacing: 0.06em;
+}}
+.stage {{
+  position: absolute; right: 54px; top: 0; width: 840px; height: 450px; z-index: 3;
+}}
+.layout-card {{
+  position: absolute;
+  border-radius: 12px;
+  background: #F4F3EE;
+  padding: 6px;
+  border: 1.5px solid {card_border};
+  box-shadow: {card_shadow};
+  overflow: hidden;
+}}
+.layout-card img {{
+  display: block; width: 100%; height: auto; border-radius: 6px;
+}}
+.card-left {{
+  left: 16px; top: 38px; width: 280px;
+  transform: rotate(-7deg);
+  opacity: 0.92;
+  z-index: 2;
+}}
+.card-right {{
+  right: 12px; bottom: 26px; width: 270px;
+  transform: rotate(6deg);
+  opacity: 0.92;
+  z-index: 2;
+}}
+.trmnl-hero {{
+  position: absolute;
+  left: 162px;
+  top: 50%;
+  transform: translateY(-50%);
+  width: 500px;
+  border-radius: 8px;
+  box-shadow: {frame_shadow};
+  z-index: 4;
+}}
+.trmnl-hero img {{
+  display: block; width: 100%; height: auto;
+}}
+</style>
+</head>
+<body>
+  <div class="canvas">
+    <div class="grid-lines"></div>
+    <div class="grain"></div>
+    <div class="copy">
+      <div class="brand-row">
+        <img class="app-icon" src="{icon_uri}" alt="TRMNL Companion icon" />
+        <div class="eyebrow"><span class="dot"></span>API GATEWAY · OPEN SOURCE</div>
+      </div>
+      <h1>TRMNL Companion</h1>
+      <p class="subtitle">Cloudflare Worker API, D1 storage &amp; 1-bit e-paper renderer for TRMNL wellness displays.</p>
+      <div class="pills">
+        <span class="pill">CLOUDFLARE WORKERS</span>
+        <span class="pill">1-BIT E-PAPER</span>
+        <span class="pill">APACHE 2.0</span>
+      </div>
+    </div>
+    <div class="stage">
+      <div class="layout-card card-left"><img src="{breakdown_uri}" alt="" /></div>
+      <div class="layout-card card-right"><img src="{health_uri}" alt="" /></div>
+      <div class="trmnl-hero"><img src="{framed_combined_uri}" alt="TRMNL OG Daily Goals display" /></div>
+    </div>
+  </div>
+</body>
+</html>"""
 
 
 def render_html_to_png(chrome: str, html_str: str, width: int, height: int, out_png: Path, tmp_dir: Path, scale: int = 2) -> None:
@@ -356,6 +565,30 @@ def main() -> None:
             1280,
             640,
             OUT_DIR / "github-open-graph.png",
+            tmp_dir,
+            scale=2,
+        )
+
+        # API Gateway 4:1 README banners (dark + light) using the white TRMNL OG frame
+        framed_combined_uri = composite_trmnl_white_frame_to_uri(LAYOUT_COMBINED, tmp_dir)
+        breakdown_uri = file_to_data_uri(LAYOUT_BREAKDOWN)
+        health_uri = file_to_data_uri(LAYOUT_HEALTH)
+
+        render_html_to_png(
+            chrome,
+            gateway_readme_banner_html("dark", icon_uri, framed_combined_uri, breakdown_uri, health_uri),
+            1800,
+            450,
+            OUT_DIR / "gateway-readme-banner-dark.png",
+            tmp_dir,
+            scale=2,
+        )
+        render_html_to_png(
+            chrome,
+            gateway_readme_banner_html("light", icon_uri, framed_combined_uri, breakdown_uri, health_uri),
+            1800,
+            450,
+            OUT_DIR / "gateway-readme-banner-light.png",
             tmp_dir,
             scale=2,
         )

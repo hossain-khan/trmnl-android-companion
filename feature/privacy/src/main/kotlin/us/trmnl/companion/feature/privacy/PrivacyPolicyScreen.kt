@@ -183,9 +183,9 @@ fun PrivacyPolicyContent(
                 Spacer(modifier = Modifier.height(10.dp))
                 Text(
                     text =
-                        "TRMNL Companion for Android is open source under the Apache License 2.0. " +
-                            "Anyone can audit how permissions are used, how daily totals are aggregated locally, " +
-                            "and what gets synced.",
+                        "Both the TRMNL Companion Android app and the API gateway server are open source " +
+                            "under the Apache License 2.0. Anyone can audit how permissions are used, " +
+                            "how daily totals are aggregated locally, and how summaries are rendered.",
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
@@ -195,7 +195,15 @@ fun PrivacyPolicyContent(
                     shape = CircleShape,
                     modifier = Modifier.fillMaxWidth(),
                 ) {
-                    Text("View Source on GitHub")
+                    Text("View Android App on GitHub")
+                }
+                Spacer(modifier = Modifier.height(8.dp))
+                OutlinedButton(
+                    onClick = { uriHandler.openUri(GATEWAY_REPO_URL) },
+                    shape = CircleShape,
+                    modifier = Modifier.fillMaxWidth(),
+                ) {
+                    Text("View API Gateway on GitHub")
                 }
             }
         }
@@ -203,6 +211,7 @@ fun PrivacyPolicyContent(
 }
 
 private const val GITHUB_REPO_URL = "https://github.com/hossain-khan/trmnl-android-companion"
+private const val GATEWAY_REPO_URL = "https://github.com/hossain-khan/trmnl-companion-worker"
 
 @Composable
 private fun DisclosureCard(

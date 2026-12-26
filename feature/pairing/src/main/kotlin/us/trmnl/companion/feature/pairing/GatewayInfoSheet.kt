@@ -23,6 +23,7 @@ import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.SheetValue
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -35,6 +36,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.PathEffect
 import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
@@ -48,9 +50,11 @@ import us.trmnl.companion.core.ui.theme.TrmnlMonoTextStyle
 import us.trmnl.companion.core.ui.theme.TrmnlTheme
 import us.trmnl.companion.core.ui.R as UiR
 
+private const val GATEWAY_REPO_URL = "https://github.com/hossain-khan/trmnl-companion-worker"
+
 /**
  * Material 3 modal bottom sheet explaining what the Gateway Server URL is, how daily summaries
- * flow from Android to the TRMNL display, and future self-hosting plans.
+ * flow from Android to the TRMNL display, and how to self-host the open-source gateway.
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -86,6 +90,7 @@ internal fun GatewayInfoSheetContent(
     modifier: Modifier = Modifier,
 ) {
     val extendedColors = TrmnlTheme.extendedColors
+    val uriHandler = LocalUriHandler.current
 
     Column(
         modifier =
@@ -129,18 +134,26 @@ internal fun GatewayInfoSheetContent(
         )
 
         InfoSection(
-            title = "Self-hosting (planned)",
+            title = "Self-hosting (open source)",
             body =
                 "Keep the default URL (${CompanionDefaults.DEFAULT_BASE_URL}) for normal use. " +
-                    "The gateway server is planned to be open-sourced in the future so you can host " +
-                    "your own instance and enter your custom URL here.",
+                    "The gateway server is open source under Apache 2.0, so you can audit it or " +
+                    "host your own Cloudflare Worker instance and enter its URL here.",
         )
 
         Column(
             modifier = Modifier.fillMaxWidth(),
-            verticalArrangement = Arrangement.spacedBy(4.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
+            OutlinedButton(
+                onClick = { uriHandler.openUri(GATEWAY_REPO_URL) },
+                shape = CircleShape,
+                modifier = Modifier.fillMaxWidth(),
+            ) {
+                Text("View Gateway Source on GitHub")
+            }
+
             Button(
                 onClick = onDismiss,
                 shape = CircleShape,
