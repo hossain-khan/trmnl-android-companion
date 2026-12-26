@@ -2,6 +2,9 @@ package us.trmnl.companion.feature.pairing
 
 import android.content.res.Configuration
 import androidx.annotation.DrawableRes
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.LinearEasing
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.layout.Arrangement
@@ -9,14 +12,17 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -31,18 +37,30 @@ import androidx.compose.material3.TextButton
 import androidx.compose.material3.rememberBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.PathEffect
 import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.lerp
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.tooling.preview.Preview
+import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import kotlinx.coroutines.delay
 import us.trmnl.companion.core.model.CompanionDefaults
 import us.trmnl.companion.core.ui.components.TrmnlSectionIconPlate
 import us.trmnl.companion.core.ui.theme.TRMNLCompanionAppTheme
@@ -60,6 +78,7 @@ private const val GATEWAY_REPO_URL = "https://github.com/hossain-khan/trmnl-comp
 @Composable
 internal fun GatewayInfoBottomSheet(
     isCustomUrl: Boolean,
+    endpointUrl: String = CompanionDefaults.DEFAULT_BASE_URL,
     onResetToDefault: () -> Unit,
     onDismiss: () -> Unit,
 ) {
@@ -76,6 +95,7 @@ internal fun GatewayInfoBottomSheet(
     ) {
         GatewayInfoSheetContent(
             isCustomUrl = isCustomUrl,
+            endpointUrl = endpointUrl,
             onResetToDefault = onResetToDefault,
             onDismiss = onDismiss,
         )
@@ -85,6 +105,7 @@ internal fun GatewayInfoBottomSheet(
 @Composable
 internal fun GatewayInfoSheetContent(
     isCustomUrl: Boolean,
+    endpointUrl: String = CompanionDefaults.DEFAULT_BASE_URL,
     onResetToDefault: () -> Unit,
     onDismiss: () -> Unit,
     modifier: Modifier = Modifier,
@@ -124,7 +145,7 @@ internal fun GatewayInfoSheetContent(
             }
         }
 
-        GatewayFlowDiagram()
+        GatewayFlowDiagram(endpointUrl = endpointUrl)
 
         InfoSection(
             title = "What it does",
@@ -177,10 +198,31 @@ internal fun GatewayInfoSheetContent(
     }
 }
 
+/**
+ * Three-node schematic showing how summaries travel from Android over HTTPS to the gateway and
+ * appear on the TRMNL display on its next refresh.
+ *
+ * Runs one calm normalized pass (`0f -> 1f`) per sheet presentation, cancelling automatically on
+ * dismissal. Stacks nodes vertically at large font scales (`>= 1.5x`).
+ */
 @Composable
-private fun GatewayFlowDiagram(modifier: Modifier = Modifier) {
+private fun GatewayFlowDiagram(
+    endpointUrl: String,
+    modifier: Modifier = Modifier,
+) {
     val lineColor = MaterialTheme.colorScheme.outlineVariant
     val accentColor = MaterialTheme.colorScheme.primary
+    val displayUrl = endpointUrl.trim().ifBlank { CompanionDefaults.DEFAULT_BASE_URL }
+    val stackedLayout = LocalDensity.current.fontScale >= 1.5f
+
+    val flowProgress = remember { Animatable(0f) }
+    LaunchedEffect(Unit) {
+        delay(180L)
+        flowProgress.animateTo(
+            targetValue = 1f,
+            animationSpec = tween(durationMillis = 1_650, easing = LinearEasing),
+        )
+    }
 
     Surface(
         modifier = modifier.fillMaxWidth(),
@@ -193,42 +235,99 @@ private fun GatewayFlowDiagram(modifier: Modifier = Modifier) {
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                verticalAlignment = Alignment.Top,
-                horizontalArrangement = Arrangement.SpaceBetween,
-            ) {
-                FlowNode(
-                    iconRes = UiR.drawable.ic_smartphone,
-                    label = "Android",
-                    caption = "Daily totals",
-                    highlighted = false,
-                    modifier = Modifier.weight(1f),
-                )
-                FlowConnector(
-                    lineColor = lineColor,
-                    dotColor = accentColor,
-                    modifier = Modifier.weight(0.45f),
-                )
-                FlowNode(
-                    iconRes = UiR.drawable.ic_cloud_sync,
-                    label = "Gateway",
-                    caption = "HTTPS",
-                    highlighted = true,
-                    modifier = Modifier.weight(1f),
-                )
-                FlowConnector(
-                    lineColor = lineColor,
-                    dotColor = accentColor,
-                    modifier = Modifier.weight(0.45f),
-                )
-                FlowNode(
-                    iconRes = UiR.drawable.ic_display_frame,
-                    label = "TRMNL",
-                    caption = "E-paper",
-                    highlighted = false,
-                    modifier = Modifier.weight(1f),
-                )
+            val diagramDescription =
+                "How summaries reach your TRMNL display: Android sends daily totals over HTTPS " +
+                    "to $displayUrl, then your TRMNL display updates on its next refresh."
+
+            if (stackedLayout) {
+                Column(
+                    modifier =
+                        Modifier
+                            .fillMaxWidth()
+                            .clearAndSetSemantics { contentDescription = diagramDescription },
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.spacedBy(6.dp),
+                ) {
+                    FlowNode(
+                        iconRes = UiR.drawable.ic_smartphone,
+                        label = "Android",
+                        caption = "Daily totals",
+                        highlighted = false,
+                        pulseStrength = { phasePulse(flowProgress.value, start = 0.00f, end = 0.24f) },
+                    )
+                    VerticalFlowConnector(
+                        lineColor = lineColor,
+                        dotColor = accentColor,
+                        packetProgress = { phaseFraction(flowProgress.value, start = 0.16f, end = 0.48f) },
+                    )
+                    FlowNode(
+                        iconRes = UiR.drawable.ic_cloud_sync,
+                        label = "Gateway",
+                        caption = "HTTPS",
+                        highlighted = true,
+                        pulseStrength = { phasePulse(flowProgress.value, start = 0.44f, end = 0.68f) },
+                    )
+                    VerticalFlowConnector(
+                        lineColor = lineColor,
+                        dotColor = accentColor,
+                        packetProgress = { phaseFraction(flowProgress.value, start = 0.62f, end = 0.86f) },
+                    )
+                    FlowNode(
+                        iconRes = UiR.drawable.ic_display_frame,
+                        label = "TRMNL",
+                        caption = "Next refresh",
+                        highlighted = false,
+                        pulseStrength = { phasePulse(flowProgress.value, start = 0.82f, end = 1.00f) },
+                        sweepProgress = { phaseFraction(flowProgress.value, start = 0.84f, end = 0.99f) },
+                    )
+                }
+            } else {
+                Row(
+                    modifier =
+                        Modifier
+                            .fillMaxWidth()
+                            .clearAndSetSemantics { contentDescription = diagramDescription },
+                    verticalAlignment = Alignment.Top,
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                ) {
+                    FlowNode(
+                        iconRes = UiR.drawable.ic_smartphone,
+                        label = "Android",
+                        caption = "Daily totals",
+                        highlighted = false,
+                        pulseStrength = { phasePulse(flowProgress.value, start = 0.00f, end = 0.24f) },
+                        modifier = Modifier.weight(1f),
+                    )
+                    FlowConnector(
+                        lineColor = lineColor,
+                        dotColor = accentColor,
+                        packetProgress = { phaseFraction(flowProgress.value, start = 0.16f, end = 0.48f) },
+                        modifier = Modifier.weight(0.45f),
+                    )
+                    FlowNode(
+                        iconRes = UiR.drawable.ic_cloud_sync,
+                        label = "Gateway",
+                        caption = "HTTPS",
+                        highlighted = true,
+                        pulseStrength = { phasePulse(flowProgress.value, start = 0.44f, end = 0.68f) },
+                        modifier = Modifier.weight(1f),
+                    )
+                    FlowConnector(
+                        lineColor = lineColor,
+                        dotColor = accentColor,
+                        packetProgress = { phaseFraction(flowProgress.value, start = 0.62f, end = 0.86f) },
+                        modifier = Modifier.weight(0.45f),
+                    )
+                    FlowNode(
+                        iconRes = UiR.drawable.ic_display_frame,
+                        label = "TRMNL",
+                        caption = "Next refresh",
+                        highlighted = false,
+                        pulseStrength = { phasePulse(flowProgress.value, start = 0.82f, end = 1.00f) },
+                        sweepProgress = { phaseFraction(flowProgress.value, start = 0.84f, end = 0.99f) },
+                        modifier = Modifier.weight(1f),
+                    )
+                }
             }
 
             Surface(
@@ -236,20 +335,46 @@ private fun GatewayFlowDiagram(modifier: Modifier = Modifier) {
                 color = MaterialTheme.colorScheme.surface,
                 border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
             ) {
-                Text(
-                    text = CompanionDefaults.DEFAULT_BASE_URL,
-                    style =
-                        TrmnlMonoTextStyle.copy(
-                            fontSize = 11.sp,
-                            lineHeight = 14.sp,
-                            letterSpacing = 0.sp,
-                        ),
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 4.dp),
-                )
+                SelectionContainer {
+                    Text(
+                        text = displayUrl,
+                        style =
+                            TrmnlMonoTextStyle.copy(
+                                fontSize = 11.sp,
+                                lineHeight = 14.sp,
+                                letterSpacing = 0.sp,
+                            ),
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 4.dp),
+                    )
+                }
             }
         }
     }
+}
+
+/** Smooth 0 -> 1 -> 0 bell pulse while [progress] is within [start]..[end]. */
+private fun phasePulse(
+    progress: Float,
+    start: Float,
+    end: Float,
+): Float {
+    if (progress <= start || progress >= end || end <= start) return 0f
+    val t = (progress - start) / (end - start)
+    return kotlin.math
+        .sin(t * kotlin.math.PI)
+        .toFloat()
+        .coerceIn(0f, 1f)
+}
+
+/** Normalized `0f..1f` fraction while [progress] is inside [start]..[end], or `-1f` outside. */
+private fun phaseFraction(
+    progress: Float,
+    start: Float,
+    end: Float,
+): Float {
+    if (progress <= start || progress >= end || end <= start) return -1f
+    return ((progress - start) / (end - start)).coerceIn(0f, 1f)
 }
 
 @Composable
@@ -258,20 +383,25 @@ private fun FlowNode(
     label: String,
     caption: String,
     highlighted: Boolean,
+    pulseStrength: () -> Float = { 0f },
+    sweepProgress: () -> Float = { -1f },
     modifier: Modifier = Modifier,
 ) {
-    val containerColor =
+    val baseContainer =
         if (highlighted) {
             MaterialTheme.colorScheme.primaryContainer
         } else {
             MaterialTheme.colorScheme.surface
         }
-    val borderColor =
+    val activeContainer = MaterialTheme.colorScheme.primaryContainer
+    val baseBorder =
         if (highlighted) {
             MaterialTheme.colorScheme.primary
         } else {
             MaterialTheme.colorScheme.outlineVariant
         }
+    val activeBorder = MaterialTheme.colorScheme.primary
+    val onSurface = MaterialTheme.colorScheme.onSurface
     val iconTint =
         if (highlighted) {
             MaterialTheme.colorScheme.onPrimaryContainer
@@ -283,20 +413,49 @@ private fun FlowNode(
         modifier = modifier,
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
-        Surface(
-            shape = RoundedCornerShape(12.dp),
-            color = containerColor,
-            border = BorderStroke(1.dp, borderColor),
-            modifier = Modifier.size(44.dp),
+        Box(
+            modifier =
+                Modifier
+                    .size(44.dp)
+                    .clip(RoundedCornerShape(12.dp)),
+            contentAlignment = Alignment.Center,
         ) {
-            Box(contentAlignment = Alignment.Center) {
-                Icon(
-                    painter = painterResource(iconRes),
-                    contentDescription = null,
-                    tint = iconTint,
-                    modifier = Modifier.size(22.dp),
+            Canvas(modifier = Modifier.fillMaxSize()) {
+                val pulse = pulseStrength()
+                val corner = CornerRadius(12.dp.toPx(), 12.dp.toPx())
+                val fill = lerp(baseContainer, activeContainer, if (highlighted) pulse * 0.35f else pulse)
+                val border = lerp(baseBorder, activeBorder, pulse)
+                drawRoundRect(color = fill, cornerRadius = corner)
+
+                val sweep = sweepProgress()
+                if (sweep in 0f..1f) {
+                    val stripWidth = size.width * 0.28f
+                    val stripStart =
+                        if (layoutDirection == LayoutDirection.Rtl) {
+                            size.width - (size.width + stripWidth) * sweep
+                        } else {
+                            -stripWidth + (size.width + stripWidth) * sweep
+                        }
+                    drawRect(
+                        color = onSurface.copy(alpha = 0.22f * kotlin.math.sin(sweep * kotlin.math.PI).toFloat()),
+                        topLeft = Offset(stripStart, 0f),
+                        size = Size(stripWidth, size.height),
+                    )
+                }
+
+                val strokePx = (1.dp + 0.8.dp * pulse).toPx()
+                drawRoundRect(
+                    color = border,
+                    cornerRadius = corner,
+                    style = Stroke(width = strokePx),
                 )
             }
+            Icon(
+                painter = painterResource(iconRes),
+                contentDescription = null,
+                tint = iconTint,
+                modifier = Modifier.size(22.dp),
+            )
         }
         Spacer(modifier = Modifier.height(6.dp))
         Text(
@@ -317,8 +476,9 @@ private fun FlowNode(
 
 @Composable
 private fun FlowConnector(
-    lineColor: androidx.compose.ui.graphics.Color,
-    dotColor: androidx.compose.ui.graphics.Color,
+    lineColor: Color,
+    dotColor: Color,
+    packetProgress: () -> Float,
     modifier: Modifier = Modifier,
 ) {
     Canvas(
@@ -331,31 +491,116 @@ private fun FlowConnector(
         val stroke = 2.dp.toPx()
         val dash = 4.dp.toPx()
         val gap = 3.dp.toPx()
+        val arrowSize = 3.5.dp.toPx()
+        val isRtl = layoutDirection == LayoutDirection.Rtl
+        val startX = if (isRtl) size.width else 0f
+        val endX = if (isRtl) 0f else size.width
+        val lineEndX = if (isRtl) 4.dp.toPx() else size.width - 4.dp.toPx()
+
         drawLine(
             color = lineColor,
-            start = Offset(0f, midY),
-            end = Offset(size.width - 4.dp.toPx(), midY),
+            start = Offset(startX, midY),
+            end = Offset(lineEndX, midY),
             strokeWidth = stroke,
             cap = StrokeCap.Round,
             pathEffect = PathEffect.dashPathEffect(floatArrayOf(dash, gap), 0f),
         )
-        // Small directional arrowhead at the right end
-        val tipX = size.width
-        val arrowSize = 3.5.dp.toPx()
+        // Small directional arrowhead at the logical end
+        val arrowBackX = if (isRtl) endX + arrowSize else endX - arrowSize
         drawLine(
             color = dotColor,
-            start = Offset(tipX - arrowSize, midY - arrowSize),
-            end = Offset(tipX, midY),
+            start = Offset(arrowBackX, midY - arrowSize),
+            end = Offset(endX, midY),
             strokeWidth = stroke,
             cap = StrokeCap.Round,
         )
         drawLine(
             color = dotColor,
-            start = Offset(tipX - arrowSize, midY + arrowSize),
-            end = Offset(tipX, midY),
+            start = Offset(arrowBackX, midY + arrowSize),
+            end = Offset(endX, midY),
             strokeWidth = stroke,
             cap = StrokeCap.Round,
         )
+
+        // Single traveling packet moving logically start -> end
+        val packet = packetProgress()
+        if (packet in 0f..1f) {
+            val packetX = startX + (endX - startX) * packet
+            val packetAlpha =
+                kotlin.math
+                    .sin(packet * kotlin.math.PI)
+                    .toFloat()
+                    .coerceIn(0f, 1f)
+            drawCircle(
+                color = dotColor.copy(alpha = 0.25f * packetAlpha),
+                radius = 5.5.dp.toPx(),
+                center = Offset(packetX, midY),
+            )
+            drawCircle(
+                color = dotColor.copy(alpha = 0.95f * packetAlpha),
+                radius = 3.dp.toPx(),
+                center = Offset(packetX, midY),
+            )
+        }
+    }
+}
+
+@Composable
+private fun VerticalFlowConnector(
+    lineColor: Color,
+    dotColor: Color,
+    packetProgress: () -> Float,
+    modifier: Modifier = Modifier,
+) {
+    Canvas(
+        modifier =
+            modifier
+                .width(12.dp)
+                .height(22.dp),
+    ) {
+        val midX = size.width / 2f
+        val stroke = 2.dp.toPx()
+        val dash = 3.dp.toPx()
+        val gap = 2.5.dp.toPx()
+        val arrowSize = 3.2.dp.toPx()
+
+        drawLine(
+            color = lineColor,
+            start = Offset(midX, 0f),
+            end = Offset(midX, size.height - 3.dp.toPx()),
+            strokeWidth = stroke,
+            cap = StrokeCap.Round,
+            pathEffect = PathEffect.dashPathEffect(floatArrayOf(dash, gap), 0f),
+        )
+        drawLine(
+            color = dotColor,
+            start = Offset(midX - arrowSize, size.height - arrowSize),
+            end = Offset(midX, size.height),
+            strokeWidth = stroke,
+            cap = StrokeCap.Round,
+        )
+        drawLine(
+            color = dotColor,
+            start = Offset(midX + arrowSize, size.height - arrowSize),
+            end = Offset(midX, size.height),
+            strokeWidth = stroke,
+            cap = StrokeCap.Round,
+        )
+
+        val packet = packetProgress()
+        if (packet in 0f..1f) {
+            val packetY = size.height * packet
+            val packetAlpha =
+                kotlin.math
+                    .sin(packet * kotlin.math.PI)
+                    .toFloat()
+                    .coerceIn(0f, 1f)
+            drawCircle(
+                color = dotColor.copy(alpha = 0.95f * packetAlpha),
+                radius = 3.dp.toPx(),
+                center = Offset(midX, packetY),
+            )
+        }
     }
 }
 

@@ -512,6 +512,7 @@ fun PairingContent(
     if (showForm && showGatewayInfo) {
         GatewayInfoBottomSheet(
             isCustomUrl = state.serverUrl.trim() != CompanionDefaults.DEFAULT_BASE_URL,
+            endpointUrl = state.serverUrl,
             onResetToDefault = {
                 state.eventSink(
                     PairingScreen.Event.ServerUrlChanged(CompanionDefaults.DEFAULT_BASE_URL),

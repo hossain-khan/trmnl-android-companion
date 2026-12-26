@@ -8,6 +8,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 ### Changed
+- Animated the 3-node **About Gateway Server** schematic (R07) with a single-pass Android -> HTTPS Gateway -> TRMNL ("Next refresh") packet flow, selectable endpoint URL, RTL-aware drawing, and stacked layout at large font scales.
 - Sync Activity groups events by local day, explains failures and skipped uploads on demand, and distinguishes an empty history from a filter with no matches. Activity recorded before this update starts fresh.
 - Privacy & Disclosures now opens with a short overview and separates local data, shared summaries, and steps to stop sync or delete synced history.
 - Health Connect and Screen Time explain how granting access affects sync and confirm new grants on return. Partial Health Connect access remains valid, and local previews are easier to find.
