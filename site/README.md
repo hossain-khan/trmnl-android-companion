@@ -31,7 +31,7 @@ site/
     ├── sound.js                # Procedural Web Audio API tactile sounds (zero external audio files)
     └── scene/
         ├── studio.js           # Three.js renderer, OrbitControls, desk grid, Day/Night lights, camera flights
-        ├── phone3d.js          # Procedural 3D Pixel phone, screen transition shader, tap recoil, X-Ray layers
+        ├── phone3d.js          # High-detail procedural Pixel Pro chassis, screen shader, tap recoil, X-Ray layers
         ├── trmnlDisplay3d.js   # Real TRMNL OG CAD enclosure (STLLoader) + GLSL 1-bit Bayer e-paper shader
         └── syncBeam3d.js       # 3D Bezier Vermilion pixel-packet stream + mid-air Gateway Cloud node
 ```
