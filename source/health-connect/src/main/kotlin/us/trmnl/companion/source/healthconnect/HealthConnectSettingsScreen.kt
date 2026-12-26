@@ -3,6 +3,8 @@ package us.trmnl.companion.source.healthconnect
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.annotation.DrawableRes
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.ExitTransition
+import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.expandVertically
@@ -33,16 +35,25 @@ import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.liveRegion
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import androidx.health.connect.client.PermissionController
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LifecycleEventEffect
 import com.slack.circuit.codegen.annotations.CircuitInject
 import com.slack.circuit.runtime.CircuitUiEvent
 import com.slack.circuit.runtime.CircuitUiState
@@ -54,6 +65,8 @@ import dev.zacsweers.metro.AppScope
 import dev.zacsweers.metro.Assisted
 import dev.zacsweers.metro.AssistedFactory
 import dev.zacsweers.metro.AssistedInject
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.launch
 import kotlinx.serialization.Serializable
 import us.trmnl.companion.core.model.CollectResult
@@ -66,6 +79,7 @@ import us.trmnl.companion.core.ui.components.TrmnlPaperCard
 import us.trmnl.companion.core.ui.components.TrmnlSectionIconPlate
 import us.trmnl.companion.core.ui.components.TrmnlStatusBanner
 import us.trmnl.companion.core.ui.components.TrmnlStatusPill
+import us.trmnl.companion.core.ui.theme.StatusColorTriplet
 import us.trmnl.companion.core.ui.theme.TrmnlTheme
 import java.time.Instant
 import us.trmnl.companion.core.ui.R as UiR
@@ -82,6 +96,7 @@ data object HealthConnectSettingsScreen : Screen {
         val label: String,
         @DrawableRes val iconRes: Int,
         val granted: Boolean,
+        val newlyGranted: Boolean,
     )
 
     @Immutable
@@ -95,6 +110,9 @@ data object HealthConnectSettingsScreen : Screen {
     @Immutable
     data class State(
         val availability: HealthAvailability,
+        val permissionsResolved: Boolean,
+        val permissionFeedbackTitle: String?,
+        val syncEnabled: Boolean?,
         val hasAnyForegroundPermission: Boolean,
         val supportsBackgroundRead: Boolean,
         val hasBackgroundPermission: Boolean,
@@ -106,6 +124,10 @@ data object HealthConnectSettingsScreen : Screen {
 
     sealed interface Event : CircuitUiEvent {
         data object RefreshPermissions : Event
+
+        data object PermissionRequestStarted : Event
+
+        data object PermissionRequestFinished : Event
 
         data object TestSnapshot : Event
 
@@ -124,76 +146,99 @@ class HealthConnectSettingsPresenter(
     override fun present(): HealthConnectSettingsScreen.State {
         val availability = remember { reader.getAvailability() }
         var refreshTrigger by remember { mutableIntStateOf(0) }
-        var previousForegroundPermissions by remember { mutableStateOf<Set<String>?>(null) }
-        var snapshot by remember {
-            mutableStateOf(HealthPermissionsSnapshot(emptySet(), supportsBackgroundRead = false))
-        }
+        var snapshot by remember { mutableStateOf<HealthPermissionsSnapshot?>(null) }
+        var requestBaseline by rememberSaveable { mutableStateOf<ArrayList<String>?>(null) }
+        var requestFinished by rememberSaveable { mutableStateOf(false) }
+        var newlyGranted by remember { mutableStateOf(emptySet<String>()) }
+        var previewJob by remember { mutableStateOf<Job?>(null) }
+        val metadata by remember(syncPreferences) {
+            syncPreferences.observeAllMetadata()
+        }.collectAsState(initial = null)
         var snapshotPreview by remember { mutableStateOf<HealthConnectSettingsScreen.SnapshotPreview?>(null) }
         var snapshotError by remember { mutableStateOf<String?>(null) }
         val scope = rememberCoroutineScope()
 
         LaunchedEffect(refreshTrigger) {
+            val requestInProgress = requestBaseline != null && !requestFinished
+            val completedBaseline = requestBaseline?.toSet()?.takeIf { requestFinished }
             val latest = reader.getPermissionsSnapshot()
-            val latestForeground =
-                latest.grantedPermissions.filterTo(mutableSetOf()) {
-                    it in HealthConnectPermissions.FOREGROUND_PERMISSIONS
-                }
-            val prevForeground = previousForegroundPermissions
-            if (prevForeground != null && prevForeground.isEmpty() && latestForeground.isNotEmpty()) {
-                syncPreferences.setSourceEnabled(SyncSourceId.HEALTH_CONNECT, true)
-            }
-            if (latestForeground.isEmpty() || (prevForeground != null && (prevForeground - latestForeground).isNotEmpty())) {
+            val change =
+                resolveHealthPermissionChange(
+                    previous = snapshot?.grantedPermissions,
+                    current = latest.grantedPermissions,
+                    requestBaseline = completedBaseline,
+                )
+            if (change.invalidatePreview) {
+                previewJob?.cancel()
                 snapshotPreview = null
                 snapshotError = null
             }
-            previousForegroundPermissions = latestForeground
+            if (completedBaseline != null) {
+                newlyGranted = change.newlyGranted
+                requestBaseline = null
+                requestFinished = false
+            } else {
+                newlyGranted = newlyGranted intersect latest.grantedPermissions
+            }
             snapshot = latest
+            if (change.enableSource && !requestInProgress) {
+                scope.launch { syncPreferences.setSourceEnabled(SyncSourceId.HEALTH_CONNECT, true) }
+            }
         }
 
-        val granted = snapshot.grantedPermissions
+        val granted = snapshot?.grantedPermissions.orEmpty()
         val hasAnyForeground = granted.any { it in HealthConnectPermissions.FOREGROUND_PERMISSIONS }
         val hasBackground = HealthConnectPermissions.READ_BACKGROUND in granted
 
         val metricRows =
-            remember(granted) {
+            remember(granted, newlyGranted) {
                 listOf(
                     HealthConnectSettingsScreen.MetricPermissionRow(
                         label = "Steps & 7-Day Trend",
                         iconRes = UiR.drawable.ic_steps,
                         granted = HealthConnectPermissions.READ_STEPS in granted,
+                        newlyGranted = HealthConnectPermissions.READ_STEPS in newlyGranted,
                     ),
                     HealthConnectSettingsScreen.MetricPermissionRow(
                         label = "Sleep & Real Stages",
                         iconRes = UiR.drawable.ic_moon,
                         granted = HealthConnectPermissions.READ_SLEEP in granted,
+                        newlyGranted = HealthConnectPermissions.READ_SLEEP in newlyGranted,
                     ),
                     HealthConnectSettingsScreen.MetricPermissionRow(
                         label = "Heart Rate (Resting & Peak)",
                         iconRes = UiR.drawable.ic_heart_outline,
                         granted = HealthConnectPermissions.READ_HEART_RATE in granted,
+                        newlyGranted = HealthConnectPermissions.READ_HEART_RATE in newlyGranted,
                     ),
                     HealthConnectSettingsScreen.MetricPermissionRow(
                         label = "Active Calories",
                         iconRes = UiR.drawable.ic_flame,
                         granted = HealthConnectPermissions.READ_ACTIVE_CALORIES in granted,
+                        newlyGranted = HealthConnectPermissions.READ_ACTIVE_CALORIES in newlyGranted,
                     ),
                     HealthConnectSettingsScreen.MetricPermissionRow(
                         label = "Workouts",
                         iconRes = UiR.drawable.ic_workout,
                         granted = HealthConnectPermissions.READ_EXERCISE in granted,
+                        newlyGranted = HealthConnectPermissions.READ_EXERCISE in newlyGranted,
                     ),
                     HealthConnectSettingsScreen.MetricPermissionRow(
                         label = "HRV (RMSSD)",
                         iconRes = UiR.drawable.ic_trend,
                         granted = HealthConnectPermissions.READ_HRV in granted,
+                        newlyGranted = HealthConnectPermissions.READ_HRV in newlyGranted,
                     ),
                 )
             }
 
         return HealthConnectSettingsScreen.State(
             availability = availability,
+            permissionsResolved = snapshot != null,
+            permissionFeedbackTitle = healthPermissionFeedbackTitle(newlyGranted),
+            syncEnabled = metadata?.let { it[SyncSourceId.HEALTH_CONNECT]?.enabled == true },
             hasAnyForegroundPermission = hasAnyForeground,
-            supportsBackgroundRead = snapshot.supportsBackgroundRead,
+            supportsBackgroundRead = snapshot?.supportsBackgroundRead == true,
             hasBackgroundPermission = hasBackground,
             metrics = metricRows,
             snapshotPreview = snapshotPreview,
@@ -204,46 +249,63 @@ class HealthConnectSettingsPresenter(
                     refreshTrigger++
                 }
 
+                HealthConnectSettingsScreen.Event.PermissionRequestStarted -> {
+                    if (snapshot == null) return@State
+                    requestBaseline = ArrayList(granted)
+                    requestFinished = false
+                    newlyGranted = emptySet()
+                }
+
+                HealthConnectSettingsScreen.Event.PermissionRequestFinished -> {
+                    requestFinished = requestBaseline != null
+                    refreshTrigger++
+                }
+
                 HealthConnectSettingsScreen.Event.TestSnapshot -> {
-                    scope.launch {
-                        val maxBytes = SyncSourceId.HEALTH_CONNECT.maxPayloadBytes
-                        when (val result = collector.collect(Instant.now())) {
-                            is CollectResult.Success -> {
-                                if (result.byteSize > maxBytes) {
+                    if (!hasAnyForeground) return@State
+                    previewJob?.cancel()
+                    previewJob =
+                        scope.launch {
+                            val maxBytes = SyncSourceId.HEALTH_CONNECT.maxPayloadBytes
+                            val result = collector.collect(Instant.now())
+                            ensureActive()
+                            when (result) {
+                                is CollectResult.Success -> {
+                                    if (result.byteSize > maxBytes) {
+                                        snapshotPreview = null
+                                        snapshotError =
+                                            "Snapshot is %,d B, over the %,d B limit.".format(result.byteSize, maxBytes)
+                                    } else {
+                                        snapshotError = null
+                                        snapshotPreview =
+                                            HealthConnectSettingsScreen.SnapshotPreview(
+                                                byteSize = result.byteSize,
+                                                maxBytes = maxBytes,
+                                                payloadText = result.jsonPayload,
+                                                ledgerEntries =
+                                                    HealthPayloadSerializer
+                                                        .formatLedgerEntries(result.jsonPayload)
+                                                        .map { (label, value) -> PayloadLedgerEntry(label, value) },
+                                            )
+                                    }
+                                }
+
+                                CollectResult.PermissionDenied -> {
                                     snapshotPreview = null
-                                    snapshotError =
-                                        "Snapshot is %,d B, over the %,d B limit.".format(result.byteSize, maxBytes)
-                                } else {
-                                    snapshotError = null
-                                    snapshotPreview =
-                                        HealthConnectSettingsScreen.SnapshotPreview(
-                                            byteSize = result.byteSize,
-                                            maxBytes = maxBytes,
-                                            payloadText = result.jsonPayload,
-                                            ledgerEntries =
-                                                HealthPayloadSerializer
-                                                    .formatLedgerEntries(result.jsonPayload)
-                                                    .map { (label, value) -> PayloadLedgerEntry(label, value) },
-                                        )
+                                    snapshotError = "Grant at least one Health Connect permission first."
+                                }
+
+                                is CollectResult.Skipped -> {
+                                    snapshotPreview = null
+                                    snapshotError = result.reason
+                                }
+
+                                is CollectResult.Error -> {
+                                    snapshotPreview = null
+                                    snapshotError = "Error: ${result.message}"
                                 }
                             }
-
-                            CollectResult.PermissionDenied -> {
-                                snapshotPreview = null
-                                snapshotError = "Grant at least one Health Connect permission first."
-                            }
-
-                            is CollectResult.Skipped -> {
-                                snapshotPreview = null
-                                snapshotError = result.reason
-                            }
-
-                            is CollectResult.Error -> {
-                                snapshotPreview = null
-                                snapshotError = "Error: ${result.message}"
-                            }
                         }
-                    }
                 }
 
                 HealthConnectSettingsScreen.Event.NavigateBack -> {
@@ -272,8 +334,11 @@ fun HealthConnectSettingsContent(
         rememberLauncherForActivityResult(
             contract = PermissionController.createRequestPermissionResultContract(),
         ) {
-            state.eventSink(HealthConnectSettingsScreen.Event.RefreshPermissions)
+            state.eventSink(HealthConnectSettingsScreen.Event.PermissionRequestFinished)
         }
+    LifecycleEventEffect(Lifecycle.Event.ON_RESUME) {
+        state.eventSink(HealthConnectSettingsScreen.Event.RefreshPermissions)
+    }
 
     Scaffold(
         modifier = modifier.fillMaxSize(),
@@ -322,7 +387,7 @@ fun HealthConnectSettingsContent(
                 TrmnlStatusBanner(
                     title = "Foreground Sync Only",
                     message =
-                        "Grant optional background read access so your TRMNL display can refresh automatically in the background.",
+                        "You can sync when the app is open. Background read access is optional.",
                     colors = extendedColors.warning,
                 )
             }
@@ -352,40 +417,170 @@ fun HealthConnectSettingsContent(
                 Spacer(modifier = Modifier.height(10.dp))
                 Text(
                     text =
-                        "TRMNL Companion reads only the categories you select below to build a compact daily summary " +
-                            "for your paired TRMNL e-paper display. Raw health records stay on your device.",
+                        "TRMNL Companion reads only the categories you allow in Health Connect to build a compact daily summary " +
+                            "for your paired TRMNL e-paper display. Raw health records stay on your device. " +
+                            "Granting your first category also turns on Health Connect sync in this app.",
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
                 Spacer(modifier = Modifier.height(14.dp))
-                Button(
-                    onClick = { permissionLauncher.launch(HealthConnectPermissions.FOREGROUND_PERMISSIONS) },
-                    shape = CircleShape,
-                    modifier = Modifier.fillMaxWidth(),
-                    enabled = state.availability == HealthAvailability.Available,
-                ) {
-                    Text(
-                        if (state.hasAnyForegroundPermission) {
-                            "Update Health Permissions"
-                        } else {
-                            "Grant Health Permissions"
-                        },
-                    )
+                val requestHealthPermissions = {
+                    state.eventSink(HealthConnectSettingsScreen.Event.PermissionRequestStarted)
+                    permissionLauncher.launch(HealthConnectPermissions.FOREGROUND_PERMISSIONS)
+                }
+                if (state.hasAnyForegroundPermission) {
+                    OutlinedButton(
+                        onClick = requestHealthPermissions,
+                        shape = CircleShape,
+                        modifier = Modifier.fillMaxWidth(),
+                    ) {
+                        Text("Manage Health Permissions")
+                    }
+                } else {
+                    Button(
+                        onClick = requestHealthPermissions,
+                        shape = CircleShape,
+                        modifier = Modifier.fillMaxWidth(),
+                        enabled = state.permissionsResolved && state.availability == HealthAvailability.Available,
+                    ) {
+                        Text("Grant Health Permissions")
+                    }
                 }
 
                 if (state.hasAnyForegroundPermission && state.supportsBackgroundRead && !state.hasBackgroundPermission) {
                     Spacer(modifier = Modifier.height(8.dp))
                     OutlinedButton(
-                        onClick = { permissionLauncher.launch(setOf(HealthConnectPermissions.READ_BACKGROUND)) },
+                        onClick = {
+                            state.eventSink(HealthConnectSettingsScreen.Event.PermissionRequestStarted)
+                            permissionLauncher.launch(setOf(HealthConnectPermissions.READ_BACKGROUND))
+                        },
                         shape = CircleShape,
                         modifier = Modifier.fillMaxWidth(),
                     ) {
-                        Text("Enable Background Sync")
+                        Text("Allow Background Read")
+                    }
+                }
+            }
+
+            AnimatedVisibility(
+                visible = state.permissionFeedbackTitle != null,
+                enter = expandVertically(expandFrom = Alignment.Top) + fadeIn(),
+                exit = ExitTransition.None,
+                label = "healthPermissionFeedback",
+            ) {
+                state.permissionFeedbackTitle?.let { title ->
+                    TrmnlStatusBanner(
+                        title = title,
+                        message =
+                            when (state.syncEnabled) {
+                                true -> "Health Connect sync is on in the app. You can preview your summary below."
+                                else -> "You can preview your summary below."
+                            },
+                        colors = extendedColors.success,
+                        modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite },
+                    )
+                }
+            }
+
+            AnimatedVisibility(
+                visible = state.hasAnyForegroundPermission,
+                enter = expandVertically(expandFrom = Alignment.Top) + fadeIn(),
+                exit = ExitTransition.None,
+                label = "healthPreviewAccess",
+            ) {
+                key(state.metrics.map { it.granted }) {
+                    TrmnlPaperCard {
+                        Text(
+                            text = "What gets shared",
+                            style = MaterialTheme.typography.titleMedium,
+                        )
+                        Spacer(modifier = Modifier.height(4.dp))
+                        Text(
+                            text = "Preview stays on this phone - nothing is uploaded or saved.",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                        Spacer(modifier = Modifier.height(10.dp))
+                        OutlinedButton(
+                            onClick = { state.eventSink(HealthConnectSettingsScreen.Event.TestSnapshot) },
+                            shape = CircleShape,
+                            modifier = Modifier.fillMaxWidth(),
+                        ) {
+                            Text("Preview on this phone")
+                        }
+                        var lastNonNullError by remember { mutableStateOf(state.snapshotError) }
+                        if (state.snapshotError != null) {
+                            lastNonNullError = state.snapshotError
+                        }
+                        AnimatedVisibility(
+                            visible = state.snapshotError != null,
+                            enter =
+                                expandVertically(
+                                    expandFrom = Alignment.Top,
+                                    animationSpec = tween(durationMillis = 220, easing = FastOutSlowInEasing),
+                                ) + fadeIn(tween(durationMillis = 180)),
+                            exit =
+                                shrinkVertically(
+                                    shrinkTowards = Alignment.Top,
+                                    animationSpec = tween(durationMillis = 180, easing = FastOutSlowInEasing),
+                                ) + fadeOut(tween(durationMillis = 140)),
+                            label = "healthSnapshotError",
+                        ) {
+                            val error = state.snapshotError ?: lastNonNullError
+                            if (error != null) {
+                                Column {
+                                    Spacer(modifier = Modifier.height(10.dp))
+                                    TrmnlStatusBanner(
+                                        title = "Could not collect snapshot",
+                                        message = error,
+                                        colors = extendedColors.warning,
+                                    )
+                                }
+                            }
+                        }
+
+                        var lastNonNullPreview by remember { mutableStateOf(state.snapshotPreview) }
+                        if (state.snapshotPreview != null) {
+                            lastNonNullPreview = state.snapshotPreview
+                        }
+                        AnimatedVisibility(
+                            visible = state.snapshotPreview != null,
+                            enter =
+                                expandVertically(
+                                    expandFrom = Alignment.Top,
+                                    animationSpec = tween(durationMillis = 260, easing = FastOutSlowInEasing),
+                                ) + fadeIn(tween(durationMillis = 200)),
+                            exit =
+                                shrinkVertically(
+                                    shrinkTowards = Alignment.Top,
+                                    animationSpec = tween(durationMillis = 200, easing = FastOutSlowInEasing),
+                                ) + fadeOut(tween(durationMillis = 140)),
+                            label = "healthSnapshotPreview",
+                        ) {
+                            val preview = state.snapshotPreview ?: lastNonNullPreview
+                            if (preview != null) {
+                                Column {
+                                    Spacer(modifier = Modifier.height(12.dp))
+                                    TrmnlCollapsiblePayloadCard(
+                                        byteSize = preview.byteSize,
+                                        maxBytes = preview.maxBytes,
+                                        payloadText = preview.payloadText,
+                                        ledgerEntries = preview.ledgerEntries,
+                                    )
+                                }
+                            }
+                        }
                     }
                 }
             }
 
             TrmnlPaperCard {
+                val optionalColors =
+                    StatusColorTriplet(
+                        container = MaterialTheme.colorScheme.surfaceContainer,
+                        content = MaterialTheme.colorScheme.onSurfaceVariant,
+                        rail = MaterialTheme.colorScheme.outlineVariant,
+                    )
                 Text(
                     text = "Metric Permissions",
                     style = MaterialTheme.typography.titleMedium,
@@ -414,95 +609,25 @@ fun HealthConnectSettingsContent(
                             style = MaterialTheme.typography.bodyMedium,
                             modifier = Modifier.weight(1f),
                         )
+                        val permissionAlpha = remember { Animatable(1f) }
+                        LaunchedEffect(metric.newlyGranted) {
+                            if (metric.newlyGranted) {
+                                permissionAlpha.snapTo(0.45f)
+                                permissionAlpha.animateTo(1f, tween(durationMillis = 240))
+                            } else {
+                                permissionAlpha.snapTo(1f)
+                            }
+                        }
                         TrmnlStatusPill(
-                            text = if (metric.granted) "Granted" else "Not granted",
-                            colors = if (metric.granted) extendedColors.success else extendedColors.warning,
+                            text =
+                                when {
+                                    !state.permissionsResolved -> "Checking…"
+                                    metric.granted -> "Granted"
+                                    else -> "Optional"
+                                },
+                            colors = if (metric.granted) extendedColors.success else optionalColors,
+                            modifier = Modifier.graphicsLayer { alpha = permissionAlpha.value },
                         )
-                    }
-                }
-            }
-
-            if (state.hasAnyForegroundPermission) {
-                TrmnlPaperCard {
-                    Text(
-                        text = "What gets shared",
-                        style = MaterialTheme.typography.titleMedium,
-                    )
-                    Spacer(modifier = Modifier.height(4.dp))
-                    Text(
-                        text = "Preview stays on this phone - nothing is uploaded or saved.",
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
-                    Spacer(modifier = Modifier.height(10.dp))
-                    OutlinedButton(
-                        onClick = { state.eventSink(HealthConnectSettingsScreen.Event.TestSnapshot) },
-                        shape = CircleShape,
-                        modifier = Modifier.fillMaxWidth(),
-                    ) {
-                        Text("Preview on this phone")
-                    }
-                    var lastNonNullError by remember { mutableStateOf(state.snapshotError) }
-                    if (state.snapshotError != null) {
-                        lastNonNullError = state.snapshotError
-                    }
-                    AnimatedVisibility(
-                        visible = state.snapshotError != null,
-                        enter =
-                            expandVertically(
-                                expandFrom = Alignment.Top,
-                                animationSpec = tween(durationMillis = 220, easing = FastOutSlowInEasing),
-                            ) + fadeIn(tween(durationMillis = 180)),
-                        exit =
-                            shrinkVertically(
-                                shrinkTowards = Alignment.Top,
-                                animationSpec = tween(durationMillis = 180, easing = FastOutSlowInEasing),
-                            ) + fadeOut(tween(durationMillis = 140)),
-                        label = "healthSnapshotError",
-                    ) {
-                        val error = state.snapshotError ?: lastNonNullError
-                        if (error != null) {
-                            Column {
-                                Spacer(modifier = Modifier.height(10.dp))
-                                TrmnlStatusBanner(
-                                    title = "Could not collect snapshot",
-                                    message = error,
-                                    colors = extendedColors.warning,
-                                )
-                            }
-                        }
-                    }
-
-                    var lastNonNullPreview by remember { mutableStateOf(state.snapshotPreview) }
-                    if (state.snapshotPreview != null) {
-                        lastNonNullPreview = state.snapshotPreview
-                    }
-                    AnimatedVisibility(
-                        visible = state.snapshotPreview != null,
-                        enter =
-                            expandVertically(
-                                expandFrom = Alignment.Top,
-                                animationSpec = tween(durationMillis = 260, easing = FastOutSlowInEasing),
-                            ) + fadeIn(tween(durationMillis = 200)),
-                        exit =
-                            shrinkVertically(
-                                shrinkTowards = Alignment.Top,
-                                animationSpec = tween(durationMillis = 200, easing = FastOutSlowInEasing),
-                            ) + fadeOut(tween(durationMillis = 140)),
-                        label = "healthSnapshotPreview",
-                    ) {
-                        val preview = state.snapshotPreview ?: lastNonNullPreview
-                        if (preview != null) {
-                            Column {
-                                Spacer(modifier = Modifier.height(12.dp))
-                                TrmnlCollapsiblePayloadCard(
-                                    byteSize = preview.byteSize,
-                                    maxBytes = preview.maxBytes,
-                                    payloadText = preview.payloadText,
-                                    ledgerEntries = preview.ledgerEntries,
-                                )
-                            }
-                        }
                     }
                 }
             }

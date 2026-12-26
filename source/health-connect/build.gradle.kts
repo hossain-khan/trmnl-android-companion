@@ -17,6 +17,7 @@ dependencies {
 
     implementation(libs.androidx.activity.compose)
     implementation(libs.androidx.health.connect)
+    implementation(libs.androidx.lifecycle.runtime.ktx)
     implementation(libs.circuit.foundation)
     implementation(libs.circuit.serialization)
     implementation(libs.kotlinx.serialization.json)
