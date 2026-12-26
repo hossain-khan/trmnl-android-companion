@@ -6,6 +6,7 @@ import kotlinx.coroutines.test.runTest
 import org.junit.Test
 import us.trmnl.companion.core.model.CollectResult
 import us.trmnl.companion.core.model.CompanionDefaults
+import us.trmnl.companion.core.model.ManualSyncResultKind
 import us.trmnl.companion.core.model.PairingCredentials
 import us.trmnl.companion.core.model.SourceStatus
 import us.trmnl.companion.core.model.SyncSourceId
@@ -320,5 +321,60 @@ class SyncEngineTest {
             assertThat(outcome).isEqualTo(SyncRunOutcome.Retry(retryAfterSeconds = SyncEngine.MAX_RETRY_AFTER_SECONDS))
             assertThat(prefs.rateLimitedUntilEpochMs.first())
                 .isEqualTo(10_000L + SyncEngine.MAX_RETRY_AFTER_SECONDS * 1_000L)
+        }
+
+    @Test
+    fun `manual runs record typed results while background runs remain quiet`() =
+        runTest {
+            val store = FakeCredentialStore(credentials)
+            val prefs =
+                FakeSyncPreferencesRepository(
+                    enabled = setOf(SyncSourceId.HEALTH_CONNECT, SyncSourceId.SCREEN_TIME),
+                )
+            var healthResult: SyncApiResult = SyncApiResult.Success("2026-12-23", 60)
+            var screenResult: SyncApiResult = SyncApiResult.Success("2026-12-23", 60)
+            val api =
+                FakeCompanionApiClient(
+                    syncResult = SyncApiResult.Success("2026-12-23", 60),
+                    onSync = { id -> if (id == SyncSourceId.HEALTH_CONNECT) healthResult else screenResult },
+                )
+            val healthSource =
+                FakeSyncSource(
+                    id = SyncSourceId.HEALTH_CONNECT,
+                    status = SourceStatus.Ready,
+                    collectResult = CollectResult.Success("{}", 2, "hc-1"),
+                )
+            val screenSource =
+                FakeSyncSource(
+                    id = SyncSourceId.SCREEN_TIME,
+                    status = SourceStatus.Ready,
+                    collectResult = CollectResult.Success("{}", 2, "st-1"),
+                )
+            val engine = SyncEngine(store, prefs, api, FakeSyncScheduler(), setOf(healthSource, screenSource))
+
+            // Background run does not emit a manual result
+            engine.runSync(isManual = false, now = Instant.ofEpochMilli(1_000L))
+            assertThat(prefs.lastManualSyncResult.first()).isNull()
+
+            // Manual run with unchanged hashes emits UP_TO_DATE
+            engine.runSync(isManual = true, now = Instant.ofEpochMilli(2_000L))
+            val upToDate = prefs.lastManualSyncResult.first()
+            assertThat(upToDate?.kind).isEqualTo(ManualSyncResultKind.UP_TO_DATE)
+            assertThat(upToDate?.deviceId).isEqualTo(credentials.deviceId)
+
+            // Fresh manual run after pairing reset emits SENT with monotonically increasing eventId
+            prefs.resetPairingState()
+            engine.runSync(isManual = true, now = Instant.ofEpochMilli(2_000L))
+            val sent = prefs.lastManualSyncResult.first()
+            assertThat(sent?.kind).isEqualTo(ManualSyncResultKind.SENT)
+            assertThat(sent?.message).isEqualTo("Synced 2 summaries with TRMNL plugin")
+            assertThat(sent!!.eventId).isGreaterThan(upToDate!!.eventId)
+
+            // Mixed success + failure emits PARTIAL_FAILURE with affectedSourceId (never SENT)
+            screenResult = SyncApiResult.ClientError("BAD_REQUEST", "Bad payload")
+            engine.runSync(isManual = true, now = Instant.ofEpochMilli(3_000L))
+            val partial = prefs.lastManualSyncResult.first()
+            assertThat(partial?.kind).isEqualTo(ManualSyncResultKind.PARTIAL_FAILURE)
+            assertThat(partial?.affectedSourceId).isEqualTo(SyncSourceId.SCREEN_TIME)
         }
 }

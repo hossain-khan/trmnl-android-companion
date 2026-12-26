@@ -7,6 +7,7 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.test.runTest
 import org.junit.Test
+import us.trmnl.companion.core.model.ManualSyncResult
 import us.trmnl.companion.core.model.SourceSyncMetadata
 import us.trmnl.companion.core.model.SyncLogEntry
 import us.trmnl.companion.core.model.SyncLogOutcome
@@ -109,6 +110,7 @@ class SyncHistoryPresenterTest {
         override val syncHistory: Flow<List<SyncLogEntry>> = history
         override val staleSyncAlertsEnabled: Flow<Boolean> = MutableStateFlow(false)
         override val lastManualSyncSummary: Flow<String?> = MutableStateFlow(null)
+        override val lastManualSyncResult: Flow<ManualSyncResult?> = MutableStateFlow(null)
         override val hasCompletedOnboarding: Flow<Boolean> = MutableStateFlow(false)
         override val rateLimitedUntilEpochMs: Flow<Long?> = MutableStateFlow(null)
 
@@ -151,6 +153,10 @@ class SyncHistoryPresenterTest {
         override suspend fun setStaleSyncAlertsEnabled(enabled: Boolean) = Unit
 
         override suspend fun setLastManualSyncSummary(summary: String?) = Unit
+
+        override suspend fun setLastManualSyncResult(result: ManualSyncResult?) = Unit
+
+        override suspend fun clearLastManualSyncResultIfMatching(eventId: Long) = Unit
 
         override suspend fun setOnboardingCompleted(completed: Boolean) = Unit
 

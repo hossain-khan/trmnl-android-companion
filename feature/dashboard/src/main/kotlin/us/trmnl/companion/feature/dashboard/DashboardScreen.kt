@@ -1,5 +1,11 @@
 package us.trmnl.companion.feature.dashboard
 
+import androidx.compose.animation.core.LinearEasing
+import androidx.compose.animation.core.RepeatMode
+import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.infiniteRepeatable
+import androidx.compose.animation.core.rememberInfiniteTransition
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -19,7 +25,6 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.Button
-import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -36,16 +41,22 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.State
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.unit.dp
@@ -66,6 +77,7 @@ import dev.zacsweers.metro.AssistedInject
 import kotlinx.coroutines.launch
 import kotlinx.serialization.Serializable
 import us.trmnl.companion.core.model.CompanionDefaults
+import us.trmnl.companion.core.model.ManualSyncResultKind
 import us.trmnl.companion.core.model.PairingState
 import us.trmnl.companion.core.model.SourceStatus
 import us.trmnl.companion.core.model.SyncSourceId
@@ -74,6 +86,7 @@ import us.trmnl.companion.core.sync.BatteryRestrictionChecker
 import us.trmnl.companion.core.sync.SyncPreferencesRepository
 import us.trmnl.companion.core.sync.SyncScheduler
 import us.trmnl.companion.core.sync.SyncSource
+import us.trmnl.companion.core.ui.components.DisplaySyncFeedback
 import us.trmnl.companion.core.ui.components.TrmnlChevronRight
 import us.trmnl.companion.core.ui.components.TrmnlDisplayIllustration
 import us.trmnl.companion.core.ui.components.TrmnlPaperCard
@@ -109,6 +122,7 @@ data object DashboardScreen : Screen {
         val pairingState: PairingState,
         val unpairedReason: String?,
         val isSyncing: Boolean,
+        val displaySyncFeedback: DisplaySyncFeedback,
         val syncMessage: String?,
         val syncIntervalMinutes: Long,
         val isBackgroundRestricted: Boolean,
@@ -126,6 +140,10 @@ data object DashboardScreen : Screen {
         data object TriggerSyncNow : Event
 
         data object DismissSyncMessage : Event
+
+        data class AcknowledgeSyncFeedback(
+            val eventId: Long,
+        ) : Event
 
         data object RefreshStatuses : Event
 
@@ -158,6 +176,7 @@ class DashboardPresenter(
             initial = SyncScheduler.DEFAULT_INTERVAL_MINUTES,
         )
         val lastManualSummary by syncPreferences.lastManualSyncSummary.collectAsState(initial = null)
+        val lastManualResult by syncPreferences.lastManualSyncResult.collectAsState(initial = null)
         val isSyncing by syncScheduler.observeManualSyncRunning().collectAsState(initial = false)
         var refreshTrigger by remember { mutableIntStateOf(0) }
         var toggleFeedbackMessage by remember { mutableStateOf<String?>(null) }
@@ -181,6 +200,36 @@ class DashboardPresenter(
                         baseUrl = creds.baseUrl,
                         pairedAtEpochMs = creds.pairedAtEpochMs,
                     )
+                }
+            }
+
+        // Only surface manual feedback matching the active pairing so a late result after
+        // disconnecting or re-pairing cannot trigger a stale animation.
+        val matchingManualResult =
+            remember(credentials, lastManualResult) {
+                val activeDeviceId = credentials?.deviceId
+                lastManualResult?.takeIf { activeDeviceId != null && it.deviceId == activeDeviceId }
+            }
+
+        val displaySyncFeedback =
+            remember(isSyncing, matchingManualResult) {
+                when {
+                    isSyncing -> {
+                        DisplaySyncFeedback.Syncing
+                    }
+
+                    matchingManualResult?.kind == ManualSyncResultKind.SENT -> {
+                        DisplaySyncFeedback.Sent(matchingManualResult.eventId)
+                    }
+
+                    matchingManualResult?.kind == ManualSyncResultKind.UP_TO_DATE -> {
+                        DisplaySyncFeedback
+                            .UpToDate(matchingManualResult.eventId)
+                    }
+
+                    else -> {
+                        DisplaySyncFeedback.Idle
+                    }
                 }
             }
 
@@ -214,7 +263,8 @@ class DashboardPresenter(
             pairingState = pairingState,
             unpairedReason = unpairedReason,
             isSyncing = isSyncing,
-            syncMessage = toggleFeedbackMessage ?: lastManualSummary,
+            displaySyncFeedback = displaySyncFeedback,
+            syncMessage = toggleFeedbackMessage ?: matchingManualResult?.message ?: lastManualSummary,
             syncIntervalMinutes = syncIntervalMinutes,
             isBackgroundRestricted = isBackgroundRestricted,
             sources = sourceItems,
@@ -234,13 +284,30 @@ class DashboardPresenter(
 
                 DashboardScreen.Event.TriggerSyncNow -> {
                     toggleFeedbackMessage = null
-                    scope.launch { syncPreferences.setLastManualSyncSummary(null) }
-                    syncScheduler.triggerImmediateSync()
+                    scope.launch {
+                        syncPreferences.setLastManualSyncSummary(null)
+                        syncPreferences.setLastManualSyncResult(null)
+                        syncScheduler.triggerImmediateSync()
+                    }
                 }
 
                 DashboardScreen.Event.DismissSyncMessage -> {
                     toggleFeedbackMessage = null
-                    scope.launch { syncPreferences.setLastManualSyncSummary(null) }
+                    val currentResult = lastManualResult
+                    scope.launch {
+                        syncPreferences.setLastManualSyncSummary(null)
+                        if (
+                            currentResult != null &&
+                            currentResult.kind != ManualSyncResultKind.SENT &&
+                            currentResult.kind != ManualSyncResultKind.UP_TO_DATE
+                        ) {
+                            syncPreferences.clearLastManualSyncResultIfMatching(currentResult.eventId)
+                        }
+                    }
+                }
+
+                is DashboardScreen.Event.AcknowledgeSyncFeedback -> {
+                    scope.launch { syncPreferences.clearLastManualSyncResultIfMatching(event.eventId) }
                 }
 
                 DashboardScreen.Event.RefreshStatuses -> {
@@ -307,7 +374,45 @@ fun DashboardContent(
 ) {
     val extendedColors = TrmnlTheme.extendedColors
     val lifecycleOwner = LocalLifecycleOwner.current
+    val haptic = LocalHapticFeedback.current
     val snackbarHostState = remember { SnackbarHostState() }
+    var acknowledgedEventId by rememberSaveable { mutableLongStateOf(-1L) }
+    var activeDisplayFeedback by remember { mutableStateOf<DisplaySyncFeedback>(DisplaySyncFeedback.Idle) }
+
+    // Acknowledge fresh one-shot outcomes immediately so rotating or navigating away mid-animation
+    // cannot replay the sweep or duplicate haptic feedback, while allowing the local animation
+    // to finish cleanly on the current screen.
+    LaunchedEffect(state.displaySyncFeedback) {
+        when (val feedback = state.displaySyncFeedback) {
+            DisplaySyncFeedback.Syncing -> {
+                activeDisplayFeedback = DisplaySyncFeedback.Syncing
+            }
+
+            is DisplaySyncFeedback.Sent -> {
+                if (feedback.eventId != acknowledgedEventId) {
+                    acknowledgedEventId = feedback.eventId
+                    activeDisplayFeedback = feedback
+                    haptic.performHapticFeedback(HapticFeedbackType.Confirm)
+                    state.eventSink(DashboardScreen.Event.AcknowledgeSyncFeedback(feedback.eventId))
+                }
+            }
+
+            is DisplaySyncFeedback.UpToDate -> {
+                if (feedback.eventId != acknowledgedEventId) {
+                    acknowledgedEventId = feedback.eventId
+                    activeDisplayFeedback = feedback
+                    haptic.performHapticFeedback(HapticFeedbackType.Confirm)
+                    state.eventSink(DashboardScreen.Event.AcknowledgeSyncFeedback(feedback.eventId))
+                }
+            }
+
+            DisplaySyncFeedback.Idle -> {
+                if (activeDisplayFeedback is DisplaySyncFeedback.Syncing) {
+                    activeDisplayFeedback = DisplaySyncFeedback.Idle
+                }
+            }
+        }
+    }
 
     LaunchedEffect(state.syncMessage) {
         val message = state.syncMessage ?: return@LaunchedEffect
@@ -385,11 +490,21 @@ fun DashboardContent(
                 PairingStatusCard(
                     pairingState = state.pairingState,
                     isSyncing = state.isSyncing,
+                    displaySyncFeedback = activeDisplayFeedback,
                     syncIntervalMinutes = state.syncIntervalMinutes,
                     isBackgroundRestricted = state.isBackgroundRestricted,
                     onOpenPairing = { state.eventSink(DashboardScreen.Event.OpenPairing) },
                     onOpenSyncSettings = { state.eventSink(DashboardScreen.Event.OpenSyncSettings) },
                     onSyncNow = { state.eventSink(DashboardScreen.Event.TriggerSyncNow) },
+                    onFeedbackSettled = { eventId ->
+                        val current = activeDisplayFeedback
+                        if (
+                            (current is DisplaySyncFeedback.Sent && current.eventId == eventId) ||
+                            (current is DisplaySyncFeedback.UpToDate && current.eventId == eventId)
+                        ) {
+                            activeDisplayFeedback = DisplaySyncFeedback.Idle
+                        }
+                    },
                 )
             }
 
@@ -419,14 +534,32 @@ fun DashboardContent(
 private fun PairingStatusCard(
     pairingState: PairingState,
     isSyncing: Boolean,
+    displaySyncFeedback: DisplaySyncFeedback,
     syncIntervalMinutes: Long,
     isBackgroundRestricted: Boolean,
     onOpenPairing: () -> Unit,
     onOpenSyncSettings: () -> Unit,
     onSyncNow: () -> Unit,
+    onFeedbackSettled: (Long) -> Unit,
 ) {
     val extendedColors = TrmnlTheme.extendedColors
     val isPaired = pairingState is PairingState.Paired
+    val syncRotationState: State<Float>? =
+        if (isSyncing) {
+            val spinTransition = rememberInfiniteTransition(label = "syncButtonSpin")
+            spinTransition.animateFloat(
+                initialValue = 0f,
+                targetValue = 360f,
+                animationSpec =
+                    infiniteRepeatable(
+                        animation = tween(durationMillis = 950, easing = LinearEasing),
+                        repeatMode = RepeatMode.Restart,
+                    ),
+                label = "syncIconRotation",
+            )
+        } else {
+            null
+        }
 
     TrmnlPaperCard {
         Row(
@@ -462,7 +595,11 @@ private fun PairingStatusCard(
                 )
             }
             Spacer(modifier = Modifier.width(12.dp))
-            TrmnlDisplayIllustration(isConnected = isPaired)
+            TrmnlDisplayIllustration(
+                isConnected = isPaired,
+                syncFeedback = displaySyncFeedback,
+                onFeedbackSettled = onFeedbackSettled,
+            )
         }
 
         Spacer(modifier = Modifier.height(16.dp))
@@ -501,23 +638,18 @@ private fun PairingStatusCard(
                         shape = CircleShape,
                         modifier = Modifier.weight(1f),
                     ) {
-                        if (isSyncing) {
-                            CircularProgressIndicator(
-                                modifier = Modifier.size(18.dp),
-                                strokeWidth = 2.dp,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            )
-                            Spacer(modifier = Modifier.width(8.dp))
-                            Text("Syncing…")
-                        } else {
-                            Icon(
-                                painter = painterResource(UiR.drawable.ic_sync),
-                                contentDescription = null,
-                                modifier = Modifier.size(18.dp),
-                            )
-                            Spacer(modifier = Modifier.width(8.dp))
-                            Text("Sync Now")
-                        }
+                        Icon(
+                            painter = painterResource(UiR.drawable.ic_sync),
+                            contentDescription = null,
+                            modifier =
+                                Modifier
+                                    .size(18.dp)
+                                    .graphicsLayer {
+                                        rotationZ = syncRotationState?.value ?: 0f
+                                    },
+                        )
+                        Spacer(modifier = Modifier.width(8.dp))
+                        Text(if (isSyncing) "Syncing…" else "Sync Now")
                     }
                     OutlinedButton(
                         onClick = onOpenPairing,

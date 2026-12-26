@@ -2,6 +2,14 @@ package us.trmnl.companion.core.ui.components
 
 import androidx.annotation.DrawableRes
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.LinearEasing
+import androidx.compose.animation.core.RepeatMode
+import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.infiniteRepeatable
+import androidx.compose.animation.core.rememberInfiniteTransition
+import androidx.compose.animation.core.tween
 import androidx.compose.animation.expandVertically
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
@@ -32,6 +40,9 @@ import androidx.compose.material3.OutlinedCard
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.Immutable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.State
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -45,7 +56,11 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ColorFilter
+import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.StrokeJoin
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.drawscope.clipRect
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontFamily
@@ -58,6 +73,7 @@ import dev.hossain.highlight.ui.HighlightThemeProvider
 import dev.hossain.highlight.ui.SyntaxHighlightedCode
 import dev.hossain.highlight.ui.rememberAlucardLightTheme
 import dev.hossain.highlight.ui.rememberDraculaDarkTheme
+import kotlinx.coroutines.delay
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonElement
 import us.trmnl.companion.core.ui.R
@@ -237,25 +253,110 @@ fun TrmnlStatusBanner(
 }
 
 /**
+ * Presentation-layer motion state for [TrmnlDisplayIllustration] during and after manual syncs.
+ */
+@Immutable
+sealed interface DisplaySyncFeedback {
+    data object Idle : DisplaySyncFeedback
+
+    data object Syncing : DisplaySyncFeedback
+
+    data class Sent(
+        val eventId: Long,
+    ) : DisplaySyncFeedback
+
+    data class UpToDate(
+        val eventId: Long,
+    ) : DisplaySyncFeedback
+}
+
+/**
  * Iconic vector spot illustration of a TRMNL OG e-paper display frame.
  * Adapts automatically to Light (Warm Paper) and Dark (Obsidian) themes.
+ *
+ * When [syncFeedback] transitions to [DisplaySyncFeedback.Sent], sweeps a narrow 1-bit Bayer
+ * dithered ink strip across the miniature screen, draws a brief confirmation check, and settles
+ * within ~750ms. [DisplaySyncFeedback.UpToDate] shows only the confirmation check. All frame-rate
+ * animation states are read inside [Canvas] draw scope to avoid recomposition overhead.
  */
 @Composable
 fun TrmnlDisplayIllustration(
     isConnected: Boolean,
     modifier: Modifier = Modifier,
+    syncFeedback: DisplaySyncFeedback = DisplaySyncFeedback.Idle,
+    onFeedbackSettled: (Long) -> Unit = {},
 ) {
     val surface = MaterialTheme.colorScheme.surface
     val surfaceVariant = MaterialTheme.colorScheme.surfaceVariant
     val onSurface = MaterialTheme.colorScheme.onSurface
     val lineColor = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.48f)
-    val accentColor =
-        if (isConnected) {
-            TrmnlTheme.extendedColors.success.rail
-        } else {
-            TrmnlTheme.extendedColors.brandOrange
-        }
+    val successColor = TrmnlTheme.extendedColors.success.rail
+    val brandOrange = TrmnlTheme.extendedColors.brandOrange
+    val accentColor = if (isConnected) successColor else brandOrange
     val ogFramePainter = painterResource(R.drawable.ic_trmnl_og_frame)
+
+    val sweepProgress = remember { Animatable(-1f) }
+    val checkAlpha = remember { Animatable(0f) }
+    val syncPhaseState: State<Float>? =
+        if (syncFeedback is DisplaySyncFeedback.Syncing) {
+            val syncTransition = rememberInfiniteTransition(label = "miniDisplaySyncing")
+            syncTransition.animateFloat(
+                initialValue = 0f,
+                targetValue = 1f,
+                animationSpec =
+                    infiniteRepeatable(
+                        animation = tween(durationMillis = 900, easing = LinearEasing),
+                        repeatMode = RepeatMode.Restart,
+                    ),
+                label = "syncPixelPhase",
+            )
+        } else {
+            null
+        }
+
+    LaunchedEffect(syncFeedback) {
+        when (syncFeedback) {
+            DisplaySyncFeedback.Idle, DisplaySyncFeedback.Syncing -> {
+                sweepProgress.snapTo(-1f)
+                checkAlpha.snapTo(0f)
+            }
+
+            is DisplaySyncFeedback.Sent -> {
+                checkAlpha.snapTo(0f)
+                sweepProgress.snapTo(0f)
+                sweepProgress.animateTo(
+                    targetValue = 1f,
+                    animationSpec = tween(durationMillis = 540, easing = FastOutSlowInEasing),
+                )
+                sweepProgress.snapTo(-1f)
+                checkAlpha.animateTo(
+                    targetValue = 1f,
+                    animationSpec = tween(durationMillis = 140, easing = FastOutSlowInEasing),
+                )
+                delay(480L)
+                checkAlpha.animateTo(
+                    targetValue = 0f,
+                    animationSpec = tween(durationMillis = 220, easing = FastOutSlowInEasing),
+                )
+                onFeedbackSettled(syncFeedback.eventId)
+            }
+
+            is DisplaySyncFeedback.UpToDate -> {
+                sweepProgress.snapTo(-1f)
+                checkAlpha.snapTo(0f)
+                checkAlpha.animateTo(
+                    targetValue = 1f,
+                    animationSpec = tween(durationMillis = 140, easing = FastOutSlowInEasing),
+                )
+                delay(480L)
+                checkAlpha.animateTo(
+                    targetValue = 0f,
+                    animationSpec = tween(durationMillis = 220, easing = FastOutSlowInEasing),
+                )
+                onFeedbackSettled(syncFeedback.eventId)
+            }
+        }
+    }
 
     Canvas(
         modifier = modifier.size(width = 104.dp, height = 69.dp),
@@ -328,6 +429,97 @@ fun TrmnlDisplayIllustration(
             )
         }
 
+        // Subtle traveling pixel dots inside the top margin while a manual sync is in flight
+        val phase = syncPhaseState?.value
+        if (phase != null) {
+            val dotPx = 2.2.dp.toPx()
+            val travelStart = contentLeft + contentW * 0.36f
+            val travelSpan = contentW * 0.44f
+            for (i in 0..2) {
+                val p = (phase + i * 0.22f) % 1f
+                val alpha =
+                    kotlin.math
+                        .sin(p * kotlin.math.PI)
+                        .toFloat()
+                        .coerceIn(0f, 1f)
+                drawRect(
+                    color = brandOrange.copy(alpha = alpha * 0.9f),
+                    topLeft = Offset(travelStart + travelSpan * p, contentTop + 1.dp.toPx()),
+                    size = Size(dotPx, dotPx),
+                )
+            }
+        }
+
+        // 1-bit Bayer-dithered ink sweep with a faded, dispersing pixel trail on the left side,
+        // clipped strictly to the miniature screen window.
+        val sweep = sweepProgress.value
+        if (sweep >= 0f && sweep <= 1f) {
+            clipRect(
+                left = windowLeft,
+                top = windowTop,
+                right = windowLeft + windowW,
+                bottom = windowTop + windowH,
+            ) {
+                val px = 2.dp.toPx()
+                val waveWidth = windowW * 0.36f
+                val waveLeft = windowLeft - waveWidth + (windowW + waveWidth) * sweep
+                val cols = (waveWidth / px).toInt().coerceAtLeast(4)
+                val rows = (windowH / px).toInt().coerceAtLeast(2)
+                for (r in 0 until rows) {
+                    val bayerRow = BAYER_4X4[r and 3]
+                    for (c in 0 until cols) {
+                        // u = 0 at trailing left tail -> 1 at leading right refresh edge
+                        val u = (c + 0.5f) / cols.toFloat()
+                        val density = u * u * 0.88f
+                        val threshold = (bayerRow[c and 3] + 0.5f) / 16f
+                        if (density > threshold) {
+                            val pixelAlpha = (0.28f + 0.62f * u).coerceIn(0f, 0.9f)
+                            drawRect(
+                                color = onSurface.copy(alpha = pixelAlpha),
+                                topLeft = Offset(waveLeft + c * px, windowTop + r * px),
+                                size = Size(px, px),
+                            )
+                        }
+                    }
+                }
+            }
+        }
+
+        // Brief confirmation check badge centered inside the miniature screen
+        val check = checkAlpha.value
+        if (check > 0.01f) {
+            val cx = windowLeft + windowW * 0.5f
+            val cy = windowTop + windowH * 0.5f
+            val badgeRadius = 11.dp.toPx()
+            drawCircle(
+                color = surface.copy(alpha = 0.94f * check),
+                radius = badgeRadius,
+                center = Offset(cx, cy),
+            )
+            drawCircle(
+                color = successColor.copy(alpha = 0.9f * check),
+                radius = badgeRadius,
+                center = Offset(cx, cy),
+                style = Stroke(width = 1.6.dp.toPx()),
+            )
+            val checkPath =
+                Path().apply {
+                    moveTo(cx - 4.5.dp.toPx(), cy + 0.2.dp.toPx())
+                    lineTo(cx - 1.2.dp.toPx(), cy + 3.6.dp.toPx())
+                    lineTo(cx + 4.8.dp.toPx(), cy - 3.4.dp.toPx())
+                }
+            drawPath(
+                path = checkPath,
+                color = successColor.copy(alpha = check),
+                style =
+                    Stroke(
+                        width = 2.dp.toPx(),
+                        cap = StrokeCap.Round,
+                        join = StrokeJoin.Round,
+                    ),
+            )
+        }
+
         // Overlay iconic TRMNL OG vector chassis, recessed bezel & bottom chin logo
         with(ogFramePainter) {
             draw(
@@ -337,6 +529,15 @@ fun TrmnlDisplayIllustration(
         }
     }
 }
+
+/** Standard 4x4 Bayer ordered dithering matrix used for tapered 1-bit e-paper ink trails. */
+private val BAYER_4X4 =
+    arrayOf(
+        intArrayOf(0, 8, 2, 10),
+        intArrayOf(12, 4, 14, 6),
+        intArrayOf(3, 11, 1, 9),
+        intArrayOf(15, 7, 13, 5),
+    )
 
 private val TrmnlCodeTextStyle =
     TextStyle(

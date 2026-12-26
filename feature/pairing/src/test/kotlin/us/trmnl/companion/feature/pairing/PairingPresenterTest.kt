@@ -9,6 +9,7 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.test.runTest
 import org.junit.Test
 import us.trmnl.companion.core.model.CompanionDefaults
+import us.trmnl.companion.core.model.ManualSyncResult
 import us.trmnl.companion.core.model.PairingCredentials
 import us.trmnl.companion.core.model.PairingNetworkPolicy
 import us.trmnl.companion.core.model.SourceSyncMetadata
@@ -265,6 +266,7 @@ class PairingPresenterTest {
         override val syncHistory: Flow<List<SyncLogEntry>> = history
         override val staleSyncAlertsEnabled: Flow<Boolean> = alerts
         override val lastManualSyncSummary: Flow<String?> = manualSummary
+        override val lastManualSyncResult: Flow<ManualSyncResult?> = MutableStateFlow(null)
         override val hasCompletedOnboarding: Flow<Boolean> = onboardingCompleted
         override val rateLimitedUntilEpochMs: Flow<Long?> = MutableStateFlow(null)
 
@@ -315,6 +317,10 @@ class PairingPresenterTest {
         override suspend fun setLastManualSyncSummary(summary: String?) {
             manualSummary.value = summary
         }
+
+        override suspend fun setLastManualSyncResult(result: ManualSyncResult?) = Unit
+
+        override suspend fun clearLastManualSyncResultIfMatching(eventId: Long) = Unit
 
         override suspend fun setOnboardingCompleted(completed: Boolean) {
             onboardingCompleted.value = completed
