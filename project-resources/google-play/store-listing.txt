@@ -14,12 +14,14 @@ BEFORE YOU INSTALL (REQUIREMENTS)
 - Pair quickly using a single-use QR code or 8-character code from your plugin settings. No TRMNL account password is ever entered or stored in this app.
 
 WHAT IT SYNCS (ALL OPT-IN)
-- Health Connect (read-only): daily totals for steps (7-day trend), sleep stages, resting/peak heart rate, active calories, workouts, and optional HRV. Compact summary under 4 KB.
+- Health Connect (read-only): daily totals for steps (7-day trend), sleep stages, resting/average/peak heart rate, active calories, workouts, and optional HRV. Compact summary under 4 KB.
 - Screen Time (Usage Access): daily screen time total, unlock count, 7-day rolling trend, and high-level categories (Social, Video, Productivity, Other). Compact summary under 2 KB.
-- Inspect before syncing: preview the exact JSON snapshot locally on your device anytime.
+- What gets shared: preview your exact daily totals, verified byte size, and raw JSON locally on your phone before syncing - nothing is uploaded or saved during preview.
+- On-device Sync Activity: review up to 100 recent sync events with source and status filters, or clear them anytime.
 
 PRIVACY & MINIMAL PERMISSIONS
 - Zero ads, zero analytics SDKs, and zero data selling.
+- Open source and auditable (Apache 2.0) across both the Android app and the companion API gateway.
 - No CAMERA permission: QR pairing uses Google Code Scanner.
 - No QUERY_ALL_PACKAGES permission: individual app names, notification contents, and window titles are never collected or uploaded.
 - Raw health records stay on your device; only compact daily totals are sent over HTTPS.
@@ -27,5 +29,5 @@ PRIVACY & MINIMAL PERMISSIONS
 
 DATA RETENTION & DELETION
 - Synced daily summaries are stored with a rolling 30-day retention window and automatically pruned.
-- Disconnect locally anytime with "Disconnect This Device" to immediately wipe encrypted credentials.
+- Disconnect locally anytime with "Disconnect Device" to immediately wipe encrypted credentials.
 - Revoke any device token, erase all synced data without uninstalling, or permanently delete everything by uninstalling the TRMNL plugin.
