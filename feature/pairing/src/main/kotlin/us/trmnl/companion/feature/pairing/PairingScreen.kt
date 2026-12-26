@@ -2,12 +2,16 @@ package us.trmnl.companion.feature.pairing
 
 import android.content.ClipboardManager
 import android.os.Build
+import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.tween
 import androidx.compose.animation.expandVertically
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.shrinkVertically
+import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
@@ -480,7 +484,13 @@ fun PairingContent(
                         shape = CircleShape,
                         modifier = Modifier.fillMaxWidth(),
                     ) {
-                        Text(if (showReplacementForm) "Hide pairing form" else "Pair another device")
+                        AnimatedContent(
+                            targetState = showReplacementForm,
+                            transitionSpec = { fadeIn(tween(180)) togetherWith fadeOut(tween(140)) },
+                            label = "toggleReplacementFormLabel",
+                        ) { expanded ->
+                            Text(if (expanded) "Hide pairing form" else "Pair another device")
+                        }
                     }
                     Spacer(modifier = Modifier.height(8.dp))
                     OutlinedButton(
@@ -545,15 +555,40 @@ fun PairingContent(
                 Text("Checking connection…", style = MaterialTheme.typography.bodyMedium)
             }
 
-            state.errorMessage?.takeIf { showForm }?.let { error ->
-                TrmnlStatusBanner(
-                    title = "Pairing issue",
-                    message = error,
-                    colors = extendedColors.errorStatus,
-                )
-            }
-
-            if (showForm) {
+            if (state.pairedDeviceId != null) {
+                AnimatedVisibility(
+                    visible = showReplacementForm,
+                    enter =
+                        expandVertically(
+                            expandFrom = Alignment.Top,
+                            animationSpec = tween(durationMillis = 280, easing = FastOutSlowInEasing),
+                        ) + fadeIn(tween(durationMillis = 220)),
+                    exit =
+                        shrinkVertically(
+                            shrinkTowards = Alignment.Top,
+                            animationSpec = tween(durationMillis = 220, easing = FastOutSlowInEasing),
+                        ) + fadeOut(tween(durationMillis = 150)),
+                    label = "replacementPairingForm",
+                ) {
+                    Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                        state.errorMessage?.let { error ->
+                            TrmnlStatusBanner(
+                                title = "Pairing issue",
+                                message = error,
+                                colors = extendedColors.errorStatus,
+                            )
+                        }
+                        PairingForm(state, onGatewayInfo = { showGatewayInfo = true })
+                    }
+                }
+            } else if (showForm) {
+                state.errorMessage?.let { error ->
+                    TrmnlStatusBanner(
+                        title = "Pairing issue",
+                        message = error,
+                        colors = extendedColors.errorStatus,
+                    )
+                }
                 PairingForm(state, onGatewayInfo = { showGatewayInfo = true })
             }
         }
