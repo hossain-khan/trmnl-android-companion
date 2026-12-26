@@ -10,6 +10,7 @@ android {
 }
 
 dependencies {
+    api(projects.core.model)
     implementation(projects.core.ui)
     implementation(libs.circuit.foundation)
     implementation(libs.circuit.serialization)

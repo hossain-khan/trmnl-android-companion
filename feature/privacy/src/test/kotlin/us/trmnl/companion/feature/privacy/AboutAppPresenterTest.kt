@@ -1,4 +1,4 @@
-package us.trmnl.companion.feature.dashboard
+package us.trmnl.companion.feature.privacy
 
 import com.google.common.truth.Truth.assertThat
 import com.slack.circuit.test.FakeNavigator
@@ -26,6 +26,23 @@ class AboutAppPresenterTest {
                 assertThat(state.buildInfo).isEqualTo(buildInfo)
 
                 state.eventSink(AboutAppScreen.Event.NavigateBack)
+                navigator.awaitPop()
+            }
+        }
+
+    @Test
+    fun `privacy policy presenter navigates to AboutAppScreen and pops on back`() =
+        runTest {
+            val navigator = FakeNavigator(PrivacyPolicyScreen)
+            val presenter = PrivacyPolicyPresenter(navigator = navigator)
+
+            presenter.test {
+                val state = awaitItem()
+
+                state.eventSink(PrivacyPolicyScreen.Event.OpenAboutApp)
+                assertThat(navigator.awaitNextScreen()).isEqualTo(AboutAppScreen)
+
+                state.eventSink(PrivacyPolicyScreen.Event.NavigateBack)
                 navigator.awaitPop()
             }
         }

@@ -83,6 +83,7 @@ import us.trmnl.companion.core.ui.components.TrmnlPaperCard
 import us.trmnl.companion.core.ui.components.TrmnlStatusBanner
 import us.trmnl.companion.core.ui.components.TrmnlStatusPill
 import us.trmnl.companion.core.ui.theme.TrmnlTheme
+import us.trmnl.companion.feature.privacy.AboutAppScreen
 import java.time.Instant
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter

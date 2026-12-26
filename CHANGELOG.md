@@ -7,6 +7,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+- Added the **About** screen info icon to the Privacy & Disclosures top app bar (matching Sync Settings).
+
 ## [0.5.1] - 2026-12-25
 
 ### Added

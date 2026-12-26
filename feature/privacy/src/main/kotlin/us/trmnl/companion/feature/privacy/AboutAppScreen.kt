@@ -1,4 +1,4 @@
-package us.trmnl.companion.feature.dashboard
+package us.trmnl.companion.feature.privacy
 
 import androidx.annotation.DrawableRes
 import androidx.compose.animation.core.Animatable
