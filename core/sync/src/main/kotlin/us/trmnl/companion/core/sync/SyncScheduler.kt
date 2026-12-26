@@ -23,6 +23,9 @@ import java.util.concurrent.TimeUnit
 interface SyncScheduler {
     fun observeManualSyncRunning(): Flow<Boolean>
 
+    /** Tracks the separate delayed retry job until it finishes or is cancelled. */
+    fun observeDelayedRetryActive(): Flow<Boolean>
+
     fun schedulePeriodicSync(
         intervalMinutes: Long = DEFAULT_INTERVAL_MINUTES,
         replace: Boolean = false,
@@ -56,14 +59,14 @@ interface SyncScheduler {
 internal class WorkManagerSyncScheduler(
     private val workManager: WorkManager,
 ) : SyncScheduler {
-    override fun observeManualSyncRunning(): Flow<Boolean> =
-        workManager
-            .getWorkInfosForUniqueWorkFlow(SyncScheduler.MANUAL_WORK_NAME)
-            .map { infos ->
-                infos.any { info ->
-                    info.state == WorkInfo.State.ENQUEUED || info.state == WorkInfo.State.RUNNING
-                }
-            }
+    override fun observeManualSyncRunning(): Flow<Boolean> = observeActiveWork(SyncScheduler.MANUAL_WORK_NAME)
+
+    override fun observeDelayedRetryActive(): Flow<Boolean> = observeActiveWork(SyncScheduler.RETRY_WORK_NAME)
+
+    private fun observeActiveWork(name: String): Flow<Boolean> =
+        workManager.getWorkInfosForUniqueWorkFlow(name).map { infos ->
+            infos.any { info -> info.state == WorkInfo.State.ENQUEUED || info.state == WorkInfo.State.RUNNING }
+        }
 
     override fun schedulePeriodicSync(
         intervalMinutes: Long,

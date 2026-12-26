@@ -7,6 +7,7 @@ import androidx.compose.animation.core.infiniteRepeatable
 import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.focusable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
@@ -23,6 +24,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.Button
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -54,11 +56,15 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
@@ -74,12 +80,15 @@ import dev.zacsweers.metro.AppScope
 import dev.zacsweers.metro.Assisted
 import dev.zacsweers.metro.AssistedFactory
 import dev.zacsweers.metro.AssistedInject
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 import kotlinx.serialization.Serializable
 import us.trmnl.companion.core.model.CompanionDefaults
 import us.trmnl.companion.core.model.ManualSyncResultKind
+import us.trmnl.companion.core.model.PairingCredentials
 import us.trmnl.companion.core.model.PairingState
 import us.trmnl.companion.core.model.SourceStatus
+import us.trmnl.companion.core.model.SourceSyncMetadata
 import us.trmnl.companion.core.model.SyncSourceId
 import us.trmnl.companion.core.security.CredentialStore
 import us.trmnl.companion.core.sync.BatteryRestrictionChecker
@@ -110,18 +119,33 @@ data object DashboardScreen : Screen {
         val id: SyncSourceId,
         val displayName: String,
         val description: String,
-        val status: SourceStatus,
+        val status: SourceStatus?,
         val enabled: Boolean,
         val lastSyncLabel: String?,
         val lastError: String?,
         val settingsScreen: Screen,
     )
 
+    enum class PrimaryAction(
+        val label: String,
+        val enabled: Boolean = true,
+    ) {
+        CHECKING("Checking…", enabled = false),
+        PAIR_DISPLAY("Pair Display"),
+        SYNCING("Syncing…", enabled = false),
+        CHOOSE_DATA_SOURCES("Choose Data Sources"),
+        FINISH_SETUP("Finish Setup"),
+        RETRY_PENDING("Retry Scheduled", enabled = false),
+        RETRY_SYNC("Retry Sync"),
+        SEND_FIRST_SUMMARY("Send First Summary"),
+        SYNC_NOW("Sync Now"),
+    }
+
     @Immutable
     data class State(
         val pairingState: PairingState,
         val unpairedReason: String?,
-        val isSyncing: Boolean,
+        val primaryAction: PrimaryAction,
         val displaySyncFeedback: DisplaySyncFeedback,
         val syncMessage: String?,
         val syncIntervalMinutes: Long,
@@ -137,7 +161,7 @@ data object DashboardScreen : Screen {
 
         data object OpenPrivacy : Event
 
-        data object TriggerSyncNow : Event
+        data object RunPrimaryAction : Event
 
         data object DismissSyncMessage : Event
 
@@ -169,15 +193,27 @@ class DashboardPresenter(
 ) : Presenter<DashboardScreen.State> {
     @Composable
     override fun present(): DashboardScreen.State {
-        val credentials by credentialStore.credentials.collectAsState(initial = null)
+        val credentialSnapshot by remember(credentialStore) {
+            credentialStore.credentials.map { credentials -> PairingSnapshot(credentials) }
+        }.collectAsState(initial = null)
+        val credentials = credentialSnapshot?.credentials
         val unpairedReason by syncPreferences.unpairedReason.collectAsState(initial = null)
-        val metadataMap by syncPreferences.observeAllMetadata().collectAsState(initial = emptyMap())
+        val metadataMap by remember(syncPreferences) {
+            syncPreferences.observeAllMetadata()
+        }.collectAsState(initial = null)
         val syncIntervalMinutes by syncPreferences.syncIntervalMinutes.collectAsState(
             initial = SyncScheduler.DEFAULT_INTERVAL_MINUTES,
         )
         val lastManualSummary by syncPreferences.lastManualSyncSummary.collectAsState(initial = null)
         val lastManualResult by syncPreferences.lastManualSyncResult.collectAsState(initial = null)
-        val isSyncing by syncScheduler.observeManualSyncRunning().collectAsState(initial = false)
+        val manualSyncRunning by remember(syncScheduler) {
+            syncScheduler.observeManualSyncRunning()
+        }.collectAsState(initial = null)
+        val retryPending by remember(syncScheduler) {
+            syncScheduler.observeDelayedRetryActive()
+        }.collectAsState(initial = null)
+        var isSubmittingSync by remember { mutableStateOf(false) }
+        val isSyncing = manualSyncRunning == true
         var refreshTrigger by remember { mutableIntStateOf(0) }
         var toggleFeedbackMessage by remember { mutableStateOf<String?>(null) }
         var isBackgroundRestricted by remember {
@@ -245,12 +281,12 @@ class DashboardPresenter(
         val sourceItems =
             remember(sortedSources, statuses, metadataMap) {
                 sortedSources.map { source ->
-                    val meta = metadataMap[source.id]
+                    val meta = metadataMap?.get(source.id)
                     DashboardScreen.SourceItem(
                         id = source.id,
                         displayName = source.displayName,
                         description = source.description,
-                        status = statuses[source.id] ?: SourceStatus.PermissionRequired,
+                        status = statuses[source.id],
                         enabled = meta?.enabled ?: false,
                         lastSyncLabel = meta?.lastSyncEpochMs?.let(::formatSyncTime),
                         lastError = meta?.lastError,
@@ -259,10 +295,20 @@ class DashboardPresenter(
                 }
             }
 
+        val primaryAction =
+            dashboardPrimaryAction(
+                pairingResolved = credentialSnapshot != null,
+                isPaired = pairingState is PairingState.Paired,
+                manualSyncRunning = manualSyncRunning?.let { it || isSubmittingSync },
+                retryPending = retryPending,
+                metadata = metadataMap,
+                sources = sourceItems,
+            )
+
         return DashboardScreen.State(
             pairingState = pairingState,
             unpairedReason = unpairedReason,
-            isSyncing = isSyncing,
+            primaryAction = primaryAction,
             displaySyncFeedback = displaySyncFeedback,
             syncMessage = toggleFeedbackMessage ?: matchingManualResult?.message ?: lastManualSummary,
             syncIntervalMinutes = syncIntervalMinutes,
@@ -282,12 +328,42 @@ class DashboardPresenter(
                     navigator.goTo(PrivacyPolicyScreen)
                 }
 
-                DashboardScreen.Event.TriggerSyncNow -> {
-                    toggleFeedbackMessage = null
-                    scope.launch {
-                        syncPreferences.setLastManualSyncSummary(null)
-                        syncPreferences.setLastManualSyncResult(null)
-                        syncScheduler.triggerImmediateSync()
+                DashboardScreen.Event.RunPrimaryAction -> {
+                    when (primaryAction) {
+                        DashboardScreen.PrimaryAction.PAIR_DISPLAY -> {
+                            navigator.goTo(PairingScreen())
+                        }
+
+                        DashboardScreen.PrimaryAction.FINISH_SETUP -> {
+                            val blockedSources = sourceItems.filter { it.enabled }
+                            val source =
+                                blockedSources.firstOrNull { it.status == SourceStatus.PermissionRequired }
+                                    ?: blockedSources.firstOrNull()
+                            source?.let { navigator.goTo(it.settingsScreen) }
+                        }
+
+                        DashboardScreen.PrimaryAction.RETRY_SYNC,
+                        DashboardScreen.PrimaryAction.SEND_FIRST_SUMMARY,
+                        DashboardScreen.PrimaryAction.SYNC_NOW,
+                        -> {
+                            if (!isSubmittingSync) {
+                                isSubmittingSync = true
+                                toggleFeedbackMessage = null
+                                scope.launch {
+                                    try {
+                                        syncPreferences.setLastManualSyncSummary(null)
+                                        syncPreferences.setLastManualSyncResult(null)
+                                        syncScheduler.triggerImmediateSync()
+                                    } finally {
+                                        isSubmittingSync = false
+                                    }
+                                }
+                            }
+                        }
+
+                        else -> {
+                            return@State
+                        }
                     }
                 }
 
@@ -316,38 +392,34 @@ class DashboardPresenter(
 
                 is DashboardScreen.Event.ToggleSourceEnabled -> {
                     val sourceItem = sourceItems.firstOrNull { it.id == event.sourceId }
+                    if (sourceItem == null || (event.enabled && sourceItem.status == null)) return@State
                     val needsPermission =
-                        sourceItem != null &&
-                            (
-                                sourceItem.status == SourceStatus.PermissionRequired ||
-                                    sourceItem.status is SourceStatus.Unavailable
-                            )
+                        sourceItem.status == SourceStatus.PermissionRequired ||
+                            sourceItem.status is SourceStatus.Unavailable
                     if (event.enabled && needsPermission) {
                         navigator.goTo(sourceItem.settingsScreen)
                     } else {
                         scope.launch {
                             syncPreferences.setSourceEnabled(event.sourceId, event.enabled)
                         }
-                        if (sourceItem != null) {
-                            toggleFeedbackMessage =
-                                if (event.enabled) {
-                                    when {
-                                        pairingState !is PairingState.Paired -> {
-                                            "${sourceItem.displayName} sync enabled - pair a display to start syncing."
-                                        }
-
-                                        sourceItem.status == SourceStatus.BackgroundPermissionMissing -> {
-                                            "${sourceItem.displayName} sync enabled - syncs when app is open."
-                                        }
-
-                                        else -> {
-                                            "${sourceItem.displayName} sync enabled - will sync automatically."
-                                        }
+                        toggleFeedbackMessage =
+                            if (event.enabled) {
+                                when {
+                                    pairingState !is PairingState.Paired -> {
+                                        "${sourceItem.displayName} sync enabled - pair a display to start syncing."
                                     }
-                                } else {
-                                    "${sourceItem.displayName} sync turned off."
+
+                                    sourceItem.status == SourceStatus.BackgroundPermissionMissing -> {
+                                        "${sourceItem.displayName} sync enabled - syncs when app is open."
+                                    }
+
+                                    else -> {
+                                        "${sourceItem.displayName} sync enabled - will sync automatically."
+                                    }
                                 }
-                        }
+                            } else {
+                                "${sourceItem.displayName} sync turned off."
+                            }
                     }
                 }
 
@@ -365,6 +437,39 @@ class DashboardPresenter(
     }
 }
 
+private data class PairingSnapshot(
+    val credentials: PairingCredentials?,
+)
+
+internal fun dashboardPrimaryAction(
+    pairingResolved: Boolean,
+    isPaired: Boolean,
+    manualSyncRunning: Boolean?,
+    retryPending: Boolean?,
+    metadata: Map<SyncSourceId, SourceSyncMetadata>?,
+    sources: List<DashboardScreen.SourceItem>,
+): DashboardScreen.PrimaryAction {
+    val enabledSources = sources.filter { it.enabled }
+    val eligibleSources =
+        enabledSources.filter {
+            it.status == SourceStatus.Ready || it.status == SourceStatus.BackgroundPermissionMissing
+        }
+    return when {
+        !pairingResolved -> DashboardScreen.PrimaryAction.CHECKING
+        !isPaired -> DashboardScreen.PrimaryAction.PAIR_DISPLAY
+        manualSyncRunning == true -> DashboardScreen.PrimaryAction.SYNCING
+        metadata == null || manualSyncRunning == null -> DashboardScreen.PrimaryAction.CHECKING
+        enabledSources.isEmpty() -> DashboardScreen.PrimaryAction.CHOOSE_DATA_SOURCES
+        eligibleSources.isEmpty() && enabledSources.any { it.status == null } -> DashboardScreen.PrimaryAction.CHECKING
+        eligibleSources.isEmpty() -> DashboardScreen.PrimaryAction.FINISH_SETUP
+        retryPending == null -> DashboardScreen.PrimaryAction.CHECKING
+        retryPending -> DashboardScreen.PrimaryAction.RETRY_PENDING
+        eligibleSources.any { it.lastError != null } -> DashboardScreen.PrimaryAction.RETRY_SYNC
+        metadata.values.none { it.lastSyncEpochMs != null } -> DashboardScreen.PrimaryAction.SEND_FIRST_SUMMARY
+        else -> DashboardScreen.PrimaryAction.SYNC_NOW
+    }
+}
+
 @OptIn(ExperimentalMaterial3Api::class)
 @CircuitInject(DashboardScreen::class, AppScope::class)
 @Composable
@@ -376,6 +481,9 @@ fun DashboardContent(
     val lifecycleOwner = LocalLifecycleOwner.current
     val haptic = LocalHapticFeedback.current
     val snackbarHostState = remember { SnackbarHostState() }
+    val listState = rememberLazyListState()
+    val sourceHeadingFocusRequester = remember { FocusRequester() }
+    val scope = rememberCoroutineScope()
     var acknowledgedEventId by rememberSaveable { mutableLongStateOf(-1L) }
     var activeDisplayFeedback by remember { mutableStateOf<DisplaySyncFeedback>(DisplaySyncFeedback.Idle) }
 
@@ -463,6 +571,7 @@ fun DashboardContent(
     ) { innerPadding ->
         val layoutDirection = LocalLayoutDirection.current
         LazyColumn(
+            state = listState,
             modifier =
                 Modifier
                     .fillMaxSize()
@@ -489,13 +598,23 @@ fun DashboardContent(
             item(key = "pairing_card") {
                 PairingStatusCard(
                     pairingState = state.pairingState,
-                    isSyncing = state.isSyncing,
+                    primaryAction = state.primaryAction,
                     displaySyncFeedback = activeDisplayFeedback,
                     syncIntervalMinutes = state.syncIntervalMinutes,
                     isBackgroundRestricted = state.isBackgroundRestricted,
                     onOpenPairing = { state.eventSink(DashboardScreen.Event.OpenPairing) },
                     onOpenSyncSettings = { state.eventSink(DashboardScreen.Event.OpenSyncSettings) },
-                    onSyncNow = { state.eventSink(DashboardScreen.Event.TriggerSyncNow) },
+                    onPrimaryAction = {
+                        if (state.primaryAction == DashboardScreen.PrimaryAction.CHOOSE_DATA_SOURCES) {
+                            scope.launch {
+                                val headerIndex = if (state.unpairedReason == null) 1 else 2
+                                listState.animateScrollToItem(headerIndex)
+                                sourceHeadingFocusRequester.requestFocus()
+                            }
+                        } else {
+                            state.eventSink(DashboardScreen.Event.RunPrimaryAction)
+                        }
+                    },
                     onFeedbackSettled = { eventId ->
                         val current = activeDisplayFeedback
                         if (
@@ -513,7 +632,12 @@ fun DashboardContent(
                     text = "Data Sources",
                     style = MaterialTheme.typography.titleMedium,
                     color = MaterialTheme.colorScheme.onBackground,
-                    modifier = Modifier.padding(top = 12.dp, bottom = 2.dp, start = 4.dp),
+                    modifier =
+                        Modifier
+                            .focusRequester(sourceHeadingFocusRequester)
+                            .focusable()
+                            .semantics { heading() }
+                            .padding(top = 12.dp, bottom = 2.dp, start = 4.dp),
                 )
             }
 
@@ -533,19 +657,20 @@ fun DashboardContent(
 @Composable
 private fun PairingStatusCard(
     pairingState: PairingState,
-    isSyncing: Boolean,
+    primaryAction: DashboardScreen.PrimaryAction,
     displaySyncFeedback: DisplaySyncFeedback,
     syncIntervalMinutes: Long,
     isBackgroundRestricted: Boolean,
     onOpenPairing: () -> Unit,
     onOpenSyncSettings: () -> Unit,
-    onSyncNow: () -> Unit,
+    onPrimaryAction: () -> Unit,
     onFeedbackSettled: (Long) -> Unit,
 ) {
     val extendedColors = TrmnlTheme.extendedColors
     val isPaired = pairingState is PairingState.Paired
+    val isCheckingPairing = !isPaired && primaryAction == DashboardScreen.PrimaryAction.CHECKING
     val syncRotationState: State<Float>? =
-        if (isSyncing) {
+        if (primaryAction == DashboardScreen.PrimaryAction.SYNCING) {
             val spinTransition = rememberInfiniteTransition(label = "syncButtonSpin")
             spinTransition.animateFloat(
                 initialValue = 0f,
@@ -572,13 +697,20 @@ private fun PairingStatusCard(
                 verticalArrangement = Arrangement.spacedBy(6.dp),
             ) {
                 TrmnlStatusPill(
-                    text = if (isPaired) "Connected" else "Not Paired",
+                    text =
+                        if (isPaired) {
+                            "Connected"
+                        } else if (isCheckingPairing) {
+                            "Checking…"
+                        } else {
+                            "Not Paired"
+                        },
                     colors = if (isPaired) extendedColors.success else extendedColors.info,
                 )
                 Text(
                     text =
                         when (pairingState) {
-                            is PairingState.Unpaired -> "Pair your TRMNL display"
+                            is PairingState.Unpaired -> if (isCheckingPairing) "TRMNL Display" else "Pair your TRMNL display"
                             is PairingState.Paired -> "TRMNL Display"
                         },
                     style = MaterialTheme.typography.titleLarge,
@@ -606,14 +738,17 @@ private fun PairingStatusCard(
 
         when (pairingState) {
             is PairingState.Unpaired -> {
-                Text(
-                    text = "Scan a single-use QR code from your TRMNL plugin settings to start syncing opt-in summaries.",
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
-                Spacer(modifier = Modifier.height(16.dp))
+                if (!isCheckingPairing) {
+                    Text(
+                        text = "Scan a single-use QR code from your TRMNL plugin settings to start syncing opt-in summaries.",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                    Spacer(modifier = Modifier.height(16.dp))
+                }
                 Button(
-                    onClick = onOpenPairing,
+                    onClick = onPrimaryAction,
+                    enabled = primaryAction.enabled,
                     shape = CircleShape,
                     modifier = Modifier.fillMaxWidth(),
                 ) {
@@ -623,33 +758,50 @@ private fun PairingStatusCard(
                         modifier = Modifier.size(18.dp),
                     )
                     Spacer(modifier = Modifier.width(8.dp))
-                    Text("Pair Display")
+                    Text(primaryAction.label)
                 }
             }
 
             is PairingState.Paired -> {
+                val guidance =
+                    when (primaryAction) {
+                        DashboardScreen.PrimaryAction.CHOOSE_DATA_SOURCES -> "Enable a data source to start syncing."
+                        DashboardScreen.PrimaryAction.FINISH_SETUP -> "Check access for an enabled data source to continue."
+                        DashboardScreen.PrimaryAction.RETRY_PENDING -> "Sync will retry automatically."
+                        else -> null
+                    }
+                guidance?.let {
+                    Text(
+                        text = it,
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                    Spacer(modifier = Modifier.height(12.dp))
+                }
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.spacedBy(10.dp),
                 ) {
                     Button(
-                        onClick = onSyncNow,
-                        enabled = !isSyncing,
+                        onClick = onPrimaryAction,
+                        enabled = primaryAction.enabled,
                         shape = CircleShape,
                         modifier = Modifier.weight(1f),
                     ) {
-                        Icon(
-                            painter = painterResource(UiR.drawable.ic_sync),
-                            contentDescription = null,
-                            modifier =
-                                Modifier
-                                    .size(18.dp)
-                                    .graphicsLayer {
-                                        rotationZ = syncRotationState?.value ?: 0f
-                                    },
-                        )
-                        Spacer(modifier = Modifier.width(8.dp))
-                        Text(if (isSyncing) "Syncing…" else "Sync Now")
+                        if (guidance == null && primaryAction != DashboardScreen.PrimaryAction.CHECKING) {
+                            Icon(
+                                painter = painterResource(UiR.drawable.ic_sync),
+                                contentDescription = null,
+                                modifier =
+                                    Modifier
+                                        .size(18.dp)
+                                        .graphicsLayer {
+                                            rotationZ = syncRotationState?.value ?: 0f
+                                        },
+                            )
+                            Spacer(modifier = Modifier.width(8.dp))
+                        }
+                        Text(primaryAction.label)
                     }
                     OutlinedButton(
                         onClick = onOpenPairing,
@@ -670,10 +822,10 @@ private fun PairingStatusCard(
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
                     val statusLine =
-                        if (isBackgroundRestricted) {
-                            "Syncs ${formatCadenceLabel(syncIntervalMinutes)} · Battery restricted"
-                        } else {
-                            "Syncs ${formatCadenceLabel(syncIntervalMinutes)}"
+                        when {
+                            guidance != null || primaryAction == DashboardScreen.PrimaryAction.CHECKING -> "Sync settings"
+                            isBackgroundRestricted -> "Syncs ${formatCadenceLabel(syncIntervalMinutes)} · Battery restricted"
+                            else -> "Syncs ${formatCadenceLabel(syncIntervalMinutes)}"
                         }
                     Text(
                         text = statusLine,
@@ -709,6 +861,7 @@ private fun SourceCard(
         }
     val (statusText, statusColors) =
         when (val s = source.status) {
+            null -> "Checking…" to extendedColors.info
             SourceStatus.Ready -> "Ready" to extendedColors.success
             SourceStatus.PermissionRequired -> "Permission needed" to extendedColors.warning
             SourceStatus.BackgroundPermissionMissing -> "Foreground only" to extendedColors.warning
@@ -740,6 +893,7 @@ private fun SourceCard(
             }
             Switch(
                 checked = source.enabled,
+                enabled = source.status != null || source.enabled,
                 onCheckedChange = onToggleEnabled,
             )
         }

@@ -49,7 +49,9 @@ class DashboardPresenterTest {
 
             presenter.test {
                 var state = awaitItem()
-                if (state.sources.first().status != SourceStatus.Ready) {
+                while (state.sources.first().status != SourceStatus.Ready ||
+                    state.primaryAction != DashboardScreen.PrimaryAction.PAIR_DISPLAY
+                ) {
                     state = awaitItem()
                 }
                 assertThat(state.pairingState).isInstanceOf(PairingState.Unpaired::class.java)
@@ -72,9 +74,7 @@ class DashboardPresenterTest {
                 updated.eventSink(DashboardScreen.Event.OpenSyncSettings)
                 assertThat(navigator.awaitNextScreen()).isEqualTo(SyncSettingsScreen)
 
-                updated.eventSink(DashboardScreen.Event.TriggerSyncNow)
-                awaitItem()
-                assertThat(scheduler.immediateSyncCount).isEqualTo(1)
+                assertThat(scheduler.immediateSyncCount).isEqualTo(0)
                 cancelAndIgnoreRemainingEvents()
             }
         }
@@ -97,7 +97,10 @@ class DashboardPresenterTest {
                 )
 
             presenter.test {
-                val state = awaitItem()
+                var state = awaitItem()
+                while (state.sources.first().status == null) {
+                    state = awaitItem()
+                }
                 assertThat(state.sources.first().status).isEqualTo(SourceStatus.PermissionRequired)
                 assertThat(state.sources.first().enabled).isFalse()
 
@@ -184,7 +187,7 @@ class DashboardPresenterTest {
             presenter.test {
                 var state = awaitItem()
                 while (state.pairingState !is PairingState.Paired ||
-                    state.sources.any { it.status == SourceStatus.PermissionRequired }
+                    state.sources.any { it.status == null }
                 ) {
                     state = awaitItem()
                 }
@@ -293,6 +296,110 @@ class DashboardPresenterTest {
             }
         }
 
+    @Test
+    fun `guides a paired user from source setup to first sync and keeps progress after clearing history`() =
+        runTest {
+            val navigator = FakeNavigator(DashboardScreen)
+            val credentials = PairingCredentials("dev-1", "token", "https://companion.trmnl.us/", 1_000L)
+            val credentialStore = FakeCredentialStore().apply { save(credentials) }
+            val syncPrefs = FakeSyncPreferencesRepository()
+            val scheduler = FakeSyncScheduler()
+            val health = FakeSyncSource(status = SourceStatus.BackgroundPermissionMissing)
+            val screenTime = FakeSyncSource(id = SyncSourceId.SCREEN_TIME, status = SourceStatus.PermissionRequired)
+            val presenter =
+                DashboardPresenter(
+                    navigator = navigator,
+                    credentialStore = credentialStore,
+                    syncPreferences = syncPrefs,
+                    syncScheduler = scheduler,
+                    batteryRestrictionChecker = FakeBatteryRestrictionChecker(),
+                    syncSources = setOf(health, screenTime),
+                )
+
+            presenter.test {
+                var state = awaitItem()
+                while (state.primaryAction != DashboardScreen.PrimaryAction.CHOOSE_DATA_SOURCES) {
+                    state = awaitItem()
+                }
+                assertThat(state.sources.none { it.enabled }).isTrue()
+                assertThat(scheduler.immediateSyncCount).isEqualTo(0)
+
+                syncPrefs.setSourceEnabled(SyncSourceId.SCREEN_TIME, true)
+                do {
+                    state = awaitItem()
+                } while (state.primaryAction != DashboardScreen.PrimaryAction.FINISH_SETUP)
+                state.eventSink(DashboardScreen.Event.RunPrimaryAction)
+                assertThat(navigator.awaitNextScreen()).isEqualTo(screenTime.settingsScreen)
+
+                syncPrefs.setSourceEnabled(SyncSourceId.HEALTH_CONNECT, true)
+                do {
+                    state = awaitItem()
+                } while (state.primaryAction != DashboardScreen.PrimaryAction.SEND_FIRST_SUMMARY)
+                state.eventSink(DashboardScreen.Event.RunPrimaryAction)
+                do {
+                    state = awaitItem()
+                } while (state.primaryAction != DashboardScreen.PrimaryAction.SYNCING)
+                assertThat(scheduler.immediateSyncCount).isEqualTo(1)
+
+                scheduler.retryActive.value = true
+                scheduler.running.value = false
+                do {
+                    state = awaitItem()
+                } while (state.primaryAction != DashboardScreen.PrimaryAction.RETRY_PENDING)
+
+                syncPrefs.recordSyncError(SyncSourceId.HEALTH_CONNECT, "Temporary failure")
+                scheduler.retryActive.value = false
+                do {
+                    state = awaitItem()
+                } while (state.primaryAction != DashboardScreen.PrimaryAction.RETRY_SYNC)
+
+                syncPrefs.recordSyncSuccess(SyncSourceId.HEALTH_CONNECT, 2_000L, "hash")
+                do {
+                    state = awaitItem()
+                } while (state.primaryAction != DashboardScreen.PrimaryAction.SYNC_NOW)
+                syncPrefs.clearSyncHistory()
+                expectNoEvents()
+
+                credentialStore.clear()
+                syncPrefs.resetPairingState()
+                do {
+                    state = awaitItem()
+                } while (state.primaryAction != DashboardScreen.PrimaryAction.PAIR_DISPLAY)
+                credentialStore.save(credentials.copy(deviceId = "dev-2"))
+                do {
+                    state = awaitItem()
+                } while (state.primaryAction != DashboardScreen.PrimaryAction.SEND_FIRST_SUMMARY)
+                cancelAndIgnoreRemainingEvents()
+            }
+        }
+
+    @Test
+    fun `first sync uses retained success from a disabled source`() {
+        val eligible =
+            DashboardScreen.SourceItem(
+                id = SyncSourceId.SCREEN_TIME,
+                displayName = "Screen Time",
+                description = "",
+                status = SourceStatus.Ready,
+                enabled = true,
+                lastSyncLabel = null,
+                lastError = null,
+                settingsScreen = SyncSettingsScreen,
+            )
+        val metadata = SourceSyncMetadata(SyncSourceId.HEALTH_CONNECT, enabled = false, lastSyncEpochMs = 2_000L)
+
+        assertThat(
+            dashboardPrimaryAction(
+                pairingResolved = true,
+                isPaired = true,
+                manualSyncRunning = false,
+                retryPending = false,
+                metadata = mapOf(metadata.sourceId to metadata),
+                sources = listOf(eligible),
+            ),
+        ).isEqualTo(DashboardScreen.PrimaryAction.SYNC_NOW)
+    }
+
     private class FakeCredentialStore : CredentialStore {
         private val flow = MutableStateFlow<PairingCredentials?>(null)
         override val credentials: Flow<PairingCredentials?> = flow
@@ -351,12 +458,18 @@ class DashboardPresenterTest {
             sourceId: SyncSourceId,
             epochMs: Long,
             contentHash: String,
-        ) = Unit
+        ) {
+            val previous = meta.value[sourceId] ?: SourceSyncMetadata(sourceId)
+            meta.value += sourceId to previous.copy(lastSyncEpochMs = epochMs, lastError = null)
+        }
 
         override suspend fun recordSyncError(
             sourceId: SyncSourceId,
             error: String,
-        ) = Unit
+        ) {
+            val previous = meta.value[sourceId] ?: SourceSyncMetadata(sourceId)
+            meta.value += sourceId to previous.copy(lastError = error)
+        }
 
         override suspend fun setUnpairedReason(reason: String?) {
             this.reason.value = reason
@@ -380,6 +493,7 @@ class DashboardPresenterTest {
             history.value = emptyList()
             manualSummary.value = null
             manualResult.value = null
+            meta.value = meta.value.mapValues { (id, data) -> SourceSyncMetadata(id, enabled = data.enabled) }
         }
 
         override suspend fun setStaleSyncAlertsEnabled(enabled: Boolean) {
@@ -410,7 +524,12 @@ class DashboardPresenterTest {
     private class FakeSyncScheduler : SyncScheduler {
         var immediateSyncCount = 0
 
-        override fun observeManualSyncRunning(): Flow<Boolean> = MutableStateFlow(false)
+        val running = MutableStateFlow(false)
+        val retryActive = MutableStateFlow(false)
+
+        override fun observeManualSyncRunning(): Flow<Boolean> = running
+
+        override fun observeDelayedRetryActive(): Flow<Boolean> = retryActive
 
         override fun schedulePeriodicSync(
             intervalMinutes: Long,
@@ -419,6 +538,7 @@ class DashboardPresenterTest {
 
         override fun triggerImmediateSync() {
             immediateSyncCount++
+            running.value = true
         }
 
         override fun scheduleDelayedRetry(
