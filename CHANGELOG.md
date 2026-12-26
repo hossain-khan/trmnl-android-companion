@@ -7,15 +7,17 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.7.0] - 2026-12-26
+
 ### Added
-- The Dashboard confirms a new pairing with a short phone-to-display animation and an immediate next step.
-- Animated e-paper sync feedback on the Dashboard miniature TRMNL display (R01): rotating sync icon while sending, narrow 1-bit dithered ink sweep + confirmation check + light haptic on gateway acceptance, check-only confirmation when up to date, and typed pairing-scoped manual sync results.
+- Animated e-paper sync feedback on the Dashboard miniature TRMNL display (R01): rotating sync icon while sending, narrow 1-bit Bayer dithered ink sweep + confirmation check + light haptic on plugin sync, check-only confirmation when up to date, and typed pairing-scoped manual sync results (#59).
+- New-pairing confirmation on the Dashboard (R02): short phone-to-display dotted path animation, confirmation check, `"You're connected!"` header transition, and immediate access to the next guided action (#61).
 
 ### Changed
-- The device management screen keeps replacement pairing controls behind **Pair another device**.
-- The Dashboard now guides paired users through choosing data sources, resolving access, and sending their first summary.
-- Responsive Dashboard source cards (R04): retain valid status across refreshes without flashing back to checking, transition status pill text and semantic colors together, crossfade last-synced timestamps, animate error visibility without shifting the toggle, and add a subtle one-shot icon confirmation when enabling a source.
-- Upgraded local payload inspection to **What gets shared** (R06) on Health Connect and Screen Time settings with a **Preview on this phone** action, structured metric ledger, local verification mark, neutral byte budget meter, collapsible **View exact JSON** with smooth chevron motion, and one-shot copy confirmation.
+- Guided Dashboard primary actions (R03): leads paired users through choosing data sources, resolving access, and sending their first summary before returning to **Sync Now** (#60).
+- Device management keeps replacement pairing controls collapsed behind **Pair another device** while keeping **Disconnect Device** accessible (#61).
+- Responsive Dashboard source cards (R04): retain valid status across refreshes without flashing back to checking, transition status pill text and semantic colors together, crossfade last-synced timestamps, animate error visibility without shifting the toggle, and add a subtle one-shot icon confirmation when enabling a source (#62).
+- Upgraded local payload inspection to **What gets shared** (R06) on Health Connect and Screen Time settings with a **Preview on this phone** action, animated reveal, structured metric ledger, local verification mark, neutral byte budget meter, collapsible **View exact JSON** with smooth chevron motion, and one-shot copy confirmation (#63).
 
 ## [0.6.0] - 2026-12-25
 
@@ -108,7 +110,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **Payload Deduplication**: Skips redundant uploads when daily summaries have not changed and surfaces clear `"Up to date - no new changes"` feedback.
 - **R8 Release Hardening & Signing**: Minified release builds, cryptographic signature verification in CI, and automated GitHub Release APK/AAB publishing (`trmnl-companion-v<version>`).
 
-[Unreleased]: https://github.com/hossain-khan/trmnl-android-companion/compare/0.6.0...HEAD
+[Unreleased]: https://github.com/hossain-khan/trmnl-android-companion/compare/0.7.0...HEAD
+[0.7.0]: https://github.com/hossain-khan/trmnl-android-companion/compare/0.6.0...0.7.0
 [0.6.0]: https://github.com/hossain-khan/trmnl-android-companion/compare/0.5.1...0.6.0
 [0.5.1]: https://github.com/hossain-khan/trmnl-android-companion/compare/0.5.0...0.5.1
 [0.5.0]: https://github.com/hossain-khan/trmnl-android-companion/compare/0.4.0...0.5.0
