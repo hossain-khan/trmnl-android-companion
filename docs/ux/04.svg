@@ -1,0 +1,18 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 560 216" width="560" height="216" role="img" aria-labelledby="title">
+<title id="title">Source status changes</title>
+<g font-family="Arial, sans-serif"><rect x="1" y="1" width="558" height="214" rx="16" fill="#fffdf8" stroke="#d9d4cb"/>
+<rect x="28" y="24" width="48" height="48" rx="24" fill="#e8cbc0" stroke="none"/>
+<path d="M52 60C24 43 48 31 52 43C58 31 80 43 52 60Z" fill="none" stroke="#292623" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+<text x="94" y="46" font-size="18" font-weight="700" fill="#292623" text-anchor="start">Health Connect</text>
+<text x="94" y="69" font-size="14" font-weight="500" fill="#645f58" text-anchor="start">Last sent at 10:44</text>
+<rect x="420" y="32" width="110" height="30" rx="15" fill="#dcebd5" stroke="none"/>
+<text x="475.0" y="52" font-size="14" font-weight="600" fill="#315e35" text-anchor="middle">Ready</text>
+<rect x="28" y="106" width="502" height="1" rx="12" fill="#d9d4cb" stroke="none"/>
+<rect x="28" y="137" width="48" height="48" rx="24" fill="#ded7ea" stroke="none"/>
+<rect x="38" y="147" width="28" height="28" rx="14" fill="none" stroke="#292623"/>
+<path d="M52 152v10l7 3" fill="none" stroke="#292623" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+<text x="94" y="157" font-size="18" font-weight="700" fill="#292623" text-anchor="start">Screen Time</text>
+<text x="94" y="181" font-size="14" font-weight="500" fill="#645f58" text-anchor="start">Open settings to allow access</text>
+<rect x="420" y="146" width="110" height="30" rx="15" fill="#f8ebcd" stroke="none"/>
+<text x="475.0" y="166" font-size="14" font-weight="600" fill="#62491e" text-anchor="middle">Set up</text>
+</g></svg>

@@ -1,0 +1,17 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 560 216" width="560" height="216" role="img" aria-labelledby="title">
+<title id="title">Local summary preview with sample values</title>
+<g font-family="Arial, sans-serif"><rect x="1" y="1" width="558" height="214" rx="16" fill="#fffdf8" stroke="#d9d4cb"/>
+<text x="28" y="40" font-size="20" font-weight="700" fill="#292623" text-anchor="start">What gets shared</text>
+<rect x="359" y="21" width="24" height="24" rx="12" fill="#dcebd5" stroke="none"/>
+<path d="M366 33l4 4 7 -8" fill="none" stroke="#315e35" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/>
+<text x="392" y="39" font-size="16" font-weight="500" fill="#315e35" text-anchor="start">Verified locally</text>
+<rect x="28" y="60" width="504" height="60" rx="12" fill="#efeee5" stroke="none"/>
+<text x="155" y="97" font-size="22" font-weight="600" fill="#292623" text-anchor="middle">103 steps</text>
+<text x="403" y="97" font-size="22" font-weight="600" fill="#292623" text-anchor="middle">6 kcal</text>
+<rect x="279" y="73" width="1" height="34" rx="12" fill="#d9d4cb" stroke="none"/>
+<rect x="28" y="143" width="504" height="6" rx="12" fill="#d9d4cb" stroke="none"/>
+<rect x="28" y="143" width="26" height="6" rx="12" fill="#b43c25" stroke="none"/>
+<text x="28" y="183" font-size="16" font-weight="500" fill="#645f58" text-anchor="start">209 B of 4,096 B</text>
+<text x="375" y="183" font-size="15" font-weight="700" fill="#b43c25" text-anchor="start">View exact JSON</text>
+<path d="M518 175l6 6 6 -6" fill="none" stroke="#b43c25" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+</g></svg>

@@ -1,0 +1,23 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 560 216" width="560" height="216" role="img" aria-labelledby="title">
+<title id="title">Activity timeline and empty state</title>
+<g font-family="Arial, sans-serif"><rect x="1" y="1" width="558" height="214" rx="16" fill="#fffdf8" stroke="#d9d4cb"/>
+<rect x="70" y="38" width="118" height="81" rx="7" fill="#292623" stroke="none"/>
+<rect x="74" y="42" width="110" height="70" rx="4" fill="#f7f6ee" stroke="none"/>
+<rect x="83" y="51" width="42" height="4" rx="12" fill="#292623" stroke="none"/>
+<rect x="83" y="60" width="61" height="3" rx="12" fill="#d9d4cb" stroke="none"/>
+<rect x="167" y="50" width="7" height="7" rx="12" fill="#b43c25" stroke="none"/>
+<text x="128" y="93" font-size="21" font-weight="600" fill="#292623" text-anchor="middle">z Z</text>
+<text x="129" y="151" font-size="18" font-weight="600" fill="#292623" text-anchor="middle">All quiet for now</text>
+<text x="129" y="175" font-size="14" font-weight="400" fill="#645f58" text-anchor="middle">Syncs will appear here.</text>
+<rect x="256" y="25" width="1" height="166" rx="12" fill="#d9d4cb" stroke="none"/>
+<rect x="293" y="50" width="2" height="115" rx="12" fill="#d9d4cb" stroke="none"/>
+<rect x="288" y="44" width="12" height="12" rx="12" fill="#315e35" stroke="none"/>
+<text x="318" y="55" font-size="16" font-weight="600" fill="#292623" text-anchor="start">Screen Time</text>
+<text x="318" y="75" font-size="14" font-weight="500" fill="#645f58" text-anchor="start">10:44  /  Sent</text>
+<rect x="288" y="100" width="12" height="12" rx="12" fill="#645f58" stroke="none"/>
+<text x="318" y="111" font-size="16" font-weight="600" fill="#292623" text-anchor="start">Health Connect</text>
+<text x="318" y="131" font-size="14" font-weight="500" fill="#645f58" text-anchor="start">10:44  /  Unchanged</text>
+<rect x="288" y="156" width="12" height="12" rx="12" fill="#b43c25" stroke="none"/>
+<text x="318" y="167" font-size="16" font-weight="600" fill="#292623" text-anchor="start">Screen Time</text>
+<text x="318" y="187" font-size="14" font-weight="500" fill="#645f58" text-anchor="start">09:44  /  Retry scheduled</text>
+</g></svg>
