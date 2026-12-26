@@ -609,7 +609,11 @@ fun DashboardContent(
                             scope.launch {
                                 val headerIndex = if (state.unpairedReason == null) 1 else 2
                                 listState.animateScrollToItem(headerIndex)
-                                sourceHeadingFocusRequester.requestFocus()
+                                try {
+                                    sourceHeadingFocusRequester.requestFocus()
+                                } catch (_: IllegalStateException) {
+                                    // The lazy list can detach the heading before focus is requested.
+                                }
                             }
                         } else {
                             state.eventSink(DashboardScreen.Event.RunPrimaryAction)
@@ -752,12 +756,14 @@ private fun PairingStatusCard(
                     shape = CircleShape,
                     modifier = Modifier.fillMaxWidth(),
                 ) {
-                    Icon(
-                        painter = painterResource(UiR.drawable.ic_qr_code),
-                        contentDescription = null,
-                        modifier = Modifier.size(18.dp),
-                    )
-                    Spacer(modifier = Modifier.width(8.dp))
+                    if (!isCheckingPairing) {
+                        Icon(
+                            painter = painterResource(UiR.drawable.ic_qr_code),
+                            contentDescription = null,
+                            modifier = Modifier.size(18.dp),
+                        )
+                        Spacer(modifier = Modifier.width(8.dp))
+                    }
                     Text(primaryAction.label)
                 }
             }
