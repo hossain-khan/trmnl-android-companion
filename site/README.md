@@ -146,9 +146,7 @@ After capturing:
 
 ---
 
-## Enabling GitHub Pages (One-Time Repo Setup)
+## Deployment (Cloudflare Workers Static Assets & GitHub Pages)
 
-Once merged to `main`:
-1. Open **Repository Settings -> Pages**.
-2. Under **Build and deployment -> Source**, select **GitHub Actions**.
-3. The **Deploy 3D Showcase to GitHub Pages** workflow will publish automatically to `https://hossain-khan.github.io/trmnl-android-companion/`.
+- **Primary live URL (Cloudflare Workers Static Assets):** `https://demo.companion.trmnl.us/` (built with `python3 scripts/site/stage_site.py --out _site` and deployed via `npx wrangler deploy --assets=_site --compatibility-date=2026-01-01 --name=trmnl-android-companion`).
+- **GitHub Pages mirror:** `.github/workflows/pages.yml` also deploys `_site/` automatically to `https://hossain-khan.github.io/trmnl-android-companion/`.
