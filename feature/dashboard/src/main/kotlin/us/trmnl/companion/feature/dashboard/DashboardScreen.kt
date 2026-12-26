@@ -41,13 +41,16 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.State
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -290,7 +293,17 @@ class DashboardPresenter(
 
                 DashboardScreen.Event.DismissSyncMessage -> {
                     toggleFeedbackMessage = null
-                    scope.launch { syncPreferences.setLastManualSyncSummary(null) }
+                    scope.launch {
+                        syncPreferences.setLastManualSyncSummary(null)
+                        val currentKind = lastManualResult?.kind
+                        if (
+                            currentKind != null &&
+                            currentKind != ManualSyncResultKind.SENT &&
+                            currentKind != ManualSyncResultKind.UP_TO_DATE
+                        ) {
+                            syncPreferences.setLastManualSyncResult(null)
+                        }
+                    }
                 }
 
                 is DashboardScreen.Event.AcknowledgeSyncFeedback -> {
@@ -365,13 +378,41 @@ fun DashboardContent(
     val lifecycleOwner = LocalLifecycleOwner.current
     val haptic = LocalHapticFeedback.current
     val snackbarHostState = remember { SnackbarHostState() }
+    var acknowledgedEventId by rememberSaveable { mutableLongStateOf(-1L) }
+    var activeDisplayFeedback by remember { mutableStateOf<DisplaySyncFeedback>(DisplaySyncFeedback.Idle) }
 
+    // Acknowledge fresh one-shot outcomes immediately so rotating or navigating away mid-animation
+    // cannot replay the sweep or duplicate haptic feedback, while allowing the local animation
+    // to finish cleanly on the current screen.
     LaunchedEffect(state.displaySyncFeedback) {
-        if (
-            state.displaySyncFeedback is DisplaySyncFeedback.Sent ||
-            state.displaySyncFeedback is DisplaySyncFeedback.UpToDate
-        ) {
-            haptic.performHapticFeedback(HapticFeedbackType.Confirm)
+        when (val feedback = state.displaySyncFeedback) {
+            DisplaySyncFeedback.Syncing -> {
+                activeDisplayFeedback = DisplaySyncFeedback.Syncing
+            }
+
+            is DisplaySyncFeedback.Sent -> {
+                if (feedback.eventId != acknowledgedEventId) {
+                    acknowledgedEventId = feedback.eventId
+                    activeDisplayFeedback = feedback
+                    haptic.performHapticFeedback(HapticFeedbackType.Confirm)
+                    state.eventSink(DashboardScreen.Event.AcknowledgeSyncFeedback(feedback.eventId))
+                }
+            }
+
+            is DisplaySyncFeedback.UpToDate -> {
+                if (feedback.eventId != acknowledgedEventId) {
+                    acknowledgedEventId = feedback.eventId
+                    activeDisplayFeedback = feedback
+                    haptic.performHapticFeedback(HapticFeedbackType.Confirm)
+                    state.eventSink(DashboardScreen.Event.AcknowledgeSyncFeedback(feedback.eventId))
+                }
+            }
+
+            DisplaySyncFeedback.Idle -> {
+                if (activeDisplayFeedback is DisplaySyncFeedback.Syncing) {
+                    activeDisplayFeedback = DisplaySyncFeedback.Idle
+                }
+            }
         }
     }
 
@@ -451,14 +492,20 @@ fun DashboardContent(
                 PairingStatusCard(
                     pairingState = state.pairingState,
                     isSyncing = state.isSyncing,
-                    displaySyncFeedback = state.displaySyncFeedback,
+                    displaySyncFeedback = activeDisplayFeedback,
                     syncIntervalMinutes = state.syncIntervalMinutes,
                     isBackgroundRestricted = state.isBackgroundRestricted,
                     onOpenPairing = { state.eventSink(DashboardScreen.Event.OpenPairing) },
                     onOpenSyncSettings = { state.eventSink(DashboardScreen.Event.OpenSyncSettings) },
                     onSyncNow = { state.eventSink(DashboardScreen.Event.TriggerSyncNow) },
                     onFeedbackSettled = { eventId ->
-                        state.eventSink(DashboardScreen.Event.AcknowledgeSyncFeedback(eventId))
+                        val current = activeDisplayFeedback
+                        if (
+                            (current is DisplaySyncFeedback.Sent && current.eventId == eventId) ||
+                            (current is DisplaySyncFeedback.UpToDate && current.eventId == eventId)
+                        ) {
+                            activeDisplayFeedback = DisplaySyncFeedback.Idle
+                        }
                     },
                 )
             }
@@ -499,18 +546,22 @@ private fun PairingStatusCard(
 ) {
     val extendedColors = TrmnlTheme.extendedColors
     val isPaired = pairingState is PairingState.Paired
-    val spinTransition = rememberInfiniteTransition(label = "syncButtonSpin")
-    val syncRotation =
-        spinTransition.animateFloat(
-            initialValue = 0f,
-            targetValue = 360f,
-            animationSpec =
-                infiniteRepeatable(
-                    animation = tween(durationMillis = 950, easing = LinearEasing),
-                    repeatMode = RepeatMode.Restart,
-                ),
-            label = "syncIconRotation",
-        )
+    val syncRotationState: State<Float>? =
+        if (isSyncing) {
+            val spinTransition = rememberInfiniteTransition(label = "syncButtonSpin")
+            spinTransition.animateFloat(
+                initialValue = 0f,
+                targetValue = 360f,
+                animationSpec =
+                    infiniteRepeatable(
+                        animation = tween(durationMillis = 950, easing = LinearEasing),
+                        repeatMode = RepeatMode.Restart,
+                    ),
+                label = "syncIconRotation",
+            )
+        } else {
+            null
+        }
 
     TrmnlPaperCard {
         Row(
@@ -596,7 +647,7 @@ private fun PairingStatusCard(
                                 Modifier
                                     .size(18.dp)
                                     .graphicsLayer {
-                                        rotationZ = if (isSyncing) syncRotation.value else 0f
+                                        rotationZ = syncRotationState?.value ?: 0f
                                     },
                         )
                         Spacer(modifier = Modifier.width(8.dp))

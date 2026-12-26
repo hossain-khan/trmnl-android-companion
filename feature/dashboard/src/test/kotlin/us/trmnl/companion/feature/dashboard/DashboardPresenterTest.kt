@@ -269,7 +269,7 @@ class DashboardPresenterTest {
                         message = "Sent to gateway",
                     ),
                 )
-                // Failure result never triggers success animation
+                // Failure result never triggers success animation and clears cleanly on dismiss
                 syncPrefs.setLastManualSyncResult(
                     ManualSyncResult(
                         eventId = 12L,
@@ -281,6 +281,9 @@ class DashboardPresenterTest {
                 val failedState = awaitItem()
                 assertThat(failedState.displaySyncFeedback).isEqualTo(DisplaySyncFeedback.Idle)
                 assertThat(failedState.syncMessage).contains("error")
+                failedState.eventSink(DashboardScreen.Event.DismissSyncMessage)
+                val dismissedFailedState = awaitItem()
+                assertThat(dismissedFailedState.syncMessage).isNull()
                 cancelAndIgnoreRemainingEvents()
             }
         }

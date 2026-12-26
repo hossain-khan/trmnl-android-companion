@@ -42,6 +42,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.State
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -296,18 +297,22 @@ fun TrmnlDisplayIllustration(
 
     val sweepProgress = remember { Animatable(-1f) }
     val checkAlpha = remember { Animatable(0f) }
-    val syncTransition = rememberInfiniteTransition(label = "miniDisplaySyncing")
-    val syncPhase =
-        syncTransition.animateFloat(
-            initialValue = 0f,
-            targetValue = 1f,
-            animationSpec =
-                infiniteRepeatable(
-                    animation = tween(durationMillis = 900, easing = LinearEasing),
-                    repeatMode = RepeatMode.Restart,
-                ),
-            label = "syncPixelPhase",
-        )
+    val syncPhaseState: State<Float>? =
+        if (syncFeedback is DisplaySyncFeedback.Syncing) {
+            val syncTransition = rememberInfiniteTransition(label = "miniDisplaySyncing")
+            syncTransition.animateFloat(
+                initialValue = 0f,
+                targetValue = 1f,
+                animationSpec =
+                    infiniteRepeatable(
+                        animation = tween(durationMillis = 900, easing = LinearEasing),
+                        repeatMode = RepeatMode.Restart,
+                    ),
+                label = "syncPixelPhase",
+            )
+        } else {
+            null
+        }
 
     LaunchedEffect(syncFeedback) {
         when (syncFeedback) {
@@ -425,8 +430,8 @@ fun TrmnlDisplayIllustration(
         }
 
         // Subtle traveling pixel dots inside the top margin while a manual sync is in flight
-        if (syncFeedback is DisplaySyncFeedback.Syncing) {
-            val phase = syncPhase.value
+        val phase = syncPhaseState?.value
+        if (phase != null) {
             val dotPx = 2.2.dp.toPx()
             val travelStart = contentLeft + contentW * 0.36f
             val travelSpan = contentW * 0.44f
