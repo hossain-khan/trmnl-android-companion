@@ -1,5 +1,6 @@
 package us.trmnl.companion.core.model
 
+import kotlinx.serialization.Required
 import kotlinx.serialization.Serializable
 
 /**
@@ -138,7 +139,6 @@ data class SyncLogEntry(
     val outcome: SyncLogOutcome,
     val byteSize: Int? = null,
     val isManual: Boolean = false,
-    val message: String? = null,
-    val eventId: Long? = null,
+    @Required val eventId: Long = 0L,
     val reason: SyncLogReason? = null,
 )

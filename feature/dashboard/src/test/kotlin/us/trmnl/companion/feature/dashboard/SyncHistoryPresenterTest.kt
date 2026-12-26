@@ -11,6 +11,7 @@ import us.trmnl.companion.core.model.ManualSyncResult
 import us.trmnl.companion.core.model.SourceSyncMetadata
 import us.trmnl.companion.core.model.SyncLogEntry
 import us.trmnl.companion.core.model.SyncLogOutcome
+import us.trmnl.companion.core.model.SyncLogReason
 import us.trmnl.companion.core.model.SyncSourceId
 import us.trmnl.companion.core.sync.SyncPreferencesRepository
 import us.trmnl.companion.core.sync.SyncScheduler
@@ -20,6 +21,7 @@ class SyncHistoryPresenterTest {
         listOf(
             SyncLogEntry(
                 timestampEpochMs = 4_000L,
+                eventId = 4L,
                 sourceId = SyncSourceId.SCREEN_TIME,
                 outcome = SyncLogOutcome.SENT,
                 byteSize = 449,
@@ -27,26 +29,28 @@ class SyncHistoryPresenterTest {
             ),
             SyncLogEntry(
                 timestampEpochMs = 3_000L,
+                eventId = 3L,
                 sourceId = SyncSourceId.HEALTH_CONNECT,
                 outcome = SyncLogOutcome.FAILED,
                 byteSize = 213,
                 isManual = false,
-                message = "Rate limited",
+                reason = SyncLogReason.RATE_LIMITED,
             ),
             SyncLogEntry(
                 timestampEpochMs = 2_000L,
+                eventId = 2L,
                 sourceId = SyncSourceId.HEALTH_CONNECT,
                 outcome = SyncLogOutcome.UNCHANGED,
                 byteSize = 213,
                 isManual = false,
-                message = "No new changes",
             ),
             SyncLogEntry(
                 timestampEpochMs = 1_000L,
+                eventId = 1L,
                 sourceId = SyncSourceId.SCREEN_TIME,
                 outcome = SyncLogOutcome.SKIPPED,
                 isManual = false,
-                message = "Permission required",
+                reason = SyncLogReason.PERMISSION_REQUIRED,
             ),
         )
 

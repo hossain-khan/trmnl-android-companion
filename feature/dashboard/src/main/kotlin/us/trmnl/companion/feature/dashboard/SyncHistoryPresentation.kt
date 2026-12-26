@@ -11,7 +11,7 @@ import java.time.ZoneId
 
 @Immutable
 data class SyncHistoryItem(
-    val key: String,
+    val key: Long,
     val timestampEpochMs: Long,
     val sourceId: SyncSourceId,
     val outcome: SyncLogOutcome,
@@ -27,60 +27,23 @@ data class SyncHistoryItem(
             }
 }
 
-internal fun List<SyncLogEntry>.toSyncHistoryItems(): List<SyncHistoryItem> {
-    val legacyOccurrences = mutableMapOf<String, Int>()
-    // Count legacy duplicates from the oldest entry, before filtering. New inserts do not rekey them.
-    return asReversed()
-        .map { entry ->
-            val reason = entry.reason ?: entry.knownLegacyReason()
-            val key =
-                entry.eventId?.let { "event:$it" } ?: run {
-                    val identity =
-                        "legacy:${entry.timestampEpochMs}:${entry.sourceId.name}:${entry.outcome.name}:" +
-                            "${entry.byteSize}:${entry.isManual}:$reason"
-                    val occurrence = legacyOccurrences.getOrDefault(identity, 0)
-                    legacyOccurrences[identity] = occurrence + 1
-                    "$identity:$occurrence"
-                }
-            SyncHistoryItem(
-                key = key,
-                timestampEpochMs = entry.timestampEpochMs,
-                sourceId = entry.sourceId,
-                outcome = entry.outcome,
-                byteSize = entry.byteSize,
-                isManual = entry.isManual,
-                explanation = entry.explanation(reason),
-            )
-        }.asReversed()
-}
+internal fun List<SyncLogEntry>.toSyncHistoryItems(): List<SyncHistoryItem> =
+    map { entry ->
+        SyncHistoryItem(
+            key = entry.eventId,
+            timestampEpochMs = entry.timestampEpochMs,
+            sourceId = entry.sourceId,
+            outcome = entry.outcome,
+            byteSize = entry.byteSize,
+            isManual = entry.isManual,
+            explanation = entry.explanation(),
+        )
+    }
 
 internal fun List<SyncHistoryItem>.groupByLocalDay(zone: ZoneId): Map<LocalDate, List<SyncHistoryItem>> =
     sortedByDescending { it.timestampEpochMs }.groupBy { Instant.ofEpochMilli(it.timestampEpochMs).atZone(zone).toLocalDate() }
 
-private fun SyncLogEntry.knownLegacyReason(): SyncLogReason? =
-    when (message) {
-        "Permission required", "Permission denied" -> {
-            SyncLogReason.PERMISSION_REQUIRED
-        }
-
-        "Foreground only" -> {
-            SyncLogReason.FOREGROUND_ONLY
-        }
-
-        "Health Connect not supported", "Install or update Health Connect", "Health Connect is unavailable" -> {
-            SyncLogReason.SOURCE_UNAVAILABLE
-        }
-
-        "Rate limited" -> {
-            SyncLogReason.RATE_LIMITED
-        }
-
-        else -> {
-            null
-        }
-    }
-
-private fun SyncLogEntry.explanation(reason: SyncLogReason?): String? =
+private fun SyncLogEntry.explanation(): String? =
     when (outcome) {
         SyncLogOutcome.SENT, SyncLogOutcome.UNCHANGED -> {
             null
