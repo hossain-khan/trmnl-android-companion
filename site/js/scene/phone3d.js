@@ -30,7 +30,8 @@ function createRoundedRectShape(w, h, r) {
 function createRoundedAlphaMask() {
   const w = 512;
   const h = 1024;
-  const r = 64;
+  // Concentric with the outer rail corner radius (0.155) minus bezel inset (~0.045) -> ~0.11 world units
+  const r = 50;
   const canvas = document.createElement("canvas");
   canvas.width = w;
   canvas.height = h;
@@ -320,18 +321,18 @@ export class Phone3D {
     this.screenMesh.name = "phone-screen";
     this.screenGroup.add(this.screenMesh);
 
-    // Subtle specular Gorilla Glass overlay
+    // Subtle specular Gorilla Glass overlay matching the rounded front glass silhouette (no sharp rectangle corners!)
     const glassMat = new THREE.MeshPhysicalMaterial({
       color: 0xffffff,
       roughness: 0.08,
       metalness: 0.0,
       transparent: true,
-      opacity: 0.055,
+      opacity: 0.045,
       clearcoat: 1.0,
       clearcoatRoughness: 0.08,
       depthWrite: false,
     });
-    const glassMesh = new THREE.Mesh(screenGeo, glassMat);
+    const glassMesh = new THREE.Mesh(frontBezelGeo, glassMat);
     glassMesh.position.z = 0.002;
     this.screenGroup.add(glassMesh);
 
