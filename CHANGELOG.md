@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+- Health Connect and Screen Time explain how granting access affects sync and confirm new grants on return. Partial Health Connect access remains valid, and local previews are easier to find.
+- Screen Time disclosures now explain that summaries include notification counts without notification text.
+
 ## [0.7.0] - 2026-12-26
 
 ### Added

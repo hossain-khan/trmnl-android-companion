@@ -162,8 +162,9 @@ fun PrivacyPolicyContent(
                 title = "Screen Time / Usage Access",
                 body =
                     "When enabled, Usage Access is used strictly to compute daily total screen time, " +
-                        "device unlock counts, and high-level app category totals (< 2 KB). " +
-                        "Notification text, window contents, and raw app histories are never collected or uploaded.",
+                        "device unlock counts, notification counts, recent daily trends, and high-level app category totals (< 2 KB). " +
+                        "The summary can also include the first unlock and last active times of the day. " +
+                        "Notification counts contain totals only. Raw usage events stay on your phone.",
             )
 
             DisclosureCard(
