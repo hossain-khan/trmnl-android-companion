@@ -357,6 +357,7 @@ class PairingPresenter(
                 }
 
                 PairingScreen.Event.OpenSyncSettings -> {
+                    navigator.pop()
                     navigator.goTo(syncSettingsRouteProvider.create())
                 }
 

@@ -355,6 +355,7 @@ class PairingPresenterTest {
                     paired = awaitItem()
                 }
                 paired.eventSink(PairingScreen.Event.OpenSyncSettings)
+                navigator.awaitPop()
                 assertThat(navigator.awaitNextScreen()).isEqualTo(FakeSyncSettingsScreen)
                 cancelAndIgnoreRemainingEvents()
             }
