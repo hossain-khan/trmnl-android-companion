@@ -7,12 +7,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.6.0] - 2026-12-25
+
 ### Added
-- Added the **About** screen info icon to the Privacy & Disclosures top app bar (matching Sync Settings).
-- Added a dedicated **Sync Activity** screen (`SyncHistoryScreen`) storing up to 100 on-device sync events with source and status filter chips and a one-tap Clear action (#55).
+- Added the **About** screen info icon to the Privacy & Disclosures top app bar (matching Sync Settings) (#54).
+- Added a dedicated **Sync Activity** screen (`SyncHistoryScreen`) storing up to 100 on-device sync events with source and status filter chips and a one-tap Clear action (#55, #56).
 
 ### Changed
-- Capped inline **Recent Activity** in Sync Settings to the 10 most recent events with a **View All Activity** button, aligned **Stale Sync Alerts** title casing, and respected the device's 12h/24h time format (#55).
+- Capped inline **Recent Activity** in Sync Settings to the 10 most recent events with a **View All Activity** button, aligned **Stale Sync Alerts** title casing, and respected the device's 12h/24h time format (#55, #56).
 
 ## [0.5.1] - 2026-12-25
 
@@ -96,7 +98,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **Payload Deduplication**: Skips redundant uploads when daily summaries have not changed and surfaces clear `"Up to date - no new changes"` feedback.
 - **R8 Release Hardening & Signing**: Minified release builds, cryptographic signature verification in CI, and automated GitHub Release APK/AAB publishing (`trmnl-companion-v<version>`).
 
-[Unreleased]: https://github.com/hossain-khan/trmnl-android-companion/compare/0.5.1...HEAD
+[Unreleased]: https://github.com/hossain-khan/trmnl-android-companion/compare/0.6.0...HEAD
+[0.6.0]: https://github.com/hossain-khan/trmnl-android-companion/compare/0.5.1...0.6.0
 [0.5.1]: https://github.com/hossain-khan/trmnl-android-companion/compare/0.5.0...0.5.1
 [0.5.0]: https://github.com/hossain-khan/trmnl-android-companion/compare/0.4.0...0.5.0
 [0.4.0]: https://github.com/hossain-khan/trmnl-android-companion/compare/0.3.0...0.4.0
