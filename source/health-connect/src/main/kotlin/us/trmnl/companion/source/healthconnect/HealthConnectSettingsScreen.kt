@@ -124,7 +124,7 @@ class HealthConnectSettingsPresenter(
     override fun present(): HealthConnectSettingsScreen.State {
         val availability = remember { reader.getAvailability() }
         var refreshTrigger by remember { mutableIntStateOf(0) }
-        var hadForegroundPermission by remember { mutableStateOf<Boolean?>(null) }
+        var previousForegroundPermissions by remember { mutableStateOf<Set<String>?>(null) }
         var snapshot by remember {
             mutableStateOf(HealthPermissionsSnapshot(emptySet(), supportsBackgroundRead = false))
         }
@@ -134,16 +134,19 @@ class HealthConnectSettingsPresenter(
 
         LaunchedEffect(refreshTrigger) {
             val latest = reader.getPermissionsSnapshot()
-            val nowHasForeground =
-                latest.grantedPermissions.any { it in HealthConnectPermissions.FOREGROUND_PERMISSIONS }
-            if (hadForegroundPermission == false && nowHasForeground) {
+            val latestForeground =
+                latest.grantedPermissions.filterTo(mutableSetOf()) {
+                    it in HealthConnectPermissions.FOREGROUND_PERMISSIONS
+                }
+            val prevForeground = previousForegroundPermissions
+            if (prevForeground != null && prevForeground.isEmpty() && latestForeground.isNotEmpty()) {
                 syncPreferences.setSourceEnabled(SyncSourceId.HEALTH_CONNECT, true)
             }
-            if (!nowHasForeground) {
+            if (latestForeground.isEmpty() || (prevForeground != null && (prevForeground - latestForeground).isNotEmpty())) {
                 snapshotPreview = null
                 snapshotError = null
             }
-            hadForegroundPermission = nowHasForeground
+            previousForegroundPermissions = latestForeground
             snapshot = latest
         }
 

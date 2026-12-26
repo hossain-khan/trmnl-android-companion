@@ -153,10 +153,23 @@ internal object HealthPayloadSerializer {
                 add("Sleep" to if (hours > 0) "${hours}h ${rem}m" else "${rem}m")
             }
             request.heartRate?.let { hr ->
+                hr.restingBpm?.let { add("Resting heart rate" to "$it bpm") }
+                hr.avgBpm?.let { add("Average heart rate" to "$it bpm") }
                 when {
-                    hr.restingBpm != null -> add("Resting heart rate" to "${hr.restingBpm} bpm")
-                    hr.avgBpm != null -> add("Average heart rate" to "${hr.avgBpm} bpm")
-                    hr.peakBpm != null -> add("Peak heart rate" to "${hr.peakBpm} bpm")
+                    hr.minBpm != null && hr.maxBpm != null -> {
+                        add("Heart rate range" to "${hr.minBpm}-${hr.maxBpm} bpm")
+                    }
+
+                    hr.minBpm != null -> {
+                        add("Min heart rate" to "${hr.minBpm} bpm")
+                    }
+
+                    hr.maxBpm != null -> {
+                        add("Max heart rate" to "${hr.maxBpm} bpm")
+                    }
+                }
+                if (hr.peakBpm != null && hr.peakBpm != hr.maxBpm) {
+                    add("Peak heart rate" to "${hr.peakBpm} bpm")
                 }
             }
             request.activeCaloriesKcal?.let { add("Active calories" to "%,d kcal".format(it)) }
