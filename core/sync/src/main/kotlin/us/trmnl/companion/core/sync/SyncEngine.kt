@@ -10,6 +10,7 @@ import us.trmnl.companion.core.model.PairingCredentials
 import us.trmnl.companion.core.model.SourceStatus
 import us.trmnl.companion.core.model.SyncLogEntry
 import us.trmnl.companion.core.model.SyncLogOutcome
+import us.trmnl.companion.core.model.SyncLogReason
 import us.trmnl.companion.core.model.SyncSourceId
 import us.trmnl.companion.core.network.CompanionApiClient
 import us.trmnl.companion.core.network.SyncApiResult
@@ -98,9 +99,9 @@ class SyncEngine(
                 skippedCount++
                 val skipReason =
                     when (status) {
-                        SourceStatus.BackgroundPermissionMissing -> "Foreground only"
-                        SourceStatus.PermissionRequired -> "Permission required"
-                        is SourceStatus.Unavailable -> status.reason
+                        SourceStatus.BackgroundPermissionMissing -> SyncLogReason.FOREGROUND_ONLY
+                        SourceStatus.PermissionRequired -> SyncLogReason.PERMISSION_REQUIRED
+                        is SourceStatus.Unavailable -> SyncLogReason.SOURCE_UNAVAILABLE
                         SourceStatus.Ready -> null
                     }
                 syncPreferences.appendSyncLog(
@@ -109,7 +110,7 @@ class SyncEngine(
                         sourceId = source.id,
                         outcome = SyncLogOutcome.SKIPPED,
                         isManual = isManual,
-                        message = skipReason,
+                        reason = skipReason,
                     ),
                 )
                 continue
@@ -129,7 +130,6 @@ class SyncEngine(
                                 outcome = SyncLogOutcome.UNCHANGED,
                                 byteSize = collected.byteSize,
                                 isManual = false,
-                                message = "No new changes",
                             ),
                         )
                         continue
@@ -166,7 +166,6 @@ class SyncEngine(
                                     outcome = if (matchesPrevious) SyncLogOutcome.UNCHANGED else SyncLogOutcome.SENT,
                                     byteSize = collected.byteSize,
                                     isManual = isManual,
-                                    message = if (matchesPrevious) "Up to date" else null,
                                 ),
                             )
                             recommendedIntervalMinutes =
@@ -206,7 +205,7 @@ class SyncEngine(
                                     outcome = SyncLogOutcome.FAILED,
                                     byteSize = collected.byteSize,
                                     isManual = isManual,
-                                    message = apiResult.message,
+                                    reason = SyncLogReason.RATE_LIMITED,
                                 ),
                             )
                             // Stop remaining sources in this run: the gateway enforces a shared per-device quota.
@@ -225,7 +224,7 @@ class SyncEngine(
                                     outcome = SyncLogOutcome.FAILED,
                                     byteSize = collected.byteSize,
                                     isManual = isManual,
-                                    message = apiResult.message,
+                                    reason = SyncLogReason.TEMPORARY_FAILURE,
                                 ),
                             )
                         }
@@ -242,7 +241,7 @@ class SyncEngine(
                                     outcome = SyncLogOutcome.FAILED,
                                     byteSize = apiResult.byteSize,
                                     isManual = isManual,
-                                    message = msg,
+                                    reason = SyncLogReason.PAYLOAD_TOO_LARGE,
                                 ),
                             )
                         }
@@ -258,7 +257,7 @@ class SyncEngine(
                                     outcome = SyncLogOutcome.FAILED,
                                     byteSize = collected.byteSize,
                                     isManual = isManual,
-                                    message = apiResult.message,
+                                    reason = SyncLogReason.SUMMARY_REJECTED,
                                 ),
                             )
                         }
@@ -273,7 +272,7 @@ class SyncEngine(
                             sourceId = source.id,
                             outcome = SyncLogOutcome.SKIPPED,
                             isManual = isManual,
-                            message = collected.reason,
+                            reason = SyncLogReason.NO_SUMMARY,
                         ),
                     )
                 }
@@ -288,7 +287,7 @@ class SyncEngine(
                             sourceId = source.id,
                             outcome = SyncLogOutcome.FAILED,
                             isManual = isManual,
-                            message = "Permission denied",
+                            reason = SyncLogReason.PERMISSION_REQUIRED,
                         ),
                     )
                 }
@@ -303,7 +302,7 @@ class SyncEngine(
                             sourceId = source.id,
                             outcome = SyncLogOutcome.FAILED,
                             isManual = isManual,
-                            message = collected.message,
+                            reason = SyncLogReason.COLLECTION_FAILED,
                         ),
                     )
                 }

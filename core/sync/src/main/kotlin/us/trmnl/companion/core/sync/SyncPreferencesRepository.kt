@@ -134,6 +134,7 @@ internal class DataStoreSyncPreferencesRepository(
     private val unpairedReasonKey = stringPreferencesKey("unpaired_reason")
     private val syncIntervalMinutesKey = longPreferencesKey("sync_interval_minutes")
     private val syncHistoryKey = stringPreferencesKey("sync_history_json")
+    private val syncHistoryEventIdKey = longPreferencesKey("sync_history_event_id")
     private val staleSyncAlertsEnabledKey = booleanPreferencesKey("stale_sync_alerts_enabled")
     private val lastManualSyncSummaryKey = stringPreferencesKey("last_manual_sync_summary")
     private val lastManualSyncResultKey = stringPreferencesKey("last_manual_sync_result_json")
@@ -239,8 +240,10 @@ internal class DataStoreSyncPreferencesRepository(
     override suspend fun appendSyncLog(entry: SyncLogEntry) {
         dataStore.edit { prefs ->
             val current = decodeHistory(prefs[syncHistoryKey])
-            val updated = (listOf(entry) + current).take(SyncPreferencesRepository.MAX_SYNC_HISTORY_ENTRIES)
+            val eventId = (prefs[syncHistoryEventIdKey] ?: 0L) + 1L
+            val updated = (listOf(entry.copy(eventId = eventId)) + current).take(SyncPreferencesRepository.MAX_SYNC_HISTORY_ENTRIES)
             prefs[syncHistoryKey] = json.encodeToString(updated)
+            prefs[syncHistoryEventIdKey] = eventId
         }
     }
 

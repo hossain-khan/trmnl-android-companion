@@ -114,6 +114,20 @@ enum class SyncLogOutcome {
     FAILED,
 }
 
+/** User-facing reason recorded without server or exception text. */
+@Serializable
+enum class SyncLogReason {
+    PERMISSION_REQUIRED,
+    FOREGROUND_ONLY,
+    SOURCE_UNAVAILABLE,
+    NO_SUMMARY,
+    RATE_LIMITED,
+    TEMPORARY_FAILURE,
+    PAYLOAD_TOO_LARGE,
+    SUMMARY_REJECTED,
+    COLLECTION_FAILED,
+}
+
 /**
  * Compact on-device sync history entry. Never uploaded to the gateway.
  */
@@ -125,4 +139,6 @@ data class SyncLogEntry(
     val byteSize: Int? = null,
     val isManual: Boolean = false,
     val message: String? = null,
+    val eventId: Long? = null,
+    val reason: SyncLogReason? = null,
 )

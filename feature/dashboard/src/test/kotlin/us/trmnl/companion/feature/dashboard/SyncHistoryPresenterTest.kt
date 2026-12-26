@@ -79,18 +79,28 @@ class SyncHistoryPresenterTest {
                 val healthFailed = awaitItem()
                 assertThat(healthFailed.items).hasSize(1)
                 assertThat(healthFailed.items.single().outcome).isEqualTo(SyncLogOutcome.FAILED)
-                assertThat(healthFailed.items.single().detailLabel).contains("Rate limited")
+                assertThat(healthFailed.items.single().explanation).contains("gateway limited uploads")
+
+                healthFailed.eventSink(SyncHistoryScreen.Event.SelectSourceFilter(SyncSourceId.SCREEN_TIME))
+                val noMatches = awaitItem()
+                assertThat(noMatches.items).isEmpty()
+                assertThat(noMatches.totalCount).isEqualTo(4)
 
                 // Reset filters restores full list
-                healthFailed.eventSink(SyncHistoryScreen.Event.ResetFilters)
+                noMatches.eventSink(SyncHistoryScreen.Event.ResetFilters)
                 val restored = awaitItem()
                 assertThat(restored.selectedSource).isNull()
                 assertThat(restored.selectedOutcome).isNull()
                 assertThat(restored.items).hasSize(4)
 
-                // Clear history empties list
-                restored.eventSink(SyncHistoryScreen.Event.ClearHistory)
-                val cleared = awaitItem()
+                // Clear history empties the list even with a filter active.
+                restored.eventSink(SyncHistoryScreen.Event.SelectSourceFilter(SyncSourceId.SCREEN_TIME))
+                val filtered = awaitItem()
+                filtered.eventSink(SyncHistoryScreen.Event.ClearHistory)
+                var cleared = awaitItem()
+                while (cleared.totalCount != 0 || cleared.selectedSource != null) {
+                    cleared = awaitItem()
+                }
                 assertThat(cleared.totalCount).isEqualTo(0)
                 assertThat(cleared.items).isEmpty()
 

@@ -8,6 +8,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 ### Changed
+- Sync Activity groups events by local day, explains failures and skipped uploads on demand, and distinguishes an empty history from a filter with no matches.
 - Privacy & Disclosures now opens with a short overview and separates local data, shared summaries, and steps to stop sync or delete synced history.
 - Health Connect and Screen Time explain how granting access affects sync and confirm new grants on return. Partial Health Connect access remains valid, and local previews are easier to find.
 - Screen Time disclosures now explain that summaries include notification counts without notification text.
