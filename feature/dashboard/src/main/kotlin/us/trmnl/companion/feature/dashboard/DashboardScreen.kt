@@ -184,6 +184,7 @@ data object DashboardScreen : Screen {
         val primaryAction: PrimaryAction,
         val displaySyncFeedback: DisplaySyncFeedback,
         val syncMessage: String?,
+        val syncMessageEventId: Long?,
         val syncIntervalMinutes: Long,
         val isBackgroundRestricted: Boolean,
         val isMetadataResolved: Boolean = true,
@@ -200,7 +201,9 @@ data object DashboardScreen : Screen {
 
         data object RunPrimaryAction : Event
 
-        data object DismissSyncMessage : Event
+        data class DismissSyncMessage(
+            val eventId: Long?,
+        ) : Event
 
         data class AcknowledgeSyncFeedback(
             val eventId: Long,
@@ -247,7 +250,6 @@ class DashboardPresenter(
         val syncIntervalMinutes by syncPreferences.syncIntervalMinutes.collectAsState(
             initial = SyncScheduler.DEFAULT_INTERVAL_MINUTES,
         )
-        val lastManualSummary by syncPreferences.lastManualSyncSummary.collectAsState(initial = null)
         val lastManualResult by syncPreferences.lastManualSyncResult.collectAsState(initial = null)
         val manualSyncRunning by remember(syncScheduler) {
             syncScheduler.observeManualSyncRunning()
@@ -295,6 +297,10 @@ class DashboardPresenter(
                 when {
                     isSyncing -> {
                         DisplaySyncFeedback.Syncing
+                    }
+
+                    matchingManualResult?.animationAcknowledged == true -> {
+                        DisplaySyncFeedback.Idle
                     }
 
                     matchingManualResult?.kind == ManualSyncResultKind.SENT -> {
@@ -357,7 +363,8 @@ class DashboardPresenter(
             unpairedReason = unpairedReason,
             primaryAction = primaryAction,
             displaySyncFeedback = displaySyncFeedback,
-            syncMessage = toggleFeedbackMessage ?: matchingManualResult?.message ?: lastManualSummary,
+            syncMessage = toggleFeedbackMessage ?: matchingManualResult?.message,
+            syncMessageEventId = matchingManualResult?.eventId.takeIf { toggleFeedbackMessage == null },
             syncIntervalMinutes = syncIntervalMinutes,
             isBackgroundRestricted = isBackgroundRestricted,
             isMetadataResolved = metadataMap != null,
@@ -399,7 +406,6 @@ class DashboardPresenter(
                                 toggleFeedbackMessage = null
                                 scope.launch {
                                     try {
-                                        syncPreferences.setLastManualSyncSummary(null)
                                         syncPreferences.setLastManualSyncResult(null)
                                         syncScheduler.triggerImmediateSync()
                                     } finally {
@@ -415,23 +421,16 @@ class DashboardPresenter(
                     }
                 }
 
-                DashboardScreen.Event.DismissSyncMessage -> {
-                    toggleFeedbackMessage = null
-                    val currentResult = lastManualResult
-                    scope.launch {
-                        syncPreferences.setLastManualSyncSummary(null)
-                        if (
-                            currentResult != null &&
-                            currentResult.kind != ManualSyncResultKind.SENT &&
-                            currentResult.kind != ManualSyncResultKind.UP_TO_DATE
-                        ) {
-                            syncPreferences.clearLastManualSyncResultIfMatching(currentResult.eventId)
-                        }
+                is DashboardScreen.Event.DismissSyncMessage -> {
+                    if (event.eventId == null) {
+                        toggleFeedbackMessage = null
+                    } else {
+                        scope.launch { syncPreferences.clearLastManualSyncResultIfMatching(event.eventId) }
                     }
                 }
 
                 is DashboardScreen.Event.AcknowledgeSyncFeedback -> {
-                    scope.launch { syncPreferences.clearLastManualSyncResultIfMatching(event.eventId) }
+                    scope.launch { syncPreferences.acknowledgeManualSyncAnimation(event.eventId) }
                 }
 
                 is DashboardScreen.Event.AcknowledgePairing -> {
@@ -624,10 +623,10 @@ fun DashboardContent(
         }
     }
 
-    LaunchedEffect(state.syncMessage) {
+    LaunchedEffect(state.syncMessage, state.syncMessageEventId) {
         val message = state.syncMessage ?: return@LaunchedEffect
         snackbarHostState.showSnackbar(message)
-        state.eventSink(DashboardScreen.Event.DismissSyncMessage)
+        state.eventSink(DashboardScreen.Event.DismissSyncMessage(state.syncMessageEventId))
     }
 
     DisposableEffect(lifecycleOwner) {

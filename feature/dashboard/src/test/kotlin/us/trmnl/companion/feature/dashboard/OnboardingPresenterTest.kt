@@ -80,7 +80,6 @@ class OnboardingPresenterTest {
         override val syncIntervalMinutes: Flow<Long> = MutableStateFlow(SyncScheduler.DEFAULT_INTERVAL_MINUTES)
         override val syncHistory: Flow<List<SyncLogEntry>> = MutableStateFlow(emptyList())
         override val staleSyncAlertsEnabled: Flow<Boolean> = MutableStateFlow(false)
-        override val lastManualSyncSummary: Flow<String?> = MutableStateFlow(null)
         override val lastManualSyncResult: Flow<ManualSyncResult?> = MutableStateFlow(null)
         override val hasCompletedOnboarding: Flow<Boolean> = completed
         override val rateLimitedUntilEpochMs: Flow<Long?> = MutableStateFlow(null)
@@ -117,9 +116,9 @@ class OnboardingPresenterTest {
 
         override suspend fun setStaleSyncAlertsEnabled(enabled: Boolean) = Unit
 
-        override suspend fun setLastManualSyncSummary(summary: String?) = Unit
-
         override suspend fun setLastManualSyncResult(result: ManualSyncResult?) = Unit
+
+        override suspend fun acknowledgeManualSyncAnimation(eventId: Long) = Unit
 
         override suspend fun clearLastManualSyncResultIfMatching(eventId: Long) = Unit
 

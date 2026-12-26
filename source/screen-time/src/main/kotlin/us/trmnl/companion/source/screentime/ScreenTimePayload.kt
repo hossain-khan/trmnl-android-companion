@@ -78,25 +78,6 @@ internal object ScreenTimePayloadSerializer {
     }
 
     /**
-     * Formats a concise plain-language summary from a serialized [ScreenTimeSyncRequest] payload,
-     * omitting absent optional metrics.
-     */
-    fun formatSummary(jsonPayload: String): String? {
-        val request =
-            runCatching {
-                decodeJson.decodeFromString(ScreenTimeSyncRequest.serializer(), jsonPayload)
-            }.getOrNull() ?: return null
-        val st = request.screenTime
-        val parts =
-            buildList {
-                add("${st.todayMinutes}m screen time")
-                st.unlocks?.let { add("$it unlocks") }
-                st.notificationsCount?.let { add("$it notifications") }
-            }
-        return parts.takeIf { it.isNotEmpty() }?.joinToString(" · ")
-    }
-
-    /**
      * Extracts structured label/value ledger rows from a serialized [ScreenTimeSyncRequest] payload.
      * Omits absent optional fields while preserving explicit zero values.
      */

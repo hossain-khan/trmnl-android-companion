@@ -340,13 +340,11 @@ class PairingPresenterTest {
         private val interval = MutableStateFlow(SyncScheduler.DEFAULT_INTERVAL_MINUTES)
         private val history = MutableStateFlow<List<SyncLogEntry>>(emptyList())
         private val alerts = MutableStateFlow(false)
-        private val manualSummary = MutableStateFlow<String?>(null)
         private val onboardingCompleted = MutableStateFlow(false)
         override val unpairedReason: Flow<String?> = reason
         override val syncIntervalMinutes: Flow<Long> = interval
         override val syncHistory: Flow<List<SyncLogEntry>> = history
         override val staleSyncAlertsEnabled: Flow<Boolean> = alerts
-        override val lastManualSyncSummary: Flow<String?> = manualSummary
         override val lastManualSyncResult: Flow<ManualSyncResult?> = MutableStateFlow(null)
         override val hasCompletedOnboarding: Flow<Boolean> = onboardingCompleted
         override val rateLimitedUntilEpochMs: Flow<Long?> = MutableStateFlow(null)
@@ -395,11 +393,9 @@ class PairingPresenterTest {
             alerts.value = enabled
         }
 
-        override suspend fun setLastManualSyncSummary(summary: String?) {
-            manualSummary.value = summary
-        }
-
         override suspend fun setLastManualSyncResult(result: ManualSyncResult?) = Unit
+
+        override suspend fun acknowledgeManualSyncAnimation(eventId: Long) = Unit
 
         override suspend fun clearLastManualSyncResultIfMatching(eventId: Long) = Unit
 

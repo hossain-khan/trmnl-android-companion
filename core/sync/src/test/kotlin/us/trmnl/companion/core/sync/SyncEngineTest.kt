@@ -68,7 +68,7 @@ class SyncEngineTest {
                 ),
             )
             assertThat(api.syncCalls).isEqualTo(2)
-            assertThat(prefs.lastManualSyncSummary.first()).isEqualTo("Up to date - no new changes")
+            assertThat(prefs.lastManualSyncResult.first()?.message).isEqualTo("Up to date - no new changes")
             assertThat(prefs.syncHistory.first()).hasSize(3)
         }
 

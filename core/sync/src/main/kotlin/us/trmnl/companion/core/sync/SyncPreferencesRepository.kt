@@ -37,7 +37,6 @@ interface SyncPreferencesRepository {
     val syncIntervalMinutes: Flow<Long>
     val syncHistory: Flow<List<SyncLogEntry>>
     val staleSyncAlertsEnabled: Flow<Boolean>
-    val lastManualSyncSummary: Flow<String?>
     val lastManualSyncResult: Flow<ManualSyncResult?>
     val hasCompletedOnboarding: Flow<Boolean>
     val rateLimitedUntilEpochMs: Flow<Long?>
@@ -79,14 +78,15 @@ interface SyncPreferencesRepository {
 
     suspend fun setStaleSyncAlertsEnabled(enabled: Boolean)
 
-    suspend fun setLastManualSyncSummary(summary: String?)
-
     /**
      * Persists or clears the latest typed manual sync result for one-shot dashboard feedback.
      * Implementations guarantee monotonically increasing [ManualSyncResult.eventId] values so
      * consecutive fast runs remain distinguishable.
      */
     suspend fun setLastManualSyncResult(result: ManualSyncResult?)
+
+    /** Acknowledges the animation for this event while retaining its message. */
+    suspend fun acknowledgeManualSyncAnimation(eventId: Long)
 
     /**
      * Atomically clears the stored manual sync result only if its [ManualSyncResult.eventId]
@@ -136,7 +136,6 @@ internal class DataStoreSyncPreferencesRepository(
     private val syncHistoryKey = stringPreferencesKey("sync_history_json")
     private val syncHistoryEventIdKey = longPreferencesKey("sync_history_event_id")
     private val staleSyncAlertsEnabledKey = booleanPreferencesKey("stale_sync_alerts_enabled")
-    private val lastManualSyncSummaryKey = stringPreferencesKey("last_manual_sync_summary")
     private val lastManualSyncResultKey = stringPreferencesKey("last_manual_sync_result_json")
     private val lastManualSyncEventIdKey = longPreferencesKey("last_manual_sync_event_id")
     private val hasCompletedOnboardingKey = booleanPreferencesKey("has_completed_onboarding")
@@ -156,9 +155,6 @@ internal class DataStoreSyncPreferencesRepository(
 
     override val staleSyncAlertsEnabled: Flow<Boolean> =
         dataStore.data.map { prefs -> prefs[staleSyncAlertsEnabledKey] ?: false }
-
-    override val lastManualSyncSummary: Flow<String?> =
-        dataStore.data.map { prefs -> prefs[lastManualSyncSummaryKey] }
 
     override val lastManualSyncResult: Flow<ManualSyncResult?> =
         dataStore.data.map { prefs -> decodeManualResult(prefs[lastManualSyncResultKey]) }
@@ -250,7 +246,6 @@ internal class DataStoreSyncPreferencesRepository(
     override suspend fun clearSyncHistory() {
         dataStore.edit { prefs ->
             prefs.remove(syncHistoryKey)
-            prefs.remove(lastManualSyncSummaryKey)
             prefs.remove(lastManualSyncResultKey)
             SyncSourceId.entries.forEach { id ->
                 prefs.remove(consecutiveFailuresKey(id))
@@ -261,7 +256,6 @@ internal class DataStoreSyncPreferencesRepository(
     override suspend fun resetPairingState() {
         dataStore.edit { prefs ->
             prefs.remove(syncHistoryKey)
-            prefs.remove(lastManualSyncSummaryKey)
             prefs.remove(lastManualSyncResultKey)
             prefs.remove(rateLimitedUntilEpochMsKey)
             SyncSourceId.entries.forEach { id ->
@@ -279,16 +273,6 @@ internal class DataStoreSyncPreferencesRepository(
         }
     }
 
-    override suspend fun setLastManualSyncSummary(summary: String?) {
-        dataStore.edit { prefs ->
-            if (summary == null) {
-                prefs.remove(lastManualSyncSummaryKey)
-            } else {
-                prefs[lastManualSyncSummaryKey] = summary
-            }
-        }
-    }
-
     override suspend fun setLastManualSyncResult(result: ManualSyncResult?) {
         dataStore.edit { prefs ->
             if (result == null) {
@@ -299,6 +283,19 @@ internal class DataStoreSyncPreferencesRepository(
                 val normalized = result.copy(eventId = nextId)
                 prefs[lastManualSyncEventIdKey] = nextId
                 prefs[lastManualSyncResultKey] = json.encodeToString(ManualSyncResult.serializer(), normalized)
+            }
+        }
+    }
+
+    override suspend fun acknowledgeManualSyncAnimation(eventId: Long) {
+        dataStore.edit { prefs ->
+            val result = decodeManualResult(prefs[lastManualSyncResultKey])
+            if (result != null && result.eventId == eventId && !result.animationAcknowledged) {
+                prefs[lastManualSyncResultKey] =
+                    json.encodeToString(
+                        ManualSyncResult.serializer(),
+                        result.copy(animationAcknowledged = true),
+                    )
             }
         }
     }

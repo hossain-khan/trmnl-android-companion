@@ -52,7 +52,6 @@ internal class FakeSyncPreferencesRepository(
     private val intervalFlow = MutableStateFlow(SyncScheduler.DEFAULT_INTERVAL_MINUTES)
     private val historyFlow = MutableStateFlow<List<SyncLogEntry>>(emptyList())
     private val alertsEnabledFlow = MutableStateFlow(false)
-    private val manualSummaryFlow = MutableStateFlow<String?>(null)
     private val manualResultFlow = MutableStateFlow<ManualSyncResult?>(null)
     private var lastEventId = 0L
     private val onboardingCompletedFlow = MutableStateFlow(false)
@@ -69,7 +68,6 @@ internal class FakeSyncPreferencesRepository(
     override val syncIntervalMinutes: Flow<Long> = intervalFlow
     override val syncHistory: Flow<List<SyncLogEntry>> = historyFlow
     override val staleSyncAlertsEnabled: Flow<Boolean> = alertsEnabledFlow
-    override val lastManualSyncSummary: Flow<String?> = manualSummaryFlow
     override val lastManualSyncResult: Flow<ManualSyncResult?> = manualResultFlow
     override val hasCompletedOnboarding: Flow<Boolean> = onboardingCompletedFlow
     override val rateLimitedUntilEpochMs: Flow<Long?> = rateLimitedUntilFlow
@@ -129,14 +127,12 @@ internal class FakeSyncPreferencesRepository(
 
     override suspend fun clearSyncHistory() {
         historyFlow.value = emptyList()
-        manualSummaryFlow.value = null
         manualResultFlow.value = null
         failuresFlow.value = emptyMap()
     }
 
     override suspend fun resetPairingState() {
         historyFlow.value = emptyList()
-        manualSummaryFlow.value = null
         manualResultFlow.value = null
         rateLimitedUntilFlow.value = null
         failuresFlow.value = emptyMap()
@@ -150,10 +146,6 @@ internal class FakeSyncPreferencesRepository(
         alertsEnabledFlow.value = enabled
     }
 
-    override suspend fun setLastManualSyncSummary(summary: String?) {
-        manualSummaryFlow.value = summary
-    }
-
     override suspend fun setLastManualSyncResult(result: ManualSyncResult?) {
         if (result == null) {
             manualResultFlow.value = null
@@ -161,6 +153,13 @@ internal class FakeSyncPreferencesRepository(
             val nextId = maxOf(result.eventId, lastEventId + 1L)
             lastEventId = nextId
             manualResultFlow.value = result.copy(eventId = nextId)
+        }
+    }
+
+    override suspend fun acknowledgeManualSyncAnimation(eventId: Long) {
+        val result = manualResultFlow.value
+        if (result != null && result.eventId == eventId) {
+            manualResultFlow.value = result.copy(animationAcknowledged = true)
         }
     }
 
