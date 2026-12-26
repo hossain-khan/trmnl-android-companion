@@ -9,6 +9,8 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.test.runTest
 import org.junit.Test
 import us.trmnl.companion.core.model.CollectResult
+import us.trmnl.companion.core.model.ManualSyncResult
+import us.trmnl.companion.core.model.ManualSyncResultKind
 import us.trmnl.companion.core.model.PairingCredentials
 import us.trmnl.companion.core.model.PairingState
 import us.trmnl.companion.core.model.SourceStatus
@@ -21,6 +23,7 @@ import us.trmnl.companion.core.sync.StaleSyncNotifier
 import us.trmnl.companion.core.sync.SyncPreferencesRepository
 import us.trmnl.companion.core.sync.SyncScheduler
 import us.trmnl.companion.core.sync.SyncSource
+import us.trmnl.companion.core.ui.components.DisplaySyncFeedback
 import us.trmnl.companion.feature.pairing.PairingScreen
 import java.time.Instant
 
@@ -208,6 +211,80 @@ class DashboardPresenterTest {
             }
         }
 
+    @Test
+    fun `surfaces e-paper sync feedback for matching pairing and ignores stale results after re-pair`() =
+        runTest {
+            val navigator = FakeNavigator(DashboardScreen)
+            val credentialStore = FakeCredentialStore()
+            credentialStore.save(
+                PairingCredentials(
+                    deviceId = "dev-1",
+                    ingestToken = "tok-1",
+                    baseUrl = "https://companion.trmnl.us/",
+                    pairedAtEpochMs = 1_000L,
+                ),
+            )
+            val syncPrefs = FakeSyncPreferencesRepository()
+            val presenter =
+                DashboardPresenter(
+                    navigator = navigator,
+                    credentialStore = credentialStore,
+                    syncPreferences = syncPrefs,
+                    syncScheduler = FakeSyncScheduler(),
+                    batteryRestrictionChecker = FakeBatteryRestrictionChecker(),
+                    syncSources = setOf(FakeSyncSource(status = SourceStatus.Ready)),
+                )
+
+            presenter.test {
+                var state = awaitItem()
+                while (state.pairingState !is PairingState.Paired) {
+                    state = awaitItem()
+                }
+                assertThat(state.displaySyncFeedback).isEqualTo(DisplaySyncFeedback.Idle)
+
+                // Matching SENT result drives e-paper sweep feedback
+                syncPrefs.setLastManualSyncResult(
+                    ManualSyncResult(
+                        eventId = 10L,
+                        deviceId = "dev-1",
+                        kind = ManualSyncResultKind.SENT,
+                        message = "Sent to gateway",
+                    ),
+                )
+                val sentState = awaitItem()
+                assertThat(sentState.displaySyncFeedback).isEqualTo(DisplaySyncFeedback.Sent(10L))
+                assertThat(sentState.syncMessage).isEqualTo("Sent to gateway")
+
+                // Acknowledging clears one-shot feedback so it will not replay
+                sentState.eventSink(DashboardScreen.Event.AcknowledgeSyncFeedback(10L))
+                val settled = awaitItem()
+                assertThat(settled.displaySyncFeedback).isEqualTo(DisplaySyncFeedback.Idle)
+
+                // Stale result from another pairing is ignored
+                syncPrefs.setLastManualSyncResult(
+                    ManualSyncResult(
+                        eventId = 11L,
+                        deviceId = "dev-old",
+                        kind = ManualSyncResultKind.SENT,
+                        message = "Sent to gateway",
+                    ),
+                )
+                // Failure result never triggers success animation
+                syncPrefs.setLastManualSyncResult(
+                    ManualSyncResult(
+                        eventId = 12L,
+                        deviceId = "dev-1",
+                        kind = ManualSyncResultKind.FAILED,
+                        message = "Sync finished with an error. Check source details.",
+                    ),
+                )
+                val failedState = awaitItem()
+                assertThat(failedState.displaySyncFeedback).isEqualTo(DisplaySyncFeedback.Idle)
+                assertThat(failedState.syncMessage).contains("error")
+                cancelAndIgnoreRemainingEvents()
+            }
+        }
+
     private class FakeCredentialStore : CredentialStore {
         private val flow = MutableStateFlow<PairingCredentials?>(null)
         override val credentials: Flow<PairingCredentials?> = flow
@@ -235,6 +312,7 @@ class DashboardPresenterTest {
         private val history = MutableStateFlow<List<SyncLogEntry>>(emptyList())
         private val alerts = MutableStateFlow(false)
         private val manualSummary = MutableStateFlow<String?>(null)
+        private val manualResult = MutableStateFlow<ManualSyncResult?>(null)
         private val onboardingCompleted = MutableStateFlow(false)
         private val meta = MutableStateFlow<Map<SyncSourceId, SourceSyncMetadata>>(emptyMap())
 
@@ -243,6 +321,7 @@ class DashboardPresenterTest {
         override val syncHistory: Flow<List<SyncLogEntry>> = history
         override val staleSyncAlertsEnabled: Flow<Boolean> = alerts
         override val lastManualSyncSummary: Flow<String?> = manualSummary
+        override val lastManualSyncResult: Flow<ManualSyncResult?> = manualResult
         override val hasCompletedOnboarding: Flow<Boolean> = onboardingCompleted
         override val rateLimitedUntilEpochMs: Flow<Long?> = MutableStateFlow(null)
 
@@ -297,6 +376,10 @@ class DashboardPresenterTest {
 
         override suspend fun setLastManualSyncSummary(summary: String?) {
             manualSummary.value = summary
+        }
+
+        override suspend fun setLastManualSyncResult(result: ManualSyncResult?) {
+            manualResult.value = result
         }
 
         override suspend fun setOnboardingCompleted(completed: Boolean) {

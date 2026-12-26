@@ -4,6 +4,7 @@ import com.slack.circuit.runtime.screen.Screen
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import us.trmnl.companion.core.model.CollectResult
+import us.trmnl.companion.core.model.ManualSyncResult
 import us.trmnl.companion.core.model.PairingCredentials
 import us.trmnl.companion.core.model.SourceStatus
 import us.trmnl.companion.core.model.SourceSyncMetadata
@@ -52,6 +53,8 @@ internal class FakeSyncPreferencesRepository(
     private val historyFlow = MutableStateFlow<List<SyncLogEntry>>(emptyList())
     private val alertsEnabledFlow = MutableStateFlow(false)
     private val manualSummaryFlow = MutableStateFlow<String?>(null)
+    private val manualResultFlow = MutableStateFlow<ManualSyncResult?>(null)
+    private var lastEventId = 0L
     private val onboardingCompletedFlow = MutableStateFlow(false)
     private val rateLimitedUntilFlow = MutableStateFlow<Long?>(null)
     private val failuresFlow = MutableStateFlow<Map<SyncSourceId, Int>>(emptyMap())
@@ -67,6 +70,7 @@ internal class FakeSyncPreferencesRepository(
     override val syncHistory: Flow<List<SyncLogEntry>> = historyFlow
     override val staleSyncAlertsEnabled: Flow<Boolean> = alertsEnabledFlow
     override val lastManualSyncSummary: Flow<String?> = manualSummaryFlow
+    override val lastManualSyncResult: Flow<ManualSyncResult?> = manualResultFlow
     override val hasCompletedOnboarding: Flow<Boolean> = onboardingCompletedFlow
     override val rateLimitedUntilEpochMs: Flow<Long?> = rateLimitedUntilFlow
 
@@ -132,6 +136,7 @@ internal class FakeSyncPreferencesRepository(
     override suspend fun resetPairingState() {
         historyFlow.value = emptyList()
         manualSummaryFlow.value = null
+        manualResultFlow.value = null
         rateLimitedUntilFlow.value = null
         failuresFlow.value = emptyMap()
         metaFlow.value =
@@ -146,6 +151,16 @@ internal class FakeSyncPreferencesRepository(
 
     override suspend fun setLastManualSyncSummary(summary: String?) {
         manualSummaryFlow.value = summary
+    }
+
+    override suspend fun setLastManualSyncResult(result: ManualSyncResult?) {
+        if (result == null) {
+            manualResultFlow.value = null
+        } else {
+            val nextId = maxOf(result.eventId, lastEventId + 1L)
+            lastEventId = nextId
+            manualResultFlow.value = result.copy(eventId = nextId)
+        }
     }
 
     override suspend fun setOnboardingCompleted(completed: Boolean) {

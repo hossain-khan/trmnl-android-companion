@@ -7,6 +7,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+- Animated e-paper sync feedback on the Dashboard miniature TRMNL display (R01): rotating sync icon while sending, narrow 1-bit dithered ink sweep + confirmation check + light haptic on gateway acceptance, check-only confirmation when up to date, and typed pairing-scoped manual sync results.
+
 ## [0.6.0] - 2026-12-25
 
 ### Added

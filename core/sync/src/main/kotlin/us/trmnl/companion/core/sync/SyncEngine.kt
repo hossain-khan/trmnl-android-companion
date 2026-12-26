@@ -4,10 +4,13 @@ import dev.zacsweers.metro.Inject
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.firstOrNull
 import us.trmnl.companion.core.model.CollectResult
+import us.trmnl.companion.core.model.ManualSyncResult
+import us.trmnl.companion.core.model.ManualSyncResultKind
 import us.trmnl.companion.core.model.PairingCredentials
 import us.trmnl.companion.core.model.SourceStatus
 import us.trmnl.companion.core.model.SyncLogEntry
 import us.trmnl.companion.core.model.SyncLogOutcome
+import us.trmnl.companion.core.model.SyncSourceId
 import us.trmnl.companion.core.network.CompanionApiClient
 import us.trmnl.companion.core.network.SyncApiResult
 import us.trmnl.companion.core.security.CredentialStore
@@ -57,7 +60,9 @@ class SyncEngine(
                 val remainingSeconds = ((rateLimitedUntil - nowMs) + 999L) / 1_000L
                 val outcome = SyncRunOutcome.Retry(retryAfterSeconds = remainingSeconds)
                 if (isManual) {
-                    syncPreferences.setLastManualSyncSummary(formatManualSummary(outcome))
+                    val result = buildManualResult(outcome, credentials.deviceId, nowMs, firstFailedSourceId = null)
+                    syncPreferences.setLastManualSyncResult(result)
+                    syncPreferences.setLastManualSyncSummary(result.message)
                 }
                 return outcome
             } else {
@@ -70,6 +75,7 @@ class SyncEngine(
         var skippedCount = 0
         var unchangedCount = 0
         var failedCount = 0
+        var firstFailedSourceId: SyncSourceId? = null
         var shouldRetry = false
         var maxRetryAfterSeconds: Long? = null
         var recommendedIntervalMinutes: Int? = null
@@ -182,6 +188,7 @@ class SyncEngine(
                         is SyncApiResult.RateLimited -> {
                             shouldRetry = true
                             failedCount++
+                            if (firstFailedSourceId == null) firstFailedSourceId = source.id
                             val clampedSeconds =
                                 apiResult.retryAfterSeconds
                                     ?.takeIf { it > 0L }
@@ -209,6 +216,7 @@ class SyncEngine(
                         is SyncApiResult.RetryableError -> {
                             shouldRetry = true
                             failedCount++
+                            if (firstFailedSourceId == null) firstFailedSourceId = source.id
                             syncPreferences.recordSyncError(source.id, apiResult.message)
                             syncPreferences.appendSyncLog(
                                 SyncLogEntry(
@@ -224,6 +232,7 @@ class SyncEngine(
 
                         is SyncApiResult.PayloadTooLarge -> {
                             failedCount++
+                            if (firstFailedSourceId == null) firstFailedSourceId = source.id
                             val msg = "Payload too large (${apiResult.byteSize} B > ${apiResult.maxBytes} B limit)"
                             syncPreferences.recordSyncError(source.id, msg)
                             syncPreferences.appendSyncLog(
@@ -240,6 +249,7 @@ class SyncEngine(
 
                         is SyncApiResult.ClientError -> {
                             failedCount++
+                            if (firstFailedSourceId == null) firstFailedSourceId = source.id
                             syncPreferences.recordSyncError(source.id, apiResult.message)
                             syncPreferences.appendSyncLog(
                                 SyncLogEntry(
@@ -270,6 +280,7 @@ class SyncEngine(
 
                 CollectResult.PermissionDenied -> {
                     failedCount++
+                    if (firstFailedSourceId == null) firstFailedSourceId = source.id
                     syncPreferences.recordSyncError(source.id, "Permission denied")
                     syncPreferences.appendSyncLog(
                         SyncLogEntry(
@@ -284,6 +295,7 @@ class SyncEngine(
 
                 is CollectResult.Error -> {
                     failedCount++
+                    if (firstFailedSourceId == null) firstFailedSourceId = source.id
                     syncPreferences.recordSyncError(source.id, collected.message)
                     syncPreferences.appendSyncLog(
                         SyncLogEntry(
@@ -312,13 +324,55 @@ class SyncEngine(
             }
 
         if (isManual) {
-            syncPreferences.setLastManualSyncSummary(formatManualSummary(outcome))
+            val result = buildManualResult(outcome, credentials.deviceId, nowMs, firstFailedSourceId)
+            syncPreferences.setLastManualSyncResult(result)
+            syncPreferences.setLastManualSyncSummary(result.message)
         }
 
         return outcome
     }
 
-    private fun formatManualSummary(outcome: SyncRunOutcome): String =
+    private fun buildManualResult(
+        outcome: SyncRunOutcome,
+        deviceId: String,
+        nowMs: Long,
+        firstFailedSourceId: SyncSourceId?,
+    ): ManualSyncResult {
+        val kind =
+            when (outcome) {
+                is SyncRunOutcome.Retry -> {
+                    ManualSyncResultKind.RETRY_SCHEDULED
+                }
+
+                is SyncRunOutcome.Completed -> {
+                    when {
+                        outcome.failedCount > 0 && outcome.syncedCount > 0 -> ManualSyncResultKind.PARTIAL_FAILURE
+                        outcome.failedCount > 0 -> ManualSyncResultKind.FAILED
+                        outcome.syncedCount == 0 && outcome.unchangedCount == 0 -> ManualSyncResultKind.NO_ELIGIBLE_SOURCE
+                        outcome.unchangedCount > 0 && outcome.syncedCount == outcome.unchangedCount -> ManualSyncResultKind.UP_TO_DATE
+                        else -> ManualSyncResultKind.SENT
+                    }
+                }
+
+                SyncRunOutcome.TokenRevoked, SyncRunOutcome.Unpaired -> {
+                    ManualSyncResultKind.FAILED
+                }
+            }
+        val message = formatManualSummary(outcome, kind, firstFailedSourceId)
+        return ManualSyncResult(
+            eventId = nowMs,
+            deviceId = deviceId,
+            kind = kind,
+            message = message,
+            affectedSourceId = firstFailedSourceId,
+        )
+    }
+
+    private fun formatManualSummary(
+        outcome: SyncRunOutcome,
+        kind: ManualSyncResultKind,
+        firstFailedSourceId: SyncSourceId?,
+    ): String =
         when (outcome) {
             is SyncRunOutcome.Retry -> {
                 outcome.retryAfterSeconds?.let { seconds ->
@@ -327,12 +381,40 @@ class SyncEngine(
             }
 
             is SyncRunOutcome.Completed -> {
-                when {
-                    outcome.failedCount > 0 -> "Sync finished with an error. Check source details."
-                    outcome.syncedCount == 0 && outcome.unchangedCount == 0 -> "Enable a ready data source to sync."
-                    outcome.unchangedCount > 0 && outcome.syncedCount == outcome.unchangedCount -> "Up to date - no new changes"
-                    outcome.syncedCount == 1 -> "Synced 1 source to TRMNL display"
-                    else -> "Synced ${outcome.syncedCount} sources to TRMNL display"
+                when (kind) {
+                    ManualSyncResultKind.PARTIAL_FAILURE -> {
+                        val failedName =
+                            when (firstFailedSourceId) {
+                                SyncSourceId.HEALTH_CONNECT -> "Health Connect"
+                                SyncSourceId.SCREEN_TIME -> "Screen Time"
+                                null -> "a source"
+                            }
+                        "Sent partial update - $failedName failed."
+                    }
+
+                    ManualSyncResultKind.FAILED -> {
+                        "Sync finished with an error. Check source details."
+                    }
+
+                    ManualSyncResultKind.NO_ELIGIBLE_SOURCE -> {
+                        "Enable a ready data source to sync."
+                    }
+
+                    ManualSyncResultKind.UP_TO_DATE -> {
+                        "Up to date - no new changes"
+                    }
+
+                    ManualSyncResultKind.SENT -> {
+                        if (outcome.syncedCount == 1) {
+                            "Sent to gateway"
+                        } else {
+                            "Sent ${outcome.syncedCount} summaries to gateway"
+                        }
+                    }
+
+                    ManualSyncResultKind.RETRY_SCHEDULED -> {
+                        "Sync temporarily failed - retrying automatically"
+                    }
                 }
             }
 
