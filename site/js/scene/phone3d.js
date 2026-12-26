@@ -2,17 +2,36 @@ import * as THREE from "three";
 import { RoundedBoxGeometry } from "three/addons/geometries/RoundedBoxGeometry.js";
 import { SCREEN_CROP } from "../screens.js";
 
+// High-detail procedural Pixel Pro chassis tuned to hug our exact 1080x2176 (0.4963 aspect)
+// cropped Pixel 11 Pro screenshots with zero image distortion and sleek uniform bezels.
 const PHONE_W = 1.24;
 const PHONE_H = 2.46;
-const PHONE_D = 0.115;
+const PHONE_D = 0.112;
 
 const SCREEN_W = 1.12;
-const SCREEN_H = 2.26;
+const SCREEN_H = 2.26; // 1.12 / 2.26 = 0.4956 -> 1:1 undistorted aspect ratio
+
+function createRoundedRectShape(w, h, r) {
+  const s = new THREE.Shape();
+  const x = -w / 2;
+  const y = -h / 2;
+  s.moveTo(x + r, y);
+  s.lineTo(x + w - r, y);
+  s.quadraticCurveTo(x + w, y, x + w, y + r);
+  s.lineTo(x + w, y + h - r);
+  s.quadraticCurveTo(x + w, y + h, x + w - r, y + h);
+  s.lineTo(x + r, y + h);
+  s.quadraticCurveTo(x, y + h, x, y + h - r);
+  s.lineTo(x, y + r);
+  s.quadraticCurveTo(x, y, x + r, y);
+  return s;
+}
 
 function createRoundedAlphaMask() {
   const w = 512;
   const h = 1024;
-  const r = 56;
+  // Concentric with the outer rail corner radius (0.155) minus bezel inset (~0.045) -> ~0.11 world units
+  const r = 50;
   const canvas = document.createElement("canvas");
   canvas.width = w;
   canvas.height = h;
@@ -66,9 +85,8 @@ const SCREEN_FRAG = /* glsl */ `
     vec4 nextCol = texture2D(uNextTex, nextUv);
     vec3 color = mix(prevCol.rgb, nextCol.rgb, t);
 
-    // Subtle glass edge sheen
-    float edge = smoothstep(0.0, 0.03, vUv.x) * smoothstep(1.0, 0.97, vUv.x);
-    color *= mix(0.95, 1.0, edge);
+    float edge = smoothstep(0.0, 0.025, vUv.x) * smoothstep(1.0, 0.975, vUv.x);
+    color *= mix(0.96, 1.0, edge);
 
     gl_FragColor = vec4(color, mask);
     #include <tonemapping_fragment>
@@ -93,67 +111,169 @@ export class Phone3D {
     this.xrayTarget = 0;
     this.xrayCurrent = 0;
 
-    // 1. Matte Obsidian Aluminum Body
+    // 1. High-detail sculpted Pixel Pro chassis
     this.bodyGroup = new THREE.Group();
-    const chassisGeo = new RoundedBoxGeometry(PHONE_W, PHONE_H, PHONE_D, 5, 0.12);
-    const chassisMat = new THREE.MeshStandardMaterial({
-      color: 0x22201e,
-      roughness: 0.36,
-      metalness: 0.72,
-    });
-    const chassis = new THREE.Mesh(chassisGeo, chassisMat);
-    chassis.castShadow = true;
-    chassis.receiveShadow = true;
-    this.bodyGroup.add(chassis);
 
-    // Side power & volume buttons
-    const btnMat = new THREE.MeshStandardMaterial({
-      color: 0x3b3835,
-      roughness: 0.28,
-      metalness: 0.85,
+    // Polished Champagne-Titanium mid-frame rail (matches Pixel 11 Pro Olive reference + TRMNL Warm Paper)
+    const railShape = createRoundedRectShape(PHONE_W - 0.024, PHONE_H - 0.024, 0.155);
+    const railGeo = new THREE.ExtrudeGeometry(railShape, {
+      depth: PHONE_D - 0.028,
+      bevelEnabled: true,
+      bevelThickness: 0.014,
+      bevelSize: 0.012,
+      bevelSegments: 8,
+      curveSegments: 28,
     });
-    const powerBtn = new THREE.Mesh(new RoundedBoxGeometry(0.025, 0.18, 0.035, 2, 0.008), btnMat);
-    powerBtn.position.set(PHONE_W / 2 + 0.006, 0.34, 0);
+    railGeo.center();
+    const railMat = new THREE.MeshStandardMaterial({
+      color: 0xc4bc9e,
+      roughness: 0.16,
+      metalness: 0.92,
+    });
+    const railMesh = new THREE.Mesh(railGeo, railMat);
+    railMesh.castShadow = true;
+    railMesh.receiveShadow = true;
+    this.bodyGroup.add(railMesh);
+
+    // Front obsidian glass bezel face
+    const frontBezelShape = createRoundedRectShape(PHONE_W - 0.044, PHONE_H - 0.044, 0.145);
+    const frontBezelGeo = new THREE.ShapeGeometry(frontBezelShape, 24);
+    const frontBezelMat = new THREE.MeshPhysicalMaterial({
+      color: 0x111110,
+      roughness: 0.08,
+      metalness: 0.05,
+      clearcoat: 1.0,
+      clearcoatRoughness: 0.06,
+    });
+    const frontBezel = new THREE.Mesh(frontBezelGeo, frontBezelMat);
+    frontBezel.position.z = PHONE_D / 2 + 0.001;
+    this.bodyGroup.add(frontBezel);
+
+    // Matte Olive / Sage frosted rear glass panel (harmonizes with TRMNL's Muted Sage palette)
+    const backPanelGeo = new THREE.ShapeGeometry(frontBezelShape, 24);
+    const backPanelMat = new THREE.MeshPhysicalMaterial({
+      color: 0x949c82,
+      roughness: 0.54,
+      metalness: 0.05,
+      clearcoat: 0.16,
+      clearcoatRoughness: 0.42,
+    });
+    const backPanel = new THREE.Mesh(backPanelGeo, backPanelMat);
+    backPanel.rotation.y = Math.PI;
+    backPanel.position.z = -PHONE_D / 2 - 0.001;
+    this.bodyGroup.add(backPanel);
+
+    // Subtle antenna band lines on top/bottom of side rails
+    const bandMat = new THREE.MeshStandardMaterial({ color: 0x6f6958, roughness: 0.5, metalness: 0.2 });
+    [-0.92, 0.92].forEach((by) => {
+      [-1, 1].forEach((side) => {
+        const band = new THREE.Mesh(new THREE.BoxGeometry(0.006, 0.022, PHONE_D - 0.024), bandMat);
+        band.position.set(side * (PHONE_W / 2 - 0.001), by, 0);
+        this.bodyGroup.add(band);
+      });
+    });
+
+    // Tactile side power & volume buttons (polished champagne titanium)
+    const btnMat = new THREE.MeshStandardMaterial({
+      color: 0xd0c8ab,
+      roughness: 0.15,
+      metalness: 0.94,
+    });
+    const powerBtn = new THREE.Mesh(new RoundedBoxGeometry(0.022, 0.17, 0.032, 3, 0.008), btnMat);
+    powerBtn.position.set(PHONE_W / 2 + 0.006, 0.38, 0);
     this.bodyGroup.add(powerBtn);
 
-    const volBtn = new THREE.Mesh(new RoundedBoxGeometry(0.025, 0.34, 0.035, 2, 0.008), btnMat);
-    volBtn.position.set(PHONE_W / 2 + 0.006, -0.02, 0);
+    const volBtn = new THREE.Mesh(new RoundedBoxGeometry(0.022, 0.34, 0.032, 3, 0.008), btnMat);
+    volBtn.position.set(PHONE_W / 2 + 0.006, 0.02, 0);
     this.bodyGroup.add(volBtn);
 
-    // Signature Pixel-style rear camera visor bar (visible when orbiting 360 deg!)
-    const visorGeo = new RoundedBoxGeometry(PHONE_W - 0.16, 0.24, 0.055, 4, 0.06);
-    const visorMat = new THREE.MeshStandardMaterial({
-      color: 0x2c2a28,
-      roughness: 0.24,
-      metalness: 0.84,
-    });
-    const visor = new THREE.Mesh(visorGeo, visorMat);
-    visor.position.set(0, 0.68, -PHONE_D / 2 - 0.018);
-    visor.castShadow = true;
-    this.bodyGroup.add(visor);
+    // Bottom USB-C port recess + speaker dots
+    const portMat = new THREE.MeshStandardMaterial({ color: 0x0b0b0a, roughness: 0.8, metalness: 0.2 });
+    const usbc = new THREE.Mesh(new RoundedBoxGeometry(0.14, 0.016, 0.036, 2, 0.006), portMat);
+    usbc.position.set(0, -PHONE_H / 2 + 0.002, 0);
+    this.bodyGroup.add(usbc);
 
-    const lensGeo = new THREE.CylinderGeometry(0.068, 0.068, 0.02, 24);
-    const lensMat = new THREE.MeshStandardMaterial({
-      color: 0x0b0c10,
-      roughness: 0.08,
-      metalness: 0.9,
+    // Top earpiece slit on front bezel
+    const earpiece = new THREE.Mesh(new RoundedBoxGeometry(0.18, 0.012, 0.006, 2, 0.004), portMat);
+    earpiece.position.set(0, PHONE_H / 2 - 0.048, PHONE_D / 2 + 0.002);
+    this.bodyGroup.add(earpiece);
+
+    // Signature Pixel 11 Pro pill-shaped rear camera visor (wider, taller, thin champagne rim, flush glass)
+    const visorY = 0.72;
+    const visorShape = createRoundedRectShape(1.11, 0.36, 0.18);
+    const visorGeo = new THREE.ExtrudeGeometry(visorShape, {
+      depth: 0.052,
+      bevelEnabled: true,
+      bevelThickness: 0.012,
+      bevelSize: 0.008,
+      bevelSegments: 6,
+      curveSegments: 32,
     });
-    [-0.26, 0.02].forEach((lx) => {
-      const lens = new THREE.Mesh(lensGeo, lensMat);
-      lens.rotation.x = Math.PI / 2;
-      lens.position.set(lx, 0.68, -PHONE_D / 2 - 0.042);
-      this.bodyGroup.add(lens);
+    visorGeo.center();
+    const visorMesh = new THREE.Mesh(visorGeo, railMat);
+    visorMesh.position.set(0, visorY, -PHONE_D / 2 - 0.026);
+    visorMesh.castShadow = true;
+    this.bodyGroup.add(visorMesh);
+
+    // Continuous flush glossy obsidian glass pill inlay leaving a razor-thin champagne-titanium rim
+    const inlayShape = createRoundedRectShape(1.06, 0.312, 0.156);
+    const inlayGeo = new THREE.ShapeGeometry(inlayShape, 32);
+    const inlayMat = new THREE.MeshPhysicalMaterial({
+      color: 0x0b0b0c,
+      roughness: 0.05,
+      metalness: 0.08,
+      clearcoat: 1.0,
+      clearcoatRoughness: 0.04,
+    });
+    const inlayMesh = new THREE.Mesh(inlayGeo, inlayMat);
+    inlayMesh.rotation.y = Math.PI;
+    inlayMesh.position.set(0, visorY, -PHONE_D / 2 - 0.0645);
+    this.bodyGroup.add(inlayMesh);
+
+    // Three flush under-glass camera optics (subtle dark barrels + sapphire-violet AR coating glint)
+    // Looking at the back (-Z facing viewer): left is +X, right is -X (so flash sits on the right at -X)
+    const barrelMat = new THREE.MeshStandardMaterial({ color: 0x15161a, roughness: 0.3, metalness: 0.5 });
+    const glintMat = new THREE.MeshPhysicalMaterial({
+      color: 0x1b284d,
+      emissive: 0x131e3d,
+      emissiveIntensity: 0.45,
+      roughness: 0.06,
+      metalness: 0.25,
+      clearcoat: 1.0,
     });
 
-    const flashGeo = new THREE.CylinderGeometry(0.032, 0.032, 0.016, 18);
-    const flashMat = new THREE.MeshStandardMaterial({
-      color: 0xfff1d6,
-      roughness: 0.2,
-      metalness: 0.1,
+    [
+      { x: 0.30, r: 0.072, inner: 0.036 },  // Ultrawide (left)
+      { x: 0.06, r: 0.082, inner: 0.044 },  // Main Wide (center, largest)
+      { x: -0.15, r: 0.056, inner: 0.026 }, // Telephoto (center-right)
+    ].forEach(({ x, r, inner }) => {
+      const barrel = new THREE.Mesh(new THREE.CircleGeometry(r, 28), barrelMat);
+      barrel.rotation.y = Math.PI;
+      barrel.position.set(x, visorY, -PHONE_D / 2 - 0.0652);
+      this.bodyGroup.add(barrel);
+
+      const optic = new THREE.Mesh(new THREE.CircleGeometry(inner, 24), glintMat);
+      optic.rotation.y = Math.PI;
+      optic.position.set(x, visorY, -PHONE_D / 2 - 0.0656);
+      this.bodyGroup.add(optic);
+
+      // Tiny sapphire specular dot inside lens
+      const spec = new THREE.Mesh(
+        new THREE.CircleGeometry(inner * 0.28, 16),
+        new THREE.MeshBasicMaterial({ color: 0x4f68a8 })
+      );
+      spec.rotation.y = Math.PI;
+      spec.position.set(x + inner * 0.26, visorY + inner * 0.22, -PHONE_D / 2 - 0.066);
+      this.bodyGroup.add(spec);
     });
-    const flash = new THREE.Mesh(flashGeo, flashMat);
-    flash.rotation.x = Math.PI / 2;
-    flash.position.set(0.32, 0.68, -PHONE_D / 2 - 0.042);
+
+    // Centered circular matte silver-white LED flash on the right side of the pill
+    const flash = new THREE.Mesh(
+      new THREE.CircleGeometry(0.052, 28),
+      new THREE.MeshStandardMaterial({ color: 0xd8d9d6, roughness: 0.35, metalness: 0.08 })
+    );
+    flash.rotation.y = Math.PI;
+    flash.position.set(-0.355, visorY, -PHONE_D / 2 - 0.0655);
     this.bodyGroup.add(flash);
 
     this.group.add(this.bodyGroup);
@@ -201,18 +321,18 @@ export class Phone3D {
     this.screenMesh.name = "phone-screen";
     this.screenGroup.add(this.screenMesh);
 
-    // Subtle specular glass overlay
+    // Subtle specular Gorilla Glass overlay matching the rounded front glass silhouette (no sharp rectangle corners!)
     const glassMat = new THREE.MeshPhysicalMaterial({
       color: 0xffffff,
       roughness: 0.08,
       metalness: 0.0,
       transparent: true,
-      opacity: 0.055,
+      opacity: 0.045,
       clearcoat: 1.0,
       clearcoatRoughness: 0.08,
       depthWrite: false,
     });
-    const glassMesh = new THREE.Mesh(screenGeo, glassMat);
+    const glassMesh = new THREE.Mesh(frontBezelGeo, glassMat);
     glassMesh.position.z = 0.002;
     this.screenGroup.add(glassMesh);
 
@@ -284,7 +404,6 @@ export class Phone3D {
       const cx = (x + w / 2 - 0.5) * SCREEN_W;
       const cy = (0.5 - (y + hgt / 2)) * SCREEN_H;
 
-      // Subtle glowing Vermilion ring + center dot (kept compact so button text stays crisp)
       const ringGeo = new THREE.RingGeometry(0.026, 0.04, 28);
       const ringMat = new THREE.MeshBasicMaterial({
         color: 0xf8654b,
@@ -341,32 +460,27 @@ export class Phone3D {
   }
 
   update(dt, elapsed, reducedMotion) {
-    // Screen transition progress
     if (this.transitionProgress < 1) {
       this.transitionProgress = Math.min(1, this.transitionProgress + dt * (reducedMotion ? 8 : 4.2));
       this.screenUniforms.uMix.value = this.transitionProgress;
     }
 
-    // Spring haptic recoil on tap
     const springK = 85;
     const damping = 11;
     const force = -springK * this.recoilAngle - damping * this.recoilVel;
     this.recoilVel += force * dt;
     this.recoilAngle += this.recoilVel * dt;
 
-    // Gentle idle float (disabled in reduced motion)
     const floatY = reducedMotion ? 0 : Math.sin(elapsed * 1.15) * 0.022;
     this.group.position.y = -0.05 + floatY;
     this.group.rotation.x = this.recoilAngle;
 
-    // Privacy X-Ray exploded layers
     this.xrayCurrent += (this.xrayTarget - this.xrayCurrent) * Math.min(1, dt * 6);
     this.bodyGroup.position.z = -0.26 * this.xrayCurrent;
     this.tinkPlane.position.z = PHONE_D / 2 + 0.002 + 0.16 * this.xrayCurrent;
     this.tinkMat.opacity = 0.42 * this.xrayCurrent;
     this.screenGroup.position.z = PHONE_D / 2 + 0.004 + 0.48 * this.xrayCurrent;
 
-    // Animate hotspot guide rings
     if (this.showHotspots) {
       this.hotspotMeshes.forEach((holder, idx) => {
         const hovered = holder.userData.hovered;

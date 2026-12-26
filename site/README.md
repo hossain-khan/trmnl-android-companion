@@ -30,8 +30,8 @@ site/
     ├── screens.js              # Declarative 27-screen flow graph, chapters, camera presets, UV hotspots
     ├── sound.js                # Procedural Web Audio API tactile sounds (zero external audio files)
     └── scene/
-        ├── studio.js           # Three.js renderer, OrbitControls, desk grid, Day/Night lights, camera flights
-        ├── phone3d.js          # Procedural 3D Pixel phone, screen transition shader, tap recoil, X-Ray layers
+        ├── studio.js           # Three.js renderer, RoomEnvironment IBL, OrbitControls, desk grid, Day/Night lights
+        ├── phone3d.js          # Sculpted Pixel 11 Pro Olive chassis, rounded glass & screen shader, tap recoil, X-Ray
         ├── trmnlDisplay3d.js   # Real TRMNL OG CAD enclosure (STLLoader) + GLSL 1-bit Bayer e-paper shader
         └── syncBeam3d.js       # 3D Bezier Vermilion pixel-packet stream + mid-air Gateway Cloud node
 ```
