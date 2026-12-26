@@ -7,8 +7,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.5.1] - 2026-12-25
+
 ### Added
-- Linked the newly open-sourced API Gateway repository (`trmnl-companion-worker`) across the About screen, Privacy & Disclosures screen, About Gateway Server sheet, and README.
+- Linked the newly open-sourced API Gateway repository (`trmnl-companion-worker`) across the About screen, Privacy & Disclosures screen, About Gateway Server sheet, and README (#51).
+
+### Changed
+- Refreshed the README **TRMNL Display Layouts** showcase with the redesigned TRMNL OG 1-bit e-paper layouts across all dashboard modes (#49).
 
 ## [0.5.0] - 2026-12-25
 
@@ -84,7 +89,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **Payload Deduplication**: Skips redundant uploads when daily summaries have not changed and surfaces clear `"Up to date - no new changes"` feedback.
 - **R8 Release Hardening & Signing**: Minified release builds, cryptographic signature verification in CI, and automated GitHub Release APK/AAB publishing (`trmnl-companion-v<version>`).
 
-[Unreleased]: https://github.com/hossain-khan/trmnl-android-companion/compare/0.5.0...HEAD
+[Unreleased]: https://github.com/hossain-khan/trmnl-android-companion/compare/0.5.1...HEAD
+[0.5.1]: https://github.com/hossain-khan/trmnl-android-companion/compare/0.5.0...0.5.1
 [0.5.0]: https://github.com/hossain-khan/trmnl-android-companion/compare/0.4.0...0.5.0
 [0.4.0]: https://github.com/hossain-khan/trmnl-android-companion/compare/0.3.0...0.4.0
 [0.3.0]: https://github.com/hossain-khan/trmnl-android-companion/compare/0.2.1...0.3.0
