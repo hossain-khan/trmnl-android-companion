@@ -47,6 +47,25 @@ export const CAMERA_PRESETS = {
   },
 };
 
+function buildSyncSettingsHotspots(activeId) {
+  const chips = [
+    { id: "10a", label: "30m cadence", uv: [0.08, 0.195, 0.16, 0.052] },
+    { id: "10", label: "1h cadence", uv: [0.25, 0.195, 0.14, 0.052] },
+    { id: "10b", label: "3h cadence", uv: [0.4, 0.195, 0.14, 0.052] },
+    { id: "10c", label: "6h cadence", uv: [0.54, 0.195, 0.14, 0.052] },
+    { id: "10d", label: "12h cadence", uv: [0.69, 0.195, 0.17, 0.052] },
+  ];
+  return [
+    { label: "Back to Dashboard", uv: [0.02, 0.01, 0.14, 0.07], target: "24" },
+    { label: "About TRMNL Companion", uv: [0.87, 0.01, 0.12, 0.07], target: "11" },
+    ...chips
+      .filter((c) => c.id !== activeId)
+      .map((c) => ({ label: `Set ${c.label}`, uv: c.uv, target: c.id, action: "inplace", hideMarker: true })),
+    { label: "View App Intro -> Onboarding", uv: [0.05, 0.57, 0.9, 0.12], target: "01" },
+    { label: "Recent Activity (20 events)", uv: [0.05, 0.73, 0.9, 0.22], target: "25" },
+  ];
+}
+
 export const SCREENS = [
   {
     id: "01",
@@ -355,19 +374,54 @@ export const SCREENS = [
     ],
   },
   {
+    id: "10a",
+    file: "10a_sync_settings_30m.png",
+    chapter: "activity",
+    title: "Sync cadence: every 30 min",
+    desc: "Tap any frequency chip (30m, 1h, 3h, 6h, 12h) on the 3D phone to watch the proportional 12-hour cadence dial and selection update in place.",
+    camera: "phoneClose",
+    display: "combined",
+    hotspots: buildSyncSettingsHotspots("10a"),
+  },
+  {
     id: "10",
     file: "10_sync_settings.png",
     chapter: "activity",
-    title: "Sync cadence & alerts",
+    title: "Sync cadence: hourly (1h)",
     desc: "Pick 30m to 12h intervals with a proportional 12-hour dial icon, configure quiet sync notifications, replay onboarding, or open About.",
     camera: "phoneClose",
     display: "combined",
-    hotspots: [
-      { label: "Back to Dashboard", uv: [0.02, 0.01, 0.14, 0.07], target: "24" },
-      { label: "About TRMNL Companion", uv: [0.87, 0.01, 0.12, 0.07], target: "11" },
-      { label: "View App Intro -> Onboarding", uv: [0.05, 0.57, 0.90, 0.12], target: "01" },
-      { label: "Recent Activity & Filters", uv: [0.08, 0.86, 0.84, 0.08], target: "25" },
-    ],
+    hotspots: buildSyncSettingsHotspots("10"),
+  },
+  {
+    id: "10b",
+    file: "10b_sync_settings_3h.png",
+    chapter: "activity",
+    title: "Sync cadence: every 3 hours",
+    desc: "A balanced 3-hour cadence (90-degree dial sweep) keeps your TRMNL display fresh throughout the day with minimal battery impact.",
+    camera: "phoneClose",
+    display: "combined",
+    hotspots: buildSyncSettingsHotspots("10b"),
+  },
+  {
+    id: "10c",
+    file: "10c_sync_settings_6h.png",
+    chapter: "activity",
+    title: "Sync cadence: every 6 hours",
+    desc: "A half-day 6-hour cadence (180-degree dial sweep) for calm morning, afternoon, and evening e-paper refreshes.",
+    camera: "phoneClose",
+    display: "combined",
+    hotspots: buildSyncSettingsHotspots("10c"),
+  },
+  {
+    id: "10d",
+    file: "10d_sync_settings_12h.png",
+    chapter: "activity",
+    title: "Sync cadence: every 12 hours",
+    desc: "Twice-daily 12-hour cadence (full 360-degree dial sweep) for ultra-low-power background syncing.",
+    camera: "phoneClose",
+    display: "combined",
+    hotspots: buildSyncSettingsHotspots("10d"),
   },
   {
     id: "25",
