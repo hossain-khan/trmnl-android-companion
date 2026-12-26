@@ -54,11 +54,13 @@ import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.geometry.lerp
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ColorFilter
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.StrokeJoin
+import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.clipRect
 import androidx.compose.ui.res.painterResource
@@ -285,6 +287,8 @@ fun TrmnlDisplayIllustration(
     modifier: Modifier = Modifier,
     syncFeedback: DisplaySyncFeedback = DisplaySyncFeedback.Idle,
     onFeedbackSettled: (Long) -> Unit = {},
+    pairingProgress: (() -> Float)? = null,
+    pairingArtworkAlpha: () -> Float = { 1f },
 ) {
     val surface = MaterialTheme.colorScheme.surface
     val surfaceVariant = MaterialTheme.colorScheme.surfaceVariant
@@ -520,6 +524,22 @@ fun TrmnlDisplayIllustration(
             )
         }
 
+        pairingProgress?.invoke()?.let { progress ->
+            val alpha = ((1f - progress) / 0.22f).coerceIn(0f, 1f) * pairingArtworkAlpha()
+            if (alpha > 0f) {
+                drawPairingConfirmation(
+                    topLeft = Offset(windowLeft, windowTop),
+                    panelSize = Size(windowW, windowH),
+                    progress = progress,
+                    alpha = alpha,
+                    paper = surfaceVariant,
+                    ink = onSurface,
+                    accent = brandOrange,
+                    success = successColor,
+                )
+            }
+        }
+
         // Overlay iconic TRMNL OG vector chassis, recessed bezel & bottom chin logo
         with(ogFramePainter) {
             draw(
@@ -527,6 +547,74 @@ fun TrmnlDisplayIllustration(
                 colorFilter = ColorFilter.tint(onSurface.copy(alpha = 0.88f)),
             )
         }
+    }
+}
+
+/** Prints a short pairing confirmation on the same miniature display used for sync. */
+private fun DrawScope.drawPairingConfirmation(
+    topLeft: Offset,
+    panelSize: Size,
+    progress: Float,
+    alpha: Float,
+    paper: Color,
+    ink: Color,
+    accent: Color,
+    success: Color,
+) {
+    drawRoundRect(paper.copy(alpha = alpha), topLeft, panelSize, CornerRadius(2.dp.toPx()))
+    val w = panelSize.width
+    val h = panelSize.height
+    val centerY = topLeft.y + h * 0.5f
+    val phoneSize = Size(w * 0.16f, h * 0.52f)
+    val phoneOrigin = Offset(topLeft.x + w * 0.12f, centerY - phoneSize.height * 0.5f)
+    drawRoundRect(
+        color = ink.copy(alpha = 0.8f * alpha),
+        topLeft = phoneOrigin,
+        size = phoneSize,
+        cornerRadius = CornerRadius(2.5.dp.toPx()),
+        style = Stroke(1.4.dp.toPx()),
+    )
+    drawLine(
+        color = ink.copy(alpha = 0.55f * alpha),
+        start = Offset(phoneOrigin.x + phoneSize.width * 0.35f, phoneOrigin.y + phoneSize.height * 0.81f),
+        end = Offset(phoneOrigin.x + phoneSize.width * 0.65f, phoneOrigin.y + phoneSize.height * 0.81f),
+        strokeWidth = 1.dp.toPx(),
+        cap = StrokeCap.Round,
+    )
+
+    val trail = (progress / 0.40f).coerceIn(0f, 1f)
+    for (index in 0..4) {
+        val dotAlpha = (trail * 5f - index).coerceIn(0f, 1f) * alpha
+        drawCircle(
+            color = accent.copy(alpha = dotAlpha),
+            radius = 1.1.dp.toPx(),
+            center = Offset(topLeft.x + w * (0.35f + index * 0.065f), centerY),
+        )
+    }
+
+    val check = ((progress - 0.40f) / 0.16f).coerceIn(0f, 1f)
+    val checkCenter = Offset(topLeft.x + w * 0.78f, centerY)
+    val radius = h * 0.22f
+    drawCircle(
+        color = success.copy(alpha = 0.16f * check * alpha),
+        radius = radius,
+        center = checkCenter,
+    )
+    if (check > 0f) {
+        val start = checkCenter + Offset(-radius * 0.42f, 0f)
+        val corner = checkCenter + Offset(-radius * 0.12f, radius * 0.28f)
+        val end = checkCenter + Offset(radius * 0.44f, -radius * 0.34f)
+        val path =
+            Path().apply {
+                moveTo(start.x, start.y)
+                val firstSegment = lerp(start, corner, (check / 0.35f).coerceAtMost(1f))
+                lineTo(firstSegment.x, firstSegment.y)
+                if (check > 0.35f) {
+                    val secondSegment = lerp(corner, end, (check - 0.35f) / 0.65f)
+                    lineTo(secondSegment.x, secondSegment.y)
+                }
+            }
+        drawPath(path, success.copy(alpha = alpha), style = Stroke(2.dp.toPx(), cap = StrokeCap.Round, join = StrokeJoin.Round))
     }
 }
 

@@ -4,6 +4,7 @@ import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.RepeatMode
 import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.infiniteRepeatable
 import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.tween
@@ -509,11 +510,19 @@ fun DashboardContent(
     val pairedAt = (state.pairingState as? PairingState.Paired)?.pairedAtEpochMs
     var confirmedAt by rememberSaveable { mutableStateOf<Long?>(null) }
     val pairingProgress = remember { Animatable(1f) }
+    var dismissPairingArtwork by remember { mutableStateOf(false) }
+    val pairingArtworkAlpha =
+        animateFloatAsState(
+            targetValue = if (dismissPairingArtwork || activeDisplayFeedback !is DisplaySyncFeedback.Idle) 0f else 1f,
+            animationSpec = tween(durationMillis = 150),
+            label = "pairingArtworkAlpha",
+        )
 
     LaunchedEffect(state.pairingConfirmation) {
         val receipt = state.pairingConfirmation ?: return@LaunchedEffect
         if (confirmedAt != receipt.pairedAtEpochMs) {
             pairingProgress.snapTo(0f)
+            dismissPairingArtwork = false
             confirmedAt = receipt.pairedAtEpochMs
             haptic.performHapticFeedback(HapticFeedbackType.Confirm)
         }
@@ -522,7 +531,7 @@ fun DashboardContent(
 
     LaunchedEffect(confirmedAt) {
         if (confirmedAt != null && pairingProgress.value < 1f) {
-            pairingProgress.animateTo(1f, tween(durationMillis = 760))
+            pairingProgress.animateTo(1f, tween(durationMillis = 1_250, easing = LinearEasing))
         }
     }
 
@@ -637,10 +646,9 @@ fun DashboardContent(
             item(key = "pairing_card") {
                 PairingStatusCard(
                     pairingState = state.pairingState,
-                    showPairingConfirmation =
-                        pairedAt != null && pairedAt == confirmedAt &&
-                            activeDisplayFeedback is DisplaySyncFeedback.Idle,
+                    newlyPaired = pairedAt != null && pairedAt == confirmedAt,
                     pairingProgress = { pairingProgress.value },
+                    pairingArtworkAlpha = { pairingArtworkAlpha.value },
                     primaryAction = state.primaryAction,
                     displaySyncFeedback = activeDisplayFeedback,
                     syncIntervalMinutes = state.syncIntervalMinutes,
@@ -648,7 +656,7 @@ fun DashboardContent(
                     onOpenPairing = { state.eventSink(DashboardScreen.Event.OpenPairing) },
                     onOpenSyncSettings = { state.eventSink(DashboardScreen.Event.OpenSyncSettings) },
                     onPrimaryAction = {
-                        confirmedAt = null
+                        dismissPairingArtwork = true
                         if (state.primaryAction == DashboardScreen.PrimaryAction.CHOOSE_DATA_SOURCES) {
                             scope.launch {
                                 val headerIndex = if (state.unpairedReason == null) 1 else 2
@@ -705,8 +713,9 @@ fun DashboardContent(
 @Composable
 private fun PairingStatusCard(
     pairingState: PairingState,
-    showPairingConfirmation: Boolean,
+    newlyPaired: Boolean,
     pairingProgress: () -> Float,
+    pairingArtworkAlpha: () -> Float,
     primaryAction: DashboardScreen.PrimaryAction,
     displaySyncFeedback: DisplaySyncFeedback,
     syncIntervalMinutes: Long,
@@ -737,20 +746,15 @@ private fun PairingStatusCard(
         }
 
     TrmnlPaperCard {
-        if (showPairingConfirmation) {
-            val artworkModifier = Modifier.align(Alignment.CenterHorizontally)
-            PairingConfirmationArtwork(
-                progress = pairingProgress,
-                modifier = artworkModifier,
-            )
-            Text(
-                text = "You're connected!",
-                style = MaterialTheme.typography.titleLarge,
-                modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite },
-            )
-        } else {
-            PairingStatusHeader(pairingState, isCheckingPairing, displaySyncFeedback, onFeedbackSettled)
-        }
+        PairingStatusHeader(
+            pairingState = pairingState,
+            isCheckingPairing = isCheckingPairing,
+            newlyPaired = newlyPaired,
+            pairingProgress = pairingProgress,
+            pairingArtworkAlpha = pairingArtworkAlpha,
+            displaySyncFeedback = displaySyncFeedback,
+            onFeedbackSettled = onFeedbackSettled,
+        )
 
         Spacer(modifier = Modifier.height(16.dp))
 
@@ -871,6 +875,9 @@ private fun PairingStatusCard(
 private fun PairingStatusHeader(
     pairingState: PairingState,
     isCheckingPairing: Boolean,
+    newlyPaired: Boolean,
+    pairingProgress: () -> Float,
+    pairingArtworkAlpha: () -> Float,
     displaySyncFeedback: DisplaySyncFeedback,
     onFeedbackSettled: (Long) -> Unit,
 ) {
@@ -887,14 +894,14 @@ private fun PairingStatusHeader(
         ) {
             TrmnlStatusPill(
                 text =
-                    if (isPaired) {
-                        "Connected"
-                    } else if (isCheckingPairing) {
-                        "Checking…"
-                    } else {
-                        "Not Paired"
+                    when {
+                        newlyPaired -> "You're connected!"
+                        isPaired -> "Connected"
+                        isCheckingPairing -> "Checking…"
+                        else -> "Not Paired"
                     },
                 colors = if (isPaired) extendedColors.success else extendedColors.info,
+                modifier = if (newlyPaired) Modifier.semantics { liveRegion = LiveRegionMode.Polite } else Modifier,
             )
             Text(
                 text =
@@ -920,6 +927,8 @@ private fun PairingStatusHeader(
             isConnected = isPaired,
             syncFeedback = displaySyncFeedback,
             onFeedbackSettled = onFeedbackSettled,
+            pairingProgress = pairingProgress.takeIf { newlyPaired },
+            pairingArtworkAlpha = pairingArtworkAlpha,
         )
     }
 }
