@@ -6,6 +6,7 @@ import android.content.pm.PackageManager
 import android.net.Uri
 import android.os.Build
 import android.provider.Settings
+import android.text.format.DateFormat
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.horizontalScroll
@@ -69,9 +70,6 @@ import dev.zacsweers.metro.AssistedFactory
 import dev.zacsweers.metro.AssistedInject
 import kotlinx.coroutines.launch
 import kotlinx.serialization.Serializable
-import us.trmnl.companion.core.model.SyncLogEntry
-import us.trmnl.companion.core.model.SyncLogOutcome
-import us.trmnl.companion.core.model.SyncSourceId
 import us.trmnl.companion.core.security.CredentialStore
 import us.trmnl.companion.core.sync.BatteryRestrictionChecker
 import us.trmnl.companion.core.sync.StaleSyncNotifier
@@ -84,9 +82,6 @@ import us.trmnl.companion.core.ui.components.TrmnlStatusBanner
 import us.trmnl.companion.core.ui.components.TrmnlStatusPill
 import us.trmnl.companion.core.ui.theme.TrmnlTheme
 import us.trmnl.companion.feature.privacy.AboutAppScreen
-import java.time.Instant
-import java.time.ZoneId
-import java.time.format.DateTimeFormatter
 import us.trmnl.companion.core.ui.R as UiR
 
 /**
@@ -96,13 +91,7 @@ import us.trmnl.companion.core.ui.R as UiR
 @Serializable
 @CircuitSerializable(AppScope::class)
 data object SyncSettingsScreen : Screen {
-    @Immutable
-    data class SyncHistoryItem(
-        val timestampLabel: String,
-        val sourceLabel: String,
-        val outcome: SyncLogOutcome,
-        val detailLabel: String,
-    )
+    const val INLINE_RECENT_HISTORY_LIMIT = 10
 
     @Immutable
     data class State(
@@ -110,6 +99,7 @@ data object SyncSettingsScreen : Screen {
         val isBackgroundRestricted: Boolean,
         val staleSyncAlertsEnabled: Boolean,
         val recentHistory: List<SyncHistoryItem>,
+        val totalHistoryCount: Int,
         val eventSink: (Event) -> Unit,
     ) : CircuitUiState
 
@@ -123,6 +113,8 @@ data object SyncSettingsScreen : Screen {
         data object OpenAppIntro : Event
 
         data object OpenAboutApp : Event
+
+        data object OpenSyncHistory : Event
 
         data class SelectSyncInterval(
             val minutes: Long,
@@ -161,13 +153,19 @@ class SyncSettingsPresenter(
             isBackgroundRestricted = batteryRestrictionChecker.isBackgroundRestricted()
         }
 
-        val historyItems = remember(rawHistory) { rawHistory.map { it.toHistoryItem() } }
+        val historyItems =
+            remember(rawHistory) {
+                rawHistory
+                    .take(SyncSettingsScreen.INLINE_RECENT_HISTORY_LIMIT)
+                    .map { it.toSyncHistoryItem() }
+            }
 
         return SyncSettingsScreen.State(
             syncIntervalMinutes = syncIntervalMinutes,
             isBackgroundRestricted = isBackgroundRestricted,
             staleSyncAlertsEnabled = staleSyncAlertsEnabled,
             recentHistory = historyItems,
+            totalHistoryCount = rawHistory.size,
         ) { event ->
             when (event) {
                 SyncSettingsScreen.Event.NavigateBack -> {
@@ -188,6 +186,10 @@ class SyncSettingsPresenter(
 
                 SyncSettingsScreen.Event.OpenAboutApp -> {
                     navigator.goTo(AboutAppScreen)
+                }
+
+                SyncSettingsScreen.Event.OpenSyncHistory -> {
+                    navigator.goTo(SyncHistoryScreen)
                 }
 
                 is SyncSettingsScreen.Event.SelectSyncInterval -> {
@@ -226,6 +228,7 @@ fun SyncSettingsContent(
     modifier: Modifier = Modifier,
 ) {
     val context = LocalContext.current
+    val is24Hour = remember(context) { DateFormat.is24HourFormat(context) }
     val lifecycleOwner = LocalLifecycleOwner.current
     val extendedColors = TrmnlTheme.extendedColors
     val permissionLauncher =
@@ -403,7 +406,7 @@ fun SyncSettingsContent(
                         verticalArrangement = Arrangement.spacedBy(2.dp),
                     ) {
                         Text(
-                            text = "Stale sync alerts",
+                            text = "Stale Sync Alerts",
                             style = MaterialTheme.typography.titleMedium,
                             color = MaterialTheme.colorScheme.onSurface,
                         )
@@ -477,10 +480,18 @@ fun SyncSettingsContent(
                         )
                         Text(
                             text =
-                                if (state.recentHistory.isEmpty()) {
-                                    "Stored on-device only (last 20 events)"
-                                } else {
-                                    "${state.recentHistory.size} recent on-device events"
+                                when {
+                                    state.totalHistoryCount == 0 -> {
+                                        "Stored on-device only (last ${SyncPreferencesRepository.MAX_SYNC_HISTORY_ENTRIES} events)"
+                                    }
+
+                                    state.totalHistoryCount > state.recentHistory.size -> {
+                                        "Showing latest ${state.recentHistory.size} of ${state.totalHistoryCount} events"
+                                    }
+
+                                    else -> {
+                                        "${state.totalHistoryCount} recent on-device events"
+                                    }
                                 },
                             style =
                                 MaterialTheme.typography.bodySmall.copy(
@@ -489,7 +500,7 @@ fun SyncSettingsContent(
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
                     }
-                    if (state.recentHistory.isNotEmpty()) {
+                    if (state.totalHistoryCount > 0) {
                         TextButton(
                             onClick = { state.eventSink(SyncSettingsScreen.Event.ClearHistory) },
                         ) {
@@ -514,59 +525,28 @@ fun SyncSettingsContent(
                                 color = MaterialTheme.colorScheme.outlineVariant,
                             )
                         }
-                        val (pillText, pillColors) =
-                            when (item.outcome) {
-                                SyncLogOutcome.SENT -> "Sent" to extendedColors.success
-                                SyncLogOutcome.UNCHANGED -> "Up to date" to extendedColors.info
-                                SyncLogOutcome.SKIPPED -> "Skipped" to extendedColors.warning
-                                SyncLogOutcome.FAILED -> "Failed" to extendedColors.errorStatus
-                            }
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.SpaceBetween,
-                            verticalAlignment = Alignment.CenterVertically,
-                        ) {
-                            Column(
-                                modifier = Modifier.weight(1f),
-                                verticalArrangement = Arrangement.spacedBy(2.dp),
-                            ) {
-                                Text(
-                                    text = item.sourceLabel,
-                                    style = MaterialTheme.typography.bodyMedium,
-                                    color = MaterialTheme.colorScheme.onSurface,
-                                )
-                                val subtitle =
-                                    if (item.detailLabel.isBlank()) {
-                                        item.timestampLabel
-                                    } else {
-                                        "${item.timestampLabel} · ${item.detailLabel}"
-                                    }
-                                Text(
-                                    text = subtitle,
-                                    style =
-                                        MaterialTheme.typography.labelSmall.copy(
-                                            fontFeatureSettings = "tnum",
-                                        ),
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                )
-                            }
-                            Spacer(modifier = Modifier.width(8.dp))
-                            TrmnlStatusPill(text = pillText, colors = pillColors)
-                        }
+                        SyncHistoryRow(item = item, is24Hour = is24Hour)
+                    }
+                    Spacer(modifier = Modifier.height(14.dp))
+                    OutlinedButton(
+                        onClick = { state.eventSink(SyncSettingsScreen.Event.OpenSyncHistory) },
+                        shape = CircleShape,
+                        modifier = Modifier.fillMaxWidth(),
+                    ) {
+                        Text(
+                            text =
+                                if (state.totalHistoryCount > state.recentHistory.size) {
+                                    "View All Activity (${state.totalHistoryCount})"
+                                } else {
+                                    "View All Activity & Filters"
+                                },
+                        )
                     }
                 }
             }
         }
     }
 }
-
-private val syncTimeFormatter: DateTimeFormatter = DateTimeFormatter.ofPattern("MMM d, HH:mm")
-
-internal fun formatSyncTime(epochMs: Long): String =
-    Instant
-        .ofEpochMilli(epochMs)
-        .atZone(ZoneId.systemDefault())
-        .format(syncTimeFormatter)
 
 internal fun formatIntervalChip(minutes: Long): String =
     when {
@@ -581,23 +561,3 @@ internal fun formatCadenceLabel(minutes: Long): String =
         60L -> "hourly"
         else -> "every ${minutes / 60L} hours"
     }
-
-private fun SyncLogEntry.toHistoryItem(): SyncSettingsScreen.SyncHistoryItem {
-    val sourceLabel =
-        when (sourceId) {
-            SyncSourceId.HEALTH_CONNECT -> "Health Connect"
-            SyncSourceId.SCREEN_TIME -> "Screen Time"
-        }
-    val detailParts =
-        buildList {
-            if (byteSize != null) add("$byteSize B")
-            if (!message.isNullOrBlank() && outcome != SyncLogOutcome.UNCHANGED) add(message)
-            if (isManual) add("Manual")
-        }
-    return SyncSettingsScreen.SyncHistoryItem(
-        timestampLabel = formatSyncTime(timestampEpochMs),
-        sourceLabel = sourceLabel,
-        outcome = outcome,
-        detailLabel = detailParts.joinToString(" · "),
-    )
-}

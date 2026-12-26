@@ -84,7 +84,7 @@ interface SyncPreferencesRepository {
     suspend fun setRateLimitedUntilEpochMs(epochMs: Long?)
 
     companion object {
-        const val MAX_SYNC_HISTORY_ENTRIES = 20
+        const val MAX_SYNC_HISTORY_ENTRIES = 100
         val SUPPORTED_INTERVALS_MINUTES = listOf(30L, 60L, 180L, 360L, 720L)
     }
 }
