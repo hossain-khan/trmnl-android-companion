@@ -1,5 +1,7 @@
 package us.trmnl.companion.core.ui.components
 
+import android.content.ClipData
+import android.content.ClipboardManager
 import androidx.annotation.DrawableRes
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.Animatable
@@ -7,6 +9,7 @@ import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.RepeatMode
 import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.infiniteRepeatable
 import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.tween
@@ -34,12 +37,14 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedCard
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.LaunchedEffect
@@ -51,7 +56,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
@@ -64,7 +68,11 @@ import androidx.compose.ui.graphics.StrokeJoin
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.clipRect
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
@@ -650,62 +658,231 @@ private fun formatJsonForDisplay(rawJson: String): String =
     }.getOrDefault(rawJson)
 
 /**
- * Quiet, collapsible debug payload preview card so users aren't confronted with raw JSON by default.
+ * Single label/value row shown in the local "What gets shared" preview ledger.
+ */
+@Immutable
+data class PayloadLedgerEntry(
+    val label: String,
+    val value: String,
+)
+
+/**
+ * Local "What gets shared" verification summary, byte budget meter, metric ledger,
+ * and collapsible syntax-highlighted JSON preview.
  *
  * Renders the JSON payload with `dev.hossain:compose-highlight` only while expanded so the
  * underlying Highlight.js WebView is created lazily and destroyed on collapse or exit.
  */
 @Composable
 fun TrmnlCollapsiblePayloadCard(
-    statusLine: String,
+    byteSize: Int,
+    maxBytes: Int,
     payloadText: String,
+    ledgerEntries: List<PayloadLedgerEntry> = emptyList(),
     modifier: Modifier = Modifier,
 ) {
-    var expanded by remember { mutableStateOf(false) }
+    var expanded by remember(payloadText) { mutableStateOf(false) }
+    var copied by remember(payloadText) { mutableStateOf(false) }
+    var meterRevealed by remember(payloadText) { mutableStateOf(false) }
+    val context = LocalContext.current
     val extendedColors = TrmnlTheme.extendedColors
     val formattedPayload = remember(payloadText) { formatJsonForDisplay(payloadText) }
 
-    Column(modifier = modifier.fillMaxWidth()) {
+    LaunchedEffect(payloadText) {
+        meterRevealed = true
+    }
+
+    val meterFraction =
+        remember(byteSize, maxBytes) {
+            if (maxBytes <= 0) 0f else (byteSize.toFloat() / maxBytes.toFloat()).coerceIn(0f, 1f)
+        }
+    val animatedMeter by animateFloatAsState(
+        targetValue = if (meterRevealed) meterFraction else 0f,
+        animationSpec = tween(durationMillis = 320, easing = FastOutSlowInEasing),
+        label = "payloadByteMeter",
+    )
+    val chevronRotation by animateFloatAsState(
+        targetValue = if (expanded) 180f else 0f,
+        animationSpec = tween(durationMillis = 220, easing = FastOutSlowInEasing),
+        label = "payloadChevronRotation",
+    )
+
+    LaunchedEffect(copied) {
+        if (copied) {
+            delay(1_800L)
+            copied = false
+        }
+    }
+
+    Column(
+        modifier = modifier.fillMaxWidth(),
+        verticalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+        // Local verification mark + exact serialized byte count
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Row(
+                horizontalArrangement = Arrangement.spacedBy(6.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Icon(
+                    painter = painterResource(R.drawable.ic_check),
+                    contentDescription = null,
+                    tint = extendedColors.success.rail,
+                    modifier = Modifier.size(16.dp),
+                )
+                Text(
+                    text = "Verified on this phone",
+                    style = MaterialTheme.typography.labelLarge,
+                    color = MaterialTheme.colorScheme.onSurface,
+                )
+            }
+            Text(
+                text = "%,d B / %,d B".format(byteSize, maxBytes),
+                style = MaterialTheme.typography.labelSmall.copy(fontFeatureSettings = "tnum"),
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+        }
+
+        // Calm horizontal byte budget meter (neutral tone, never implying fuller is better)
+        val meterDescription = "Payload size %,d bytes of %,d byte limit".format(byteSize, maxBytes)
+        val trackColor = MaterialTheme.colorScheme.surfaceVariant
+        val fillColor = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.52f)
+        Canvas(
+            modifier =
+                Modifier
+                    .fillMaxWidth()
+                    .height(5.dp)
+                    .clip(CircleShape)
+                    .semantics { contentDescription = meterDescription },
+        ) {
+            drawRoundRect(
+                color = trackColor,
+                size = size,
+                cornerRadius = CornerRadius(size.height / 2f, size.height / 2f),
+            )
+            val fillWidth = (size.width * animatedMeter).coerceAtLeast(if (byteSize > 0) size.height else 0f)
+            if (fillWidth > 0f) {
+                drawRoundRect(
+                    color = fillColor,
+                    size = Size(fillWidth.coerceAtMost(size.width), size.height),
+                    cornerRadius = CornerRadius(size.height / 2f, size.height / 2f),
+                )
+            }
+        }
+
+        // Local metric ledger showing available totals (omitting absent fields)
+        if (ledgerEntries.isNotEmpty()) {
+            Surface(
+                shape = MaterialTheme.shapes.small,
+                color = MaterialTheme.colorScheme.surfaceContainerLow,
+                modifier = Modifier.fillMaxWidth(),
+            ) {
+                Column(
+                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp),
+                    verticalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    ledgerEntries.forEachIndexed { index, entry ->
+                        if (index > 0) {
+                            HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.6f))
+                        }
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            Text(
+                                text = entry.label,
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                modifier = Modifier.weight(1f),
+                            )
+                            Spacer(modifier = Modifier.width(12.dp))
+                            Text(
+                                text = entry.value,
+                                style =
+                                    MaterialTheme.typography.bodySmall.copy(
+                                        fontWeight = FontWeight.Medium,
+                                        fontFeatureSettings = "tnum",
+                                    ),
+                                color = MaterialTheme.colorScheme.onSurface,
+                            )
+                        }
+                    }
+                }
+            }
+        }
+
+        // Collapsible "View exact JSON" disclosure row
         Row(
             modifier =
                 Modifier
                     .fillMaxWidth()
                     .clip(MaterialTheme.shapes.small)
                     .clickable { expanded = !expanded }
-                    .padding(vertical = 8.dp),
+                    .padding(vertical = 6.dp),
             horizontalArrangement = Arrangement.SpaceBetween,
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            Column(modifier = Modifier.weight(1f)) {
-                Text(
-                    text = statusLine,
-                    style = MaterialTheme.typography.labelLarge,
-                    color = MaterialTheme.colorScheme.onSurface,
-                )
-                Text(
-                    text = if (expanded) "Tap to hide JSON payload" else "Tap to inspect JSON payload",
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
-            }
+            Text(
+                text = if (expanded) "Hide exact JSON" else "View exact JSON",
+                style = MaterialTheme.typography.labelLarge,
+                color = MaterialTheme.colorScheme.primary,
+            )
             Icon(
                 painter = painterResource(R.drawable.ic_expand_more),
-                contentDescription = if (expanded) "Collapse" else "Expand",
-                tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                contentDescription = if (expanded) "Collapse exact JSON" else "Expand exact JSON",
+                tint = MaterialTheme.colorScheme.primary,
                 modifier =
                     Modifier
                         .size(20.dp)
-                        .rotate(if (expanded) 180f else 0f),
+                        .graphicsLayer { rotationZ = chevronRotation },
             )
         }
 
         AnimatedVisibility(
             visible = expanded,
-            enter = expandVertically() + fadeIn(),
-            exit = shrinkVertically() + fadeOut(),
+            enter = expandVertically(expandFrom = Alignment.Top) + fadeIn(tween(180)),
+            exit = shrinkVertically(shrinkTowards = Alignment.Top) + fadeOut(tween(150)),
         ) {
-            Column {
-                Spacer(modifier = Modifier.height(6.dp))
+            Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Text(
+                        text = "Exact serialized JSON",
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                    TextButton(
+                        onClick = {
+                            val clipboard = context.getSystemService(ClipboardManager::class.java)
+                            clipboard?.setPrimaryClip(ClipData.newPlainText("TRMNL Companion JSON", payloadText))
+                            copied = true
+                        },
+                    ) {
+                        if (copied) {
+                            Icon(
+                                painter = painterResource(R.drawable.ic_check),
+                                contentDescription = null,
+                                tint = extendedColors.success.rail,
+                                modifier = Modifier.size(16.dp),
+                            )
+                            Spacer(modifier = Modifier.width(4.dp))
+                            Text(
+                                text = "Copied",
+                                color = extendedColors.success.content,
+                            )
+                        } else {
+                            Text("Copy JSON")
+                        }
+                    }
+                }
                 HighlightThemeProvider(
                     lightHighlightTheme = rememberAlucardLightTheme(),
                     darkHighlightTheme = rememberDraculaDarkTheme(),

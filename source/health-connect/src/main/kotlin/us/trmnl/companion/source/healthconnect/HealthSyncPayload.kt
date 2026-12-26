@@ -135,4 +135,52 @@ internal object HealthPayloadSerializer {
             }
         return parts.takeIf { it.isNotEmpty() }?.joinToString(" · ")
     }
+
+    /**
+     * Extracts structured label/value ledger rows from a serialized [HealthSyncRequest] payload.
+     * Omits absent optional fields while preserving explicit zero values.
+     */
+    fun formatLedgerEntries(jsonPayload: String): List<Pair<String, String>> {
+        val request =
+            runCatching {
+                decodeJson.decodeFromString(HealthSyncRequest.serializer(), jsonPayload)
+            }.getOrNull() ?: return emptyList()
+        return buildList {
+            request.steps?.today?.let { add("Steps" to "%,d".format(it)) }
+            request.sleep?.totalMinutes?.let { minutes ->
+                val hours = minutes / 60
+                val rem = minutes % 60
+                add("Sleep" to if (hours > 0) "${hours}h ${rem}m" else "${rem}m")
+            }
+            request.heartRate?.let { hr ->
+                hr.restingBpm?.let { add("Resting heart rate" to "$it bpm") }
+                hr.avgBpm?.let { add("Average heart rate" to "$it bpm") }
+                when {
+                    hr.minBpm != null && hr.maxBpm != null -> {
+                        add("Heart rate range" to "${hr.minBpm}-${hr.maxBpm} bpm")
+                    }
+
+                    hr.minBpm != null -> {
+                        add("Min heart rate" to "${hr.minBpm} bpm")
+                    }
+
+                    hr.maxBpm != null -> {
+                        add("Max heart rate" to "${hr.maxBpm} bpm")
+                    }
+                }
+                if (hr.peakBpm != null && hr.peakBpm != hr.maxBpm) {
+                    add("Peak heart rate" to "${hr.peakBpm} bpm")
+                }
+            }
+            request.activeCaloriesKcal?.let { add("Active calories" to "%,d kcal".format(it)) }
+            request.distanceMeters?.let { meters ->
+                val label = if (meters >= 1_000) "%.1f km".format(meters / 1_000.0) else "%,d m".format(meters)
+                add("Distance" to label)
+            }
+            request.hrvRmssdMs?.let { add("HRV (RMSSD)" to "%.0f ms".format(it)) }
+            request.workouts?.size?.takeIf { it > 0 }?.let { count ->
+                add("Workouts" to if (count == 1) "1 session" else "$count sessions")
+            }
+        }
+    }
 }

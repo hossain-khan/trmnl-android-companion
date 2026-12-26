@@ -95,4 +95,26 @@ internal object ScreenTimePayloadSerializer {
             }
         return parts.takeIf { it.isNotEmpty() }?.joinToString(" · ")
     }
+
+    /**
+     * Extracts structured label/value ledger rows from a serialized [ScreenTimeSyncRequest] payload.
+     * Omits absent optional fields while preserving explicit zero values.
+     */
+    fun formatLedgerEntries(jsonPayload: String): List<Pair<String, String>> {
+        val request =
+            runCatching {
+                decodeJson.decodeFromString(ScreenTimeSyncRequest.serializer(), jsonPayload)
+            }.getOrNull() ?: return emptyList()
+        val st = request.screenTime
+        return buildList {
+            val hours = st.todayMinutes / 60
+            val rem = st.todayMinutes % 60
+            add("Screen time" to if (hours > 0) "${hours}h ${rem}m" else "${rem}m")
+            st.unlocks?.let { add("Unlocks" to "%,d".format(it)) }
+            st.notificationsCount?.let { add("Notifications" to "%,d".format(it)) }
+            st.categories?.takeIf { it.isNotEmpty() }?.let { categories ->
+                add("Categories" to categories.joinToString(", ") { "${it.name} ${it.minutes}m" })
+            }
+        }
+    }
 }

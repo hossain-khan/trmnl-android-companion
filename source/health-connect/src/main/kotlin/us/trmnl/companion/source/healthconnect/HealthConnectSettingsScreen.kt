@@ -2,6 +2,13 @@ package us.trmnl.companion.source.healthconnect
 
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.annotation.DrawableRes
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.expandVertically
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.shrinkVertically
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -52,6 +59,7 @@ import kotlinx.serialization.Serializable
 import us.trmnl.companion.core.model.CollectResult
 import us.trmnl.companion.core.model.SyncSourceId
 import us.trmnl.companion.core.sync.SyncPreferencesRepository
+import us.trmnl.companion.core.ui.components.PayloadLedgerEntry
 import us.trmnl.companion.core.ui.components.TrmnlBackIconButton
 import us.trmnl.companion.core.ui.components.TrmnlCollapsiblePayloadCard
 import us.trmnl.companion.core.ui.components.TrmnlPaperCard
@@ -78,9 +86,10 @@ data object HealthConnectSettingsScreen : Screen {
 
     @Immutable
     data class SnapshotPreview(
-        val statusLine: String,
+        val byteSize: Int,
+        val maxBytes: Int,
         val payloadText: String,
-        val summaryLine: String? = null,
+        val ledgerEntries: List<PayloadLedgerEntry> = emptyList(),
     )
 
     @Immutable
@@ -115,7 +124,7 @@ class HealthConnectSettingsPresenter(
     override fun present(): HealthConnectSettingsScreen.State {
         val availability = remember { reader.getAvailability() }
         var refreshTrigger by remember { mutableIntStateOf(0) }
-        var hadForegroundPermission by remember { mutableStateOf<Boolean?>(null) }
+        var previousForegroundPermissions by remember { mutableStateOf<Set<String>?>(null) }
         var snapshot by remember {
             mutableStateOf(HealthPermissionsSnapshot(emptySet(), supportsBackgroundRead = false))
         }
@@ -125,12 +134,19 @@ class HealthConnectSettingsPresenter(
 
         LaunchedEffect(refreshTrigger) {
             val latest = reader.getPermissionsSnapshot()
-            val nowHasForeground =
-                latest.grantedPermissions.any { it in HealthConnectPermissions.FOREGROUND_PERMISSIONS }
-            if (hadForegroundPermission == false && nowHasForeground) {
+            val latestForeground =
+                latest.grantedPermissions.filterTo(mutableSetOf()) {
+                    it in HealthConnectPermissions.FOREGROUND_PERMISSIONS
+                }
+            val prevForeground = previousForegroundPermissions
+            if (prevForeground != null && prevForeground.isEmpty() && latestForeground.isNotEmpty()) {
                 syncPreferences.setSourceEnabled(SyncSourceId.HEALTH_CONNECT, true)
             }
-            hadForegroundPermission = nowHasForeground
+            if (latestForeground.isEmpty() || (prevForeground != null && (prevForeground - latestForeground).isNotEmpty())) {
+                snapshotPreview = null
+                snapshotError = null
+            }
+            previousForegroundPermissions = latestForeground
             snapshot = latest
         }
 
@@ -190,16 +206,26 @@ class HealthConnectSettingsPresenter(
 
                 HealthConnectSettingsScreen.Event.TestSnapshot -> {
                     scope.launch {
+                        val maxBytes = SyncSourceId.HEALTH_CONNECT.maxPayloadBytes
                         when (val result = collector.collect(Instant.now())) {
                             is CollectResult.Success -> {
-                                snapshotError = null
-                                snapshotPreview =
-                                    HealthConnectSettingsScreen.SnapshotPreview(
-                                        statusLine =
-                                            "Verified · ${result.byteSize} B / ${SyncSourceId.HEALTH_CONNECT.maxPayloadBytes} B",
-                                        payloadText = result.jsonPayload,
-                                        summaryLine = HealthPayloadSerializer.formatSummary(result.jsonPayload),
-                                    )
+                                if (result.byteSize > maxBytes) {
+                                    snapshotPreview = null
+                                    snapshotError =
+                                        "Snapshot is %,d B, over the %,d B limit.".format(result.byteSize, maxBytes)
+                                } else {
+                                    snapshotError = null
+                                    snapshotPreview =
+                                        HealthConnectSettingsScreen.SnapshotPreview(
+                                            byteSize = result.byteSize,
+                                            maxBytes = maxBytes,
+                                            payloadText = result.jsonPayload,
+                                            ledgerEntries =
+                                                HealthPayloadSerializer
+                                                    .formatLedgerEntries(result.jsonPayload)
+                                                    .map { (label, value) -> PayloadLedgerEntry(label, value) },
+                                        )
+                                }
                             }
 
                             CollectResult.PermissionDenied -> {
@@ -399,42 +425,84 @@ fun HealthConnectSettingsContent(
             if (state.hasAnyForegroundPermission) {
                 TrmnlPaperCard {
                     Text(
-                        text = "Sync Payload Check",
+                        text = "What gets shared",
                         style = MaterialTheme.typography.titleMedium,
                     )
-                    Spacer(modifier = Modifier.height(8.dp))
+                    Spacer(modifier = Modifier.height(4.dp))
+                    Text(
+                        text = "Preview stays on this phone - nothing is uploaded or saved.",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                    Spacer(modifier = Modifier.height(10.dp))
                     OutlinedButton(
                         onClick = { state.eventSink(HealthConnectSettingsScreen.Event.TestSnapshot) },
                         shape = CircleShape,
                         modifier = Modifier.fillMaxWidth(),
                     ) {
-                        Text("Verify Snapshot")
+                        Text("Preview on this phone")
                     }
-                    state.snapshotError?.let { error ->
-                        Spacer(modifier = Modifier.height(10.dp))
-                        TrmnlStatusBanner(
-                            title = "Could not collect snapshot",
-                            message = error,
-                            colors = extendedColors.warning,
-                        )
+                    var lastNonNullError by remember { mutableStateOf(state.snapshotError) }
+                    if (state.snapshotError != null) {
+                        lastNonNullError = state.snapshotError
                     }
-                    state.snapshotPreview?.let { preview ->
-                        preview.summaryLine?.let { summary ->
-                            Spacer(modifier = Modifier.height(10.dp))
-                            Text(
-                                text = summary,
-                                style =
-                                    MaterialTheme.typography.bodyMedium.copy(
-                                        fontFeatureSettings = "tnum",
-                                    ),
-                                color = MaterialTheme.colorScheme.onSurface,
-                            )
+                    AnimatedVisibility(
+                        visible = state.snapshotError != null,
+                        enter =
+                            expandVertically(
+                                expandFrom = Alignment.Top,
+                                animationSpec = tween(durationMillis = 220, easing = FastOutSlowInEasing),
+                            ) + fadeIn(tween(durationMillis = 180)),
+                        exit =
+                            shrinkVertically(
+                                shrinkTowards = Alignment.Top,
+                                animationSpec = tween(durationMillis = 180, easing = FastOutSlowInEasing),
+                            ) + fadeOut(tween(durationMillis = 140)),
+                        label = "healthSnapshotError",
+                    ) {
+                        val error = state.snapshotError ?: lastNonNullError
+                        if (error != null) {
+                            Column {
+                                Spacer(modifier = Modifier.height(10.dp))
+                                TrmnlStatusBanner(
+                                    title = "Could not collect snapshot",
+                                    message = error,
+                                    colors = extendedColors.warning,
+                                )
+                            }
                         }
-                        Spacer(modifier = Modifier.height(8.dp))
-                        TrmnlCollapsiblePayloadCard(
-                            statusLine = preview.statusLine,
-                            payloadText = preview.payloadText,
-                        )
+                    }
+
+                    var lastNonNullPreview by remember { mutableStateOf(state.snapshotPreview) }
+                    if (state.snapshotPreview != null) {
+                        lastNonNullPreview = state.snapshotPreview
+                    }
+                    AnimatedVisibility(
+                        visible = state.snapshotPreview != null,
+                        enter =
+                            expandVertically(
+                                expandFrom = Alignment.Top,
+                                animationSpec = tween(durationMillis = 260, easing = FastOutSlowInEasing),
+                            ) + fadeIn(tween(durationMillis = 200)),
+                        exit =
+                            shrinkVertically(
+                                shrinkTowards = Alignment.Top,
+                                animationSpec = tween(durationMillis = 200, easing = FastOutSlowInEasing),
+                            ) + fadeOut(tween(durationMillis = 140)),
+                        label = "healthSnapshotPreview",
+                    ) {
+                        val preview = state.snapshotPreview ?: lastNonNullPreview
+                        if (preview != null) {
+                            Column {
+                                Spacer(modifier = Modifier.height(12.dp))
+                                TrmnlCollapsiblePayloadCard(
+                                    byteSize = preview.byteSize,
+                                    maxBytes = preview.maxBytes,
+                                    payloadText = preview.payloadText,
+                                    ledgerEntries = preview.ledgerEntries,
+                                )
+                            }
+                        }
                     }
                 }
             }
