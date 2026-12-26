@@ -525,7 +525,7 @@ fun TrmnlDisplayIllustration(
         }
 
         pairingProgress?.invoke()?.let { progress ->
-            val alpha = ((1f - progress) / 0.22f).coerceIn(0f, 1f) * pairingArtworkAlpha()
+            val alpha = pairingArtworkAlpha()
             if (alpha > 0f) {
                 drawPairingConfirmation(
                     topLeft = Offset(windowLeft, windowTop),
