@@ -197,70 +197,82 @@ export class Phone3D {
     earpiece.position.set(0, PHONE_H / 2 - 0.048, PHONE_D / 2 + 0.002);
     this.bodyGroup.add(earpiece);
 
-    // Signature Pixel Pro pill-shaped rear camera visor (visible when orbiting 360 deg!)
-    const visorShape = createRoundedRectShape(0.96, 0.27, 0.135);
+    // Signature Pixel 11 Pro pill-shaped rear camera visor (wider, taller, thin champagne rim, flush glass)
+    const visorY = 0.72;
+    const visorShape = createRoundedRectShape(1.11, 0.36, 0.18);
     const visorGeo = new THREE.ExtrudeGeometry(visorShape, {
-      depth: 0.042,
+      depth: 0.052,
       bevelEnabled: true,
-      bevelThickness: 0.01,
+      bevelThickness: 0.012,
       bevelSize: 0.008,
-      bevelSegments: 5,
-      curveSegments: 24,
+      bevelSegments: 6,
+      curveSegments: 32,
     });
     visorGeo.center();
     const visorMesh = new THREE.Mesh(visorGeo, railMat);
-    visorMesh.position.set(0, 0.68, -PHONE_D / 2 - 0.022);
+    visorMesh.position.set(0, visorY, -PHONE_D / 2 - 0.026);
     visorMesh.castShadow = true;
     this.bodyGroup.add(visorMesh);
 
-    // Glossy obsidian glass pill inlay inside camera visor
-    const inlayShape = createRoundedRectShape(0.88, 0.20, 0.10);
-    const inlayGeo = new THREE.ShapeGeometry(inlayShape, 20);
-    const inlayMesh = new THREE.Mesh(inlayGeo, frontBezelMat);
-    inlayMesh.rotation.y = Math.PI;
-    inlayMesh.position.set(0, 0.68, -PHONE_D / 2 - 0.054);
-    this.bodyGroup.add(inlayMesh);
-
-    // Multi-element glass camera lenses (wide, ultrawide, telephoto) + flash ring
-    const ringMat = new THREE.MeshStandardMaterial({ color: 0xa6a097, roughness: 0.22, metalness: 0.88 });
-    const opticMat = new THREE.MeshPhysicalMaterial({
-      color: 0x090d16,
-      roughness: 0.04,
-      metalness: 0.35,
+    // Continuous flush glossy obsidian glass pill inlay leaving a razor-thin champagne-titanium rim
+    const inlayShape = createRoundedRectShape(1.06, 0.312, 0.156);
+    const inlayGeo = new THREE.ShapeGeometry(inlayShape, 32);
+    const inlayMat = new THREE.MeshPhysicalMaterial({
+      color: 0x0b0b0c,
+      roughness: 0.05,
+      metalness: 0.08,
       clearcoat: 1.0,
       clearcoatRoughness: 0.04,
     });
+    const inlayMesh = new THREE.Mesh(inlayGeo, inlayMat);
+    inlayMesh.rotation.y = Math.PI;
+    inlayMesh.position.set(0, visorY, -PHONE_D / 2 - 0.0645);
+    this.bodyGroup.add(inlayMesh);
 
-    [-0.27, -0.05, 0.17].forEach((lx, idx) => {
-      const outer = new THREE.Mesh(new THREE.CylinderGeometry(0.068, 0.068, 0.014, 28), ringMat);
-      outer.rotation.x = Math.PI / 2;
-      outer.position.set(lx, 0.68, -PHONE_D / 2 - 0.056);
-      this.bodyGroup.add(outer);
-
-      const glass = new THREE.Mesh(new THREE.CylinderGeometry(0.052, 0.052, 0.016, 24), opticMat);
-      glass.rotation.x = Math.PI / 2;
-      glass.position.set(lx, 0.68, -PHONE_D / 2 - 0.058);
-      this.bodyGroup.add(glass);
-
-      // Telephoto square periscope accent on 3rd lens
-      if (idx === 2) {
-        const peri = new THREE.Mesh(
-          new THREE.PlaneGeometry(0.042, 0.042),
-          new THREE.MeshBasicMaterial({ color: 0x162238 })
-        );
-        peri.rotation.y = Math.PI;
-        peri.position.set(lx, 0.68, -PHONE_D / 2 - 0.067);
-        this.bodyGroup.add(peri);
-      }
+    // Three flush under-glass camera optics (subtle dark barrels + sapphire-violet AR coating glint)
+    // Looking at the back (-Z facing viewer): left is +X, right is -X (so flash sits on the right at -X)
+    const barrelMat = new THREE.MeshStandardMaterial({ color: 0x15161a, roughness: 0.3, metalness: 0.5 });
+    const glintMat = new THREE.MeshPhysicalMaterial({
+      color: 0x1b284d,
+      emissive: 0x131e3d,
+      emissiveIntensity: 0.45,
+      roughness: 0.06,
+      metalness: 0.25,
+      clearcoat: 1.0,
     });
 
-    // Warm cream LED flash
+    [
+      { x: 0.30, r: 0.072, inner: 0.036 },  // Ultrawide (left)
+      { x: 0.06, r: 0.082, inner: 0.044 },  // Main Wide (center, largest)
+      { x: -0.15, r: 0.056, inner: 0.026 }, // Telephoto (center-right)
+    ].forEach(({ x, r, inner }) => {
+      const barrel = new THREE.Mesh(new THREE.CircleGeometry(r, 28), barrelMat);
+      barrel.rotation.y = Math.PI;
+      barrel.position.set(x, visorY, -PHONE_D / 2 - 0.0652);
+      this.bodyGroup.add(barrel);
+
+      const optic = new THREE.Mesh(new THREE.CircleGeometry(inner, 24), glintMat);
+      optic.rotation.y = Math.PI;
+      optic.position.set(x, visorY, -PHONE_D / 2 - 0.0656);
+      this.bodyGroup.add(optic);
+
+      // Tiny sapphire specular dot inside lens
+      const spec = new THREE.Mesh(
+        new THREE.CircleGeometry(inner * 0.28, 16),
+        new THREE.MeshBasicMaterial({ color: 0x4f68a8 })
+      );
+      spec.rotation.y = Math.PI;
+      spec.position.set(x + inner * 0.26, visorY + inner * 0.22, -PHONE_D / 2 - 0.066);
+      this.bodyGroup.add(spec);
+    });
+
+    // Centered circular matte silver-white LED flash on the right side of the pill
     const flash = new THREE.Mesh(
-      new THREE.CylinderGeometry(0.032, 0.032, 0.012, 20),
-      new THREE.MeshStandardMaterial({ color: 0xfff0d4, roughness: 0.25, metalness: 0.1 })
+      new THREE.CircleGeometry(0.052, 28),
+      new THREE.MeshStandardMaterial({ color: 0xd8d9d6, roughness: 0.35, metalness: 0.08 })
     );
-    flash.rotation.x = Math.PI / 2;
-    flash.position.set(0.35, 0.715, -PHONE_D / 2 - 0.056);
+    flash.rotation.y = Math.PI;
+    flash.position.set(-0.355, visorY, -PHONE_D / 2 - 0.0655);
     this.bodyGroup.add(flash);
 
     this.group.add(this.bodyGroup);
