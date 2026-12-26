@@ -406,9 +406,9 @@ class SyncEngine(
 
                     ManualSyncResultKind.SENT -> {
                         if (outcome.syncedCount == 1) {
-                            "Sent to gateway"
+                            "Synced with TRMNL plugin"
                         } else {
-                            "Sent ${outcome.syncedCount} summaries to gateway"
+                            "Synced ${outcome.syncedCount} summaries with TRMNL plugin"
                         }
                     }
 

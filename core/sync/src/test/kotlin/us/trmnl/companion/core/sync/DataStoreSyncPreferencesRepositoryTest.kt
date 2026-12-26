@@ -126,7 +126,7 @@ class DataStoreSyncPreferencesRepositoryTest {
                     eventId = 1L,
                     deviceId = "dev-1",
                     kind = ManualSyncResultKind.SENT,
-                    message = "Sent to gateway",
+                    message = "Synced with TRMNL plugin",
                 ),
             )
             val thirdEvent = repo.lastManualSyncResult.first()
@@ -141,7 +141,7 @@ class DataStoreSyncPreferencesRepositoryTest {
                     eventId = 1L,
                     deviceId = "dev-2",
                     kind = ManualSyncResultKind.SENT,
-                    message = "Sent to gateway",
+                    message = "Synced with TRMNL plugin",
                 ),
             )
             val fourthEvent = repo.lastManualSyncResult.first()

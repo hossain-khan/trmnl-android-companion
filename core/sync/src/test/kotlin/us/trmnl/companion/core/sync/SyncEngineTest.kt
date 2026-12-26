@@ -367,6 +367,7 @@ class SyncEngineTest {
             engine.runSync(isManual = true, now = Instant.ofEpochMilli(2_000L))
             val sent = prefs.lastManualSyncResult.first()
             assertThat(sent?.kind).isEqualTo(ManualSyncResultKind.SENT)
+            assertThat(sent?.message).isEqualTo("Synced 2 summaries with TRMNL plugin")
             assertThat(sent!!.eventId).isGreaterThan(upToDate!!.eventId)
 
             // Mixed success + failure emits PARTIAL_FAILURE with affectedSourceId (never SENT)

@@ -249,12 +249,12 @@ class DashboardPresenterTest {
                         eventId = 10L,
                         deviceId = "dev-1",
                         kind = ManualSyncResultKind.SENT,
-                        message = "Sent to gateway",
+                        message = "Synced with TRMNL plugin",
                     ),
                 )
                 val sentState = awaitItem()
                 assertThat(sentState.displaySyncFeedback).isEqualTo(DisplaySyncFeedback.Sent(10L))
-                assertThat(sentState.syncMessage).isEqualTo("Sent to gateway")
+                assertThat(sentState.syncMessage).isEqualTo("Synced with TRMNL plugin")
 
                 // Acknowledging an older event ID must leave a newer result intact
                 sentState.eventSink(DashboardScreen.Event.AcknowledgeSyncFeedback(9L))
@@ -271,7 +271,7 @@ class DashboardPresenterTest {
                         eventId = 11L,
                         deviceId = "dev-old",
                         kind = ManualSyncResultKind.SENT,
-                        message = "Sent to gateway",
+                        message = "Synced with TRMNL plugin",
                     ),
                 )
                 // Failure result never triggers success animation and clears cleanly on dismiss
