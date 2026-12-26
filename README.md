@@ -153,7 +153,7 @@ Example **Combined (Daily Goals)** layouts rendered on TRMNL OG (1-bit e-paper, 
 
 - **Zero ads, zero tracking, zero data selling.**
 - **No camera permission** (QR scanning uses Google Code Scanner) and **no raw app names or notification text** uploaded.
-- **Rolling 30-day retention** - revoke any paired device or erase all synced data anytime from [companion.trmnl.us](https://companion.trmnl.us/), or tap **Disconnect This Device** in the app.
+- **Rolling 30-day retention** - manage devices and erase synced data in the TRMNL plugin settings. **Disconnect This Device** in the app stops sync from that phone. See the [setup and privacy guide](https://companion.trmnl.us/docs).
 - Kept separate from [`trmnl-android-buddy`](https://github.com/hossain-khan/trmnl-android-buddy) so optional health and screen time permissions stay isolated and transparent.
 
 ---
