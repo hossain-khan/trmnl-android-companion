@@ -4,6 +4,7 @@ import com.google.common.truth.Truth.assertThat
 import com.slack.circuit.runtime.screen.Screen
 import com.slack.circuit.test.FakeNavigator
 import com.slack.circuit.test.test
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.test.runTest
@@ -453,6 +454,89 @@ class DashboardPresenterTest {
         ).isEqualTo(DashboardScreen.PrimaryAction.SYNC_NOW)
     }
 
+    @Test
+    fun `unresolved source shows checking without warning and retains valid status across refreshes`() =
+        runTest {
+            val navigator = FakeNavigator(DashboardScreen)
+            val syncPrefs = FakeSyncPreferencesRepository()
+            val firstCheck = CompletableDeferred<SourceStatus>()
+            val secondCheck = CompletableDeferred<SourceStatus>()
+            val thirdCheck = CompletableDeferred<SourceStatus>()
+            var checkCount = 0
+            val delayedSource =
+                FakeSyncSource(
+                    statusProvider = {
+                        when (checkCount++) {
+                            0 -> firstCheck.await()
+                            1 -> secondCheck.await()
+                            else -> thirdCheck.await()
+                        }
+                    },
+                )
+            val presenter =
+                DashboardPresenter(
+                    navigator = navigator,
+                    credentialStore = FakeCredentialStore(),
+                    syncPreferences = syncPrefs,
+                    syncScheduler = FakeSyncScheduler(),
+                    batteryRestrictionChecker = FakeBatteryRestrictionChecker(),
+                    syncSources = setOf(delayedSource),
+                    pairingConfirmation = PairingConfirmation(),
+                )
+
+            presenter.test {
+                // Before initial status resolves, source status is null ("Checking…") and enabling is ignored
+                val initial = awaitItem()
+                assertThat(initial.sources.single().status).isNull()
+                initial.eventSink(DashboardScreen.Event.ToggleSourceEnabled(SyncSourceId.HEALTH_CONNECT, true))
+                assertThat(initial.sources.single().enabled).isFalse()
+
+                // First check resolves to Ready; drain initial flow hydration before testing refresh
+                firstCheck.complete(SourceStatus.Ready)
+                testScheduler.advanceUntilIdle()
+                val ready = expectMostRecentItem()
+                assertThat(ready.sources.single().status).isEqualTo(SourceStatus.Ready)
+                assertThat(ready.isMetadataResolved).isTrue()
+
+                // Resuming triggers a second check; valid Ready status is retained (never drops to null)
+                ready.eventSink(DashboardScreen.Event.RefreshStatuses)
+                testScheduler.advanceUntilIdle()
+                assertThat(checkCount).isEqualTo(2)
+
+                // Permission is revoked on the second check -> status updates to PermissionRequired
+                secondCheck.complete(SourceStatus.PermissionRequired)
+                var revoked = awaitItem()
+                while (revoked.sources.single().status != SourceStatus.PermissionRequired) {
+                    assertThat(revoked.sources.single().status).isEqualTo(SourceStatus.Ready)
+                    revoked = awaitItem()
+                }
+
+                // Denied toggle opens settings without enabling the source
+                revoked.eventSink(DashboardScreen.Event.ToggleSourceEnabled(SyncSourceId.HEALTH_CONNECT, true))
+                assertThat(navigator.awaitNextScreen()).isEqualTo(delayedSource.settingsScreen)
+                assertThat(revoked.sources.single().enabled).isFalse()
+
+                // Resuming again after granting permission retains PermissionRequired until Ready resolves
+                revoked.eventSink(DashboardScreen.Event.RefreshStatuses)
+                testScheduler.advanceUntilIdle()
+                assertThat(checkCount).isEqualTo(3)
+                thirdCheck.complete(SourceStatus.Ready)
+                var restored = awaitItem()
+                while (restored.sources.single().status != SourceStatus.Ready) {
+                    assertThat(restored.sources.single().status).isEqualTo(SourceStatus.PermissionRequired)
+                    restored = awaitItem()
+                }
+
+                restored.eventSink(DashboardScreen.Event.ToggleSourceEnabled(SyncSourceId.HEALTH_CONNECT, true))
+                var enabled = awaitItem()
+                while (!enabled.sources.single().enabled) {
+                    enabled = awaitItem()
+                }
+                assertThat(enabled.sources.single().enabled).isTrue()
+                cancelAndIgnoreRemainingEvents()
+            }
+        }
+
     private class FakeCredentialStore : CredentialStore {
         private val flow = MutableStateFlow<PairingCredentials?>(null)
         override val credentials: Flow<PairingCredentials?> = flow
@@ -618,12 +702,13 @@ class DashboardPresenterTest {
         override val id: SyncSourceId = SyncSourceId.HEALTH_CONNECT,
         override val displayName: String = "Health Connect",
         private val status: SourceStatus = SourceStatus.Ready,
+        private val statusProvider: (suspend () -> SourceStatus)? = null,
     ) : SyncSource {
         override val description: String = "Steps & sleep"
         override val defaultIntervalHours: Long = 2L
         override val settingsScreen: Screen = PairingScreen()
 
-        override suspend fun checkStatus(): SourceStatus = status
+        override suspend fun checkStatus(): SourceStatus = statusProvider?.invoke() ?: status
 
         override suspend fun collectSnapshot(now: Instant): CollectResult = CollectResult.Skipped("fake")
     }

@@ -14,6 +14,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Changed
 - The device management screen keeps replacement pairing controls behind **Pair another device**.
 - The Dashboard now guides paired users through choosing data sources, resolving access, and sending their first summary.
+- Responsive Dashboard source cards (R04): retain valid status across refreshes without flashing back to checking, transition status pill text and semantic colors together, crossfade last-synced timestamps, animate error visibility without shifting the toggle, and add a subtle one-shot icon confirmation when enabling a source.
 
 ## [0.6.0] - 2026-12-25
 
