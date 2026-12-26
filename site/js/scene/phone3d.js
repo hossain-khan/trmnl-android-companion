@@ -113,7 +113,7 @@ export class Phone3D {
     // 1. High-detail sculpted Pixel Pro chassis
     this.bodyGroup = new THREE.Group();
 
-    // Brushed satin dark-titanium mid-frame rail (catches crisp studio highlights in Light & Dark)
+    // Brushed satin Natural/Hazel Titanium mid-frame rail (gleams cleanly with RoomEnvironment IBL)
     const railShape = createRoundedRectShape(PHONE_W - 0.024, PHONE_H - 0.024, 0.155);
     const railGeo = new THREE.ExtrudeGeometry(railShape, {
       depth: PHONE_D - 0.028,
@@ -125,9 +125,9 @@ export class Phone3D {
     });
     railGeo.center();
     const railMat = new THREE.MeshStandardMaterial({
-      color: 0x3b3835,
-      roughness: 0.28,
-      metalness: 0.86,
+      color: 0x918b83,
+      roughness: 0.26,
+      metalness: 0.82,
     });
     const railMesh = new THREE.Mesh(railGeo, railMat);
     railMesh.castShadow = true;
@@ -148,14 +148,14 @@ export class Phone3D {
     frontBezel.position.z = PHONE_D / 2 + 0.001;
     this.bodyGroup.add(frontBezel);
 
-    // Matte frosted-glass rear panel (subtle contrast against the brushed titanium rail)
+    // Matte frosted slate-obsidian rear glass panel (warm contrast against the brushed titanium rail)
     const backPanelGeo = new THREE.ShapeGeometry(frontBezelShape, 24);
     const backPanelMat = new THREE.MeshPhysicalMaterial({
-      color: 0x242220,
-      roughness: 0.44,
-      metalness: 0.12,
-      clearcoat: 0.28,
-      clearcoatRoughness: 0.35,
+      color: 0x3b3835,
+      roughness: 0.42,
+      metalness: 0.14,
+      clearcoat: 0.32,
+      clearcoatRoughness: 0.3,
     });
     const backPanel = new THREE.Mesh(backPanelGeo, backPanelMat);
     backPanel.rotation.y = Math.PI;
@@ -164,9 +164,9 @@ export class Phone3D {
 
     // Tactile side power & volume buttons (polished titanium)
     const btnMat = new THREE.MeshStandardMaterial({
-      color: 0x524e4a,
-      roughness: 0.22,
-      metalness: 0.9,
+      color: 0xa9a299,
+      roughness: 0.2,
+      metalness: 0.88,
     });
     const powerBtn = new THREE.Mesh(new RoundedBoxGeometry(0.022, 0.17, 0.032, 3, 0.008), btnMat);
     powerBtn.position.set(PHONE_W / 2 + 0.006, 0.38, 0);
@@ -212,7 +212,7 @@ export class Phone3D {
     this.bodyGroup.add(inlayMesh);
 
     // Multi-element glass camera lenses (wide, ultrawide, telephoto) + flash ring
-    const ringMat = new THREE.MeshStandardMaterial({ color: 0x4b4744, roughness: 0.2, metalness: 0.92 });
+    const ringMat = new THREE.MeshStandardMaterial({ color: 0xa6a097, roughness: 0.22, metalness: 0.88 });
     const opticMat = new THREE.MeshPhysicalMaterial({
       color: 0x090d16,
       roughness: 0.04,

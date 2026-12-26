@@ -1,5 +1,6 @@
 import * as THREE from "three";
 import { OrbitControls } from "three/addons/controls/OrbitControls.js";
+import { RoomEnvironment } from "three/addons/environments/RoomEnvironment.js";
 
 function createDeskGridTexture(isDark) {
   const size = 512;
@@ -62,6 +63,12 @@ export class StudioScene {
     this.renderer.toneMapping = THREE.ACESFilmicToneMapping;
     this.renderer.toneMappingExposure = 1.04;
     this.renderer.outputColorSpace = THREE.SRGBColorSpace;
+
+    // Soft studio IBL environment map so brushed titanium, glass, and lenses reflect realistic softboxes
+    const pmrem = new THREE.PMREMGenerator(this.renderer);
+    this.scene.environment = pmrem.fromScene(new RoomEnvironment(), 0.04).texture;
+    this.scene.environmentIntensity = initialTheme === "dark" ? 0.55 : 0.85;
+    pmrem.dispose();
 
     this.camera = new THREE.PerspectiveCamera(
       36,
@@ -160,6 +167,7 @@ export class StudioScene {
 
     this.rimLight.intensity = isDark ? 0.72 : 0.28;
     this.fillLight.intensity = isDark ? 0.65 : 0.38;
+    this.scene.environmentIntensity = isDark ? 0.55 : 0.85;
   }
 
   flyTo(preset, instant = false) {
