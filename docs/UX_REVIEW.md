@@ -13,20 +13,20 @@ Make the miniature TRMNL display the thread connecting setup, pairing and sync. 
 
 Pick one ID at a time. P0 covers the first successful sync, P1 improves clarity and trust, P2 adds supporting detail and P3 is optional. Effort is relative and includes state handling and tests. For a small first change, fix the notification disclosure in R05 or the loading state in R04.
 
-| ID | Opportunity | Priority | Impact | Effort |
-|---|---|---|---|---|
-| R01 | [Sync feedback](#r01-sync-feedback) | P0 | Very high | Medium |
-| R02 | [Pairing confirmation](#r02-pairing-confirmation) | P0 | Very high | Medium |
-| R03 | [A guided dashboard](#r03-a-guided-dashboard) | P0 | Very high | Low-medium |
-| R04 | [Responsive source cards](#r04-responsive-source-cards) | P1 | High | Low-medium |
-| R05 | [Permission return and disclosure](#r05-permission-return-and-disclosure) | P1 | High | Medium |
-| R06 | [What gets shared](#r06-what-gets-shared) | P1 | Very high | Medium |
-| R07 | [Gateway explanation](#r07-gateway-explanation) | P2 | Medium-high | Low-medium |
-| R08 | [Privacy at a glance](#r08-privacy-at-a-glance) | P2 | Medium | Low |
-| R09 | [Activity and empty states](#r09-activity-and-empty-states) | P1 | High | Low-medium |
-| R10 | [Sync settings](#r10-sync-settings) | P2 | Medium | Low-medium |
-| R11 | [Onboarding as a sequence](#r11-onboarding-as-a-sequence) | P2 | Medium | Medium-high |
-| R12 | [About and the e-paper effect](#r12-about-and-the-e-paper-effect) | P3 | Delight | Low |
+| ID | Opportunity | Priority | Impact | Effort | Status |
+|---|---|---|---|---|---|
+| R01 | [Sync feedback](#r01-sync-feedback) | P0 | Very high | Medium | Done (#59, v0.7.0) |
+| R02 | [Pairing confirmation](#r02-pairing-confirmation) | P0 | Very high | Medium | Done (#61, v0.7.0) |
+| R03 | [A guided dashboard](#r03-a-guided-dashboard) | P0 | Very high | Low-medium | Done (#60, v0.7.0) |
+| R04 | [Responsive source cards](#r04-responsive-source-cards) | P1 | High | Low-medium | Done (#62, v0.7.0) |
+| R05 | [Permission return and disclosure](#r05-permission-return-and-disclosure) | P1 | High | Medium | Done (#66, v0.8.0) |
+| R06 | [What gets shared](#r06-what-gets-shared) | P1 | Very high | Medium | Done (#63, v0.7.0) |
+| R07 | [Gateway explanation](#r07-gateway-explanation) | P2 | Medium-high | Low-medium | Done (#70, v0.8.0) |
+| R08 | [Privacy at a glance](#r08-privacy-at-a-glance) | P2 | Medium | Low | Done (#67, v0.8.0) |
+| R09 | [Activity and empty states](#r09-activity-and-empty-states) | P1 | High | Low-medium | Done (#68, v0.8.0) |
+| R10 | [Sync settings](#r10-sync-settings) | P2 | Medium | Low-medium | Done (#71, v0.8.0) |
+| R11 | [Onboarding as a sequence](#r11-onboarding-as-a-sequence) | P2 | Medium | Medium-high | Open |
+| R12 | [About and the e-paper effect](#r12-about-and-the-e-paper-effect) | P3 | Delight | Low | Open |
 
 **Suggested sequence.** Establish a reliable loading state in R04 before R03. Use R03's dashboard destination for R02. Prototype R01 independently with fake results, then connect it to real outcomes. R05 and R06 share copy and consent checks. R07 can supply artwork for R08 and R11. Each item can ship separately with a static fallback.
 

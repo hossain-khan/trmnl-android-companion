@@ -7,16 +7,18 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.8.0] - 2026-12-26
+
 ### Added
-- Added a **Data Sync Settings** shortcut card on **Manage TRMNL Display** when paired, showing the active sync cadence and opening Sync Settings directly.
+- Added a **Data Sync Settings** shortcut card on **Manage TRMNL Display** when paired, showing the active sync cadence and returning directly to the Dashboard on Back (#72).
 
 ### Changed
-- Polished **Sync Settings** (R10): animated frequency chip transitions, crossfading approximate cadence copy with a proportional 12-hour cadence dial, serialized rapid frequency changes, animated background-access state changes on return, expandable stale-sync alert guidance, and smooth empty-state transitions after clearing activity.
-- Animated the 3-node **About Gateway Server** schematic (R07) with a single-pass Android -> HTTPS Gateway -> TRMNL ("Next refresh") packet flow, selectable endpoint URL, RTL-aware drawing, and stacked layout at large font scales.
-- Sync Activity groups events by local day, explains failures and skipped uploads on demand, and distinguishes an empty history from a filter with no matches. Activity recorded before this update starts fresh.
-- Privacy & Disclosures now opens with a short overview and separates local data, shared summaries, and steps to stop sync or delete synced history.
-- Health Connect and Screen Time explain how granting access affects sync and confirm new grants on return. Partial Health Connect access remains valid, and local previews are easier to find.
-- Screen Time disclosures now explain that summaries include notification counts without notification text.
+- Animated the **Pair another device** replacement form expand/collapse and button label transition on **Manage TRMNL Display** (#73).
+- Polished **Sync Settings** (R10): animated frequency chip transitions, crossfading approximate cadence copy with a proportional 12-hour cadence dial, serialized rapid frequency changes, animated background-access state changes on return, expandable stale-sync alert guidance, and smooth empty-state transitions after clearing activity (#71).
+- Animated the 3-node **About Gateway Server** schematic (R07) with a single-pass Android -> HTTPS Gateway -> TRMNL ("Next refresh") packet flow, selectable endpoint URL, RTL-aware drawing, and stacked layout at large font scales (#70).
+- Sync Activity (R09) groups events by local day, explains failures and skipped uploads on demand, and distinguishes an empty history from a filter with no matches. Activity recorded before this update starts fresh (#68).
+- Privacy & Disclosures (R08) now opens with a short overview and separates local data, shared summaries, and steps to stop sync or delete synced history (#67).
+- Health Connect and Screen Time (R05) explain how granting access affects sync and confirm new grants on return; partial Health Connect access remains valid, local previews are easier to find, and Screen Time disclosures explain that summaries include notification counts without notification text (#66).
 
 ## [0.7.0] - 2026-12-26
 
@@ -121,7 +123,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **Payload Deduplication**: Skips redundant uploads when daily summaries have not changed and surfaces clear `"Up to date - no new changes"` feedback.
 - **R8 Release Hardening & Signing**: Minified release builds, cryptographic signature verification in CI, and automated GitHub Release APK/AAB publishing (`trmnl-companion-v<version>`).
 
-[Unreleased]: https://github.com/hossain-khan/trmnl-android-companion/compare/0.7.0...HEAD
+[Unreleased]: https://github.com/hossain-khan/trmnl-android-companion/compare/0.8.0...HEAD
+[0.8.0]: https://github.com/hossain-khan/trmnl-android-companion/compare/0.7.0...0.8.0
 [0.7.0]: https://github.com/hossain-khan/trmnl-android-companion/compare/0.6.0...0.7.0
 [0.6.0]: https://github.com/hossain-khan/trmnl-android-companion/compare/0.5.1...0.6.0
 [0.5.1]: https://github.com/hossain-khan/trmnl-android-companion/compare/0.5.0...0.5.1
