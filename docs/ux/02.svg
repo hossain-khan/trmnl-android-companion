@@ -1,0 +1,26 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 560 216" width="560" height="216" role="img" aria-labelledby="title">
+<title id="title">Pairing confirmation</title>
+<g font-family="Arial, sans-serif"><rect x="1" y="1" width="558" height="214" rx="16" fill="#fffdf8" stroke="#d9d4cb"/>
+<rect x="44" y="66" width="44" height="80" rx="8" fill="#292623" stroke="none"/>
+<rect x="47" y="69" width="38" height="74" rx="5" fill="#fffdf8" stroke="none"/>
+<rect x="59" y="73" width="14" height="3" rx="12" fill="#292623" stroke="none"/>
+<rect x="54" y="95" width="24" height="24" rx="12" fill="#dcebd5" stroke="none"/>
+<path d="M61 107l4 4 7 -8" fill="none" stroke="#315e35" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/>
+<rect x="98" y="103" width="5" height="5" rx="1" fill="#b9aea4" stroke="none"/>
+<rect x="108" y="103" width="5" height="5" rx="1" fill="#b9aea4" stroke="none"/>
+<rect x="118" y="103" width="5" height="5" rx="1" fill="#b9aea4" stroke="none"/>
+<rect x="128" y="103" width="5" height="5" rx="1" fill="#b43c25" stroke="none"/>
+<rect x="138" y="103" width="5" height="5" rx="1" fill="#b9aea4" stroke="none"/>
+<rect x="148" y="103" width="5" height="5" rx="1" fill="#b9aea4" stroke="none"/>
+<path d="M154 100l6 6 -6 6" fill="none" stroke="#b43c25" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+<rect x="170" y="65" width="118" height="81" rx="7" fill="#292623" stroke="none"/>
+<rect x="174" y="69" width="110" height="70" rx="4" fill="#f7f6ee" stroke="none"/>
+<rect x="183" y="78" width="42" height="4" rx="12" fill="#292623" stroke="none"/>
+<rect x="183" y="87" width="61" height="3" rx="12" fill="#d9d4cb" stroke="none"/>
+<rect x="267" y="77" width="7" height="7" rx="12" fill="#b43c25" stroke="none"/>
+<path d="M212 112l11 11 24 -26" fill="none" stroke="#315e35" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"/>
+<text x="316" y="78" font-size="21" font-weight="700" fill="#292623" text-anchor="start">You’re connected!</text>
+<text x="316" y="105" font-size="15" font-weight="500" fill="#645f58" text-anchor="start">Choose what to share.</text>
+<rect x="316" y="126" width="196" height="30" rx="15" fill="#b43c25" stroke="none"/>
+<text x="414.0" y="146" font-size="14" font-weight="600" fill="#fffdf8" text-anchor="middle">Choose data sources</text>
+</g></svg>

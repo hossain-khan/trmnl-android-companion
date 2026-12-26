@@ -1,0 +1,604 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>TRMNL Companion | UI and motion review</title>
+<style>
+@font-face{font-family:TRMNL;src:url(../core/ui/src/main/res/font/trmnl_sans_variable.ttf) format("truetype");font-display:swap}
+:root{--bg:#f2efe9;--well:#faf8f4;--ink:#22201e;--quiet:#635e58;--line:#d6d0c6;--brand:#ae361e;--tint:#f8e0d6;--accent:#f8654b}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.6 TRMNL,system-ui,sans-serif;overflow-wrap:anywhere}
+a{color:var(--brand);text-underline-offset:3px}
+button,textarea{font:inherit;color:inherit}
+button,.btn{display:inline-flex;align-items:center;justify-content:center;min-height:46px;border-radius:40px;border:1px solid var(--line);background:var(--well);padding:9px 17px;cursor:pointer;font-size:14px;font-weight:650;text-decoration:none}
+button:hover,.btn:hover,nav a:hover{background:var(--tint);color:var(--brand)}
+:focus-visible{outline:3px solid var(--accent);outline-offset:3px}
+.wrap{max-width:1220px;margin:auto;padding:0 4%}
+header,footer,.row{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+header,footer{padding:20px 0}
+header strong{margin-right:auto}
+.mark{display:inline-block;width:20px;height:20px;vertical-align:middle;margin-right:10px;background:repeating-conic-gradient(var(--accent) 0 24deg,transparent 24deg 45deg);border-radius:50%;mask:radial-gradient(transparent 30%,black 32%)}
+.hero{background:#201f1d;color:#fcf6ed;border-radius:22px;display:grid;grid-template-columns:1fr 1fr;padding:clamp(24px,4vw,60px);align-items:center;gap:36px}
+.eyebrow,small,figcaption{font:600 12px/1.55 ui-monospace,monospace;letter-spacing:.07em;text-transform:uppercase;color:var(--quiet)}
+.eyebrow{color:#ffa78f}
+h1,h2,h3{line-height:1.12;letter-spacing:-.035em;text-wrap:balance}
+h1{font-size:clamp(40px,5.3vw,74px);margin:24px 0}
+.hero p{max-width:42ch;color:#e3dcd2}
+.hero a{color:#ffc0ad}
+.demo{background:#302e2a;border:1px solid #55514b;border-radius:16px;padding:20px;text-align:center}
+.demo svg{width:100%;max-width:330px;display:block;margin:auto}
+.demo .row{justify-content:center;gap:6px}
+.demo button{background:#403d38;border-color:#69645d;color:white;min-height:44px;padding:8px 14px}
+.demo button[aria-pressed=true]{background:#ffd9c9;color:#482319}
+output{display:block;margin:8px 0 15px;font-weight:650}
+#sweep,#check,#warning,#packet{opacity:0}
+[data-phase=sending] #packet{opacity:1;animation:travel .65s ease-out both}
+[data-phase=sent] #sweep{animation:ink .48s ease-in-out both}
+[data-phase=sent] #check,[data-phase=same] #check{opacity:1;animation:draw .3s ease-out both;stroke-dasharray:60}
+[data-phase=sent] #check{animation-delay:.4s}
+[data-phase=failed] #warning{opacity:1}
+@keyframes travel{from{transform:translateX(-15px)}to{transform:translateX(49px)}}
+@keyframes ink{0%{transform:translateX(0);opacity:0}15%,85%{opacity:1}100%{transform:translateX(210px);opacity:0}}
+@keyframes draw{from{stroke-dashoffset:60}to{stroke-dashoffset:0}}
+.layout{display:grid;grid-template-columns:226px minmax(0,1fr);gap:5%;margin-top:44px}
+nav{position:sticky;top:18px;align-self:start;max-height:94vh;overflow:auto;font-size:14px}
+nav a{display:flex;align-items:baseline;gap:10px;color:var(--quiet);text-decoration:none;line-height:1.25;padding:10px 8px;border-radius:8px}
+nav b{font:12px ui-monospace,monospace;color:var(--brand)}
+nav a[aria-current]{background:var(--tint);color:var(--brand);font-weight:700}
+h2{font-size:clamp(28px,3vw,40px);margin:0 0 18px}
+h3{margin-top:32px;font-size:23px}
+section.level2{margin:38px 0 0;padding:36px 0 12px;border-top:1px solid var(--line);scroll-margin-top:8px}
+.intro p:first-child{margin-top:0;font-size:21px;line-height:1.45}
+p,li{max-width:78ch}
+li{margin:10px 0}
+.meta{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap}
+.meta strong,.num{font-size:14px;border-radius:20px;background:var(--tint);color:var(--brand);padding:6px 13px}
+.num{font-family:ui-monospace,monospace;vertical-align:middle;display:inline-block;margin-right:12px;letter-spacing:0}
+.compare{display:grid;grid-template-columns:minmax(0,1fr) 126px;align-items:center;gap:20px;background:var(--well);border:1px solid var(--line);border-radius:16px;padding:20px;margin:22px 0 12px}
+figure{margin:0;text-align:center}
+figcaption{margin:0 0 10px}
+figure img{display:block;width:100%;height:auto;border-radius:12px}
+figure:only-child{grid-column:1/-1;max-width:560px;justify-self:center;width:100%}
+.refs{font-size:14px;color:var(--quiet)}
+details{margin:14px 0;border:1px solid var(--line);background:var(--well);border-radius:12px;padding:0 16px}
+summary{cursor:pointer;font-weight:650;padding:13px 0}
+textarea{width:100%;min-height:165px;padding:12px;border:1px solid var(--line);background:var(--bg);border-radius:10px;margin:8px 0 16px;font-size:15px}
+.table{overflow:auto;border:1px solid var(--line);border-radius:14px;margin:18px 0}
+table{width:100%;border-collapse:collapse;font-size:15px;line-height:1.45;background:var(--well);text-align:left}
+td,th{padding:12px;vertical-align:top;overflow-wrap:normal}
+th{background:var(--ink);color:var(--bg);font-size:14px}
+td{border-top:1px solid var(--line)}
+td:first-child{font-weight:650}
+tbody tr:hover{background:var(--tint)}
+blockquote,.accept{margin:18px 0;background:var(--well);padding:15px 20px;border-left:3px solid var(--accent);border-radius:0 12px 12px 0}
+code{font: .88em ui-monospace,monospace;background:var(--well);border-radius:4px;padding:2px 4px}
+pre{white-space:pre-wrap;background:var(--well);padding:16px;border-radius:12px}
+footer{border-top:1px solid var(--line);justify-content:space-between}
+@media(prefers-color-scheme:dark){:root{--bg:#161615;--well:#22211f;--ink:#efebe4;--quiet:#c1bcb3;--line:#474440;--brand:#ffa990;--tint:#452d25}}
+@media(max-width:940px){.layout{display:block}nav{display:none}.hero{gap:16px;padding:24px}.demo{padding:12px}}
+@media(max-width:700px){.hero{grid-template-columns:1fr}.compare{grid-template-columns:1fr;padding:12px}.compare figure+figure{max-width:146px;justify-self:center}.layout{margin-top:26px}td,th{padding:10px 8px}header .btn{font-size:13px;padding:7px 10px}.demo button{padding:8px 11px}.num{display:table;margin-bottom:10px}}
+@media(prefers-reduced-motion:reduce){*{animation:none!important}}
+@media print{nav,button,.btn,.prompt,header,footer,.demo{display:none}.layout,.hero{display:block}.hero,.hero p,.hero a,.eyebrow{color:var(--ink);background:none}.compare,table,h2{break-inside:avoid}h2{break-after:avoid}.wrap{padding:0}body{font-size:11pt}.table{overflow:visible}details>*,details::details-content{display:block;content-visibility:visible}}
+</style>
+</head>
+<body id="top">
+<div class="wrap">
+<header><strong><span class="mark"></span>TRMNL Companion</strong><a class="btn" href="DESIGN.md">Design system</a><a class="btn" href="UX_REVIEW.md">Markdown</a></header>
+<div class="hero">
+<div><div class="eyebrow">Android / Design review &nbsp; 01-12</div>
+<h1>Small moments<br>of delight</h1>
+<p>Make the first sync easy to find. Let the display respond when something changes. Then let it rest.</p>
+<a href="#roadmap">Explore 12 recommendations</a> &nbsp; <a href="#agent-handoff">Agent guide</a></div>
+<div class="demo" data-phase="idle">
+<div class="eyebrow">R01 / Try a sync outcome</div>
+<svg viewBox="0 0 360 174" aria-hidden="true">
+<defs><clipPath id="glass"><rect x="135" y="27" width="204" height="116" rx="5"/></clipPath>
+<pattern id="dots" width="6" height="6" patternUnits="userSpaceOnUse"><rect width="3" height="3" fill="#262321"/></pattern></defs>
+<rect x="6" y="33" width="61" height="112" rx="11" fill="#f6f2e9"/>
+<path d="M28 41h17M26 136h21" stroke="#282622" stroke-linecap="round" stroke-width="4"/>
+<rect x="16" y="62" width="41" height="21" rx="4" fill="#ed7759"/>
+<path d="M18 95h37M18 106h22" stroke="#958f86" stroke-width="6"/>
+<path d="M75 90h44" stroke="#aaa296" stroke-width="3" stroke-dasharray="3 5"/>
+<rect id="packet" x="82" y="85" width="10" height="10" fill="#ff9479"/>
+<rect x="126" y="18" width="222" height="140" rx="12" fill="#11110f" stroke="#938e84"/>
+<g clip-path="url(#glass)">
+<rect x="135" y="27" width="204" height="116" fill="#f2efe9"/>
+<path d="M150 44h75" stroke="#36332f" stroke-width="6"/>
+<path d="M150 56h105M150 66h55" stroke="#aaa399" stroke-width="4"/>
+<path d="M160 130V99M185 130V84M210 130V107M260 130V92M285 130V111M310 130V90" stroke="#78746e" stroke-width="16"/>
+<path d="M235 130V77" stroke="#da5139" stroke-width="16"/>
+<g id="sweep"><rect x="112" y="27" width="24" height="116" fill="#23221f"/><rect x="136" y="27" width="21" height="116" fill="url(#dots)"/></g>
+<path id="check" d="M295 54l10 10 20-24" stroke="#386636" stroke-width="6" stroke-linecap="round" fill="none"/>
+<path id="warning" d="M311 42v13m0 8v2" stroke="#a93422" stroke-width="6" stroke-linecap="round"/>
+</g></svg>
+<output aria-live="polite">Preview only · Choose a result</output>
+<div class="row"><button data-result="sent">New data</button><button data-result="same">Unchanged</button><button data-result="failed">Error</button></div>
+</div></div>
+<div class="layout">
+<nav aria-label="Review sections"><a href="#roadmap">Roadmap</a>
+<a href="#r01-sync-feedback"><b>01</b> Sync feedback</a>
+<a href="#r02-pairing-confirmation"><b>02</b> Pairing confirmation</a>
+<a href="#r03-a-guided-dashboard"><b>03</b> A guided dashboard</a>
+<a href="#r04-responsive-source-cards"><b>04</b> Responsive source cards</a>
+<a href="#r05-permission-return-and-disclosure"><b>05</b> Permission return and disclosure</a>
+<a href="#r06-what-gets-shared"><b>06</b> What gets shared</a>
+<a href="#r07-gateway-explanation"><b>07</b> Gateway explanation</a>
+<a href="#r08-privacy-at-a-glance"><b>08</b> Privacy at a glance</a>
+<a href="#r09-activity-and-empty-states"><b>09</b> Activity and empty states</a>
+<a href="#r10-sync-settings"><b>10</b> Sync settings</a>
+<a href="#r11-onboarding-as-a-sequence"><b>11</b> Onboarding as a sequence</a>
+<a href="#r12-about-and-the-e-paper-effect"><b>12</b> About and the e-paper effect</a>
+<a href="#motion-and-visual-specifications">Motion specifications</a><a href="#agent-handoff">Agent handoff</a></nav>
+<main><div class="intro"><p>Make the miniature TRMNL display the thread connecting setup, pairing and sync. Let it acknowledge a meaningful change, then go quiet. Start by making the next action obvious when a newly paired user has nothing enabled.</p>
+<p><strong>Evidence.</strong> This review pairs 22 light-mode screenshots and selected dark-mode examples from v0.3.0 with a source review at <code>184499f</code>. The screenshots document that build. The drawings below are proposed details with illustrative data. No device testing, user research or frame measurements informed the priority ratings. Recheck the current branch before implementation.</p>
+<p><strong>Keep</strong> the warm paper and obsidian surfaces, bundled TRMNL Sans, outlined cards, restrained vermilion, source-specific icon colors and tabular numbers. Onboarding and About already show how expressive this app can be. Bring that care to the everyday dashboard, permission return and sync result. Keep rich charts on the physical display.</p>
+</div>
+<section id="roadmap" class="level2">
+<h2>Roadmap</h2>
+<p>Pick one ID at a time. P0 covers the first successful sync, P1 improves clarity and trust, P2 adds supporting detail and P3 is optional. Effort is relative and includes state handling and tests. For a small first change, fix the notification disclosure in R05 or the loading state in R04.</p>
+<div class="table"><table>
+<thead>
+<tr>
+<th>ID</th>
+<th>Opportunity</th>
+<th>Priority</th>
+<th>Impact</th>
+<th>Effort</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>R01</td>
+<td><a href="#r01-sync-feedback">Sync feedback</a></td>
+<td>P0</td>
+<td>Very high</td>
+<td>Medium</td>
+</tr>
+<tr>
+<td>R02</td>
+<td><a href="#r02-pairing-confirmation">Pairing confirmation</a></td>
+<td>P0</td>
+<td>Very high</td>
+<td>Medium</td>
+</tr>
+<tr>
+<td>R03</td>
+<td><a href="#r03-a-guided-dashboard">A guided dashboard</a></td>
+<td>P0</td>
+<td>Very high</td>
+<td>Low-medium</td>
+</tr>
+<tr>
+<td>R04</td>
+<td><a href="#r04-responsive-source-cards">Responsive source cards</a></td>
+<td>P1</td>
+<td>High</td>
+<td>Low-medium</td>
+</tr>
+<tr>
+<td>R05</td>
+<td><a href="#r05-permission-return-and-disclosure">Permission return and disclosure</a></td>
+<td>P1</td>
+<td>High</td>
+<td>Medium</td>
+</tr>
+<tr>
+<td>R06</td>
+<td><a href="#r06-what-gets-shared">What gets shared</a></td>
+<td>P1</td>
+<td>Very high</td>
+<td>Medium</td>
+</tr>
+<tr>
+<td>R07</td>
+<td><a href="#r07-gateway-explanation">Gateway explanation</a></td>
+<td>P2</td>
+<td>Medium-high</td>
+<td>Low-medium</td>
+</tr>
+<tr>
+<td>R08</td>
+<td><a href="#r08-privacy-at-a-glance">Privacy at a glance</a></td>
+<td>P2</td>
+<td>Medium</td>
+<td>Low</td>
+</tr>
+<tr>
+<td>R09</td>
+<td><a href="#r09-activity-and-empty-states">Activity and empty states</a></td>
+<td>P1</td>
+<td>High</td>
+<td>Low-medium</td>
+</tr>
+<tr>
+<td>R10</td>
+<td><a href="#r10-sync-settings">Sync settings</a></td>
+<td>P2</td>
+<td>Medium</td>
+<td>Low-medium</td>
+</tr>
+<tr>
+<td>R11</td>
+<td><a href="#r11-onboarding-as-a-sequence">Onboarding as a sequence</a></td>
+<td>P2</td>
+<td>Medium</td>
+<td>Medium-high</td>
+</tr>
+<tr>
+<td>R12</td>
+<td><a href="#r12-about-and-the-e-paper-effect">About and the e-paper effect</a></td>
+<td>P3</td>
+<td>Delight</td>
+<td>Low</td>
+</tr>
+</tbody>
+</table></div>
+<p><strong>Suggested sequence.</strong> Establish a reliable loading state in R04 before R03. Use R03's dashboard destination for R02. Prototype R01 independently with fake results, then connect it to real outcomes. R05 and R06 share copy and consent checks. R07 can supply artwork for R08 and R11. Each item can ship separately with a static fallback.</p>
+</section>
+<section id="r01-sync-feedback" class="level2">
+<h2><span class="num">R01</span>Sync feedback</h2>
+<div class="meta"><strong>P0 · Very high impact · Medium effort</strong><a href="#roadmap">Roadmap ↑</a></div>
+<div class="compare"><figure><figcaption>Proposed detail</figcaption><a href="ux/01.svg"><img src="ux/01.svg" alt="Concept for sync feedback" /></a></figure><figure><figcaption>v0.3.0 / 19</figcaption><a href="../project-resources/screenshots/pixel-11-pro-2026.12.25-v0.3.0-light/19_dashboard_synced.png"><img loading="lazy" src="../project-resources/screenshots/pixel-11-pro-2026.12.25-v0.3.0-light/19_dashboard_synced.png" alt="Open dashboard synced screenshot"></a></figure></div>
+<p class="refs"><strong>Current screens</strong> <a href="../project-resources/screenshots/pixel-11-pro-2026.12.25-v0.3.0-light/19_dashboard_synced.png">dashboard synced</a> · <a href="../project-resources/screenshots/pixel-11-pro-2026.12.25-v0.3.0-light/11_dashboard_paired.png">dashboard paired</a></p>
+<p class="refs"><strong>Code and tests</strong> <a href="../feature/dashboard/src/main/kotlin/us/trmnl/companion/feature/dashboard/DashboardScreen.kt">DashboardScreen.kt</a> · <a href="../core/sync/src/main/kotlin/us/trmnl/companion/core/sync/SyncScheduler.kt">SyncScheduler.kt</a> · <a href="../core/sync/src/main/kotlin/us/trmnl/companion/core/sync/SyncEngine.kt">SyncEngine.kt</a> · <a href="../core/sync/src/main/kotlin/us/trmnl/companion/core/sync/CompanionSyncWorker.kt">CompanionSyncWorker.kt</a> · <a href="../core/ui/src/main/kotlin/us/trmnl/companion/core/ui/components/TrmnlComponents.kt">TrmnlComponents.kt</a> · <a href="../feature/privacy/src/main/kotlin/us/trmnl/companion/feature/privacy/AboutAppScreen.kt">AboutAppScreen.kt</a> · <a href="../feature/dashboard/src/test/kotlin/us/trmnl/companion/feature/dashboard/DashboardPresenterTest.kt">DashboardPresenterTest.kt</a> · <a href="../core/sync/src/test/kotlin/us/trmnl/companion/core/sync/SyncEngineTest.kt">SyncEngineTest.kt</a></p>
+
+<p><strong>Today.</strong> <code>PairingStatusCard</code> swaps a sync icon for a spinner. The dashboard shows a snackbar from a string, and the display illustration reflects pairing. A result can be easy to miss after the user looks away.</p>
+<p><strong>Proposed interaction.</strong> Keep the button width stable. Compress on press, rotate its icon while sending, and allow one short row of pixels to travel toward the display. Keep navigation available. On acceptance, sweep a narrow dithered strip across only the miniature screen, draw a check and settle within 600-800 ms. Use one light confirmation haptic for a user-initiated success if enabled.</p>
+<div class="table"><table>
+<thead>
+<tr>
+<th>Observed outcome</th>
+<th>Visible response</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Enqueued or running</td>
+<td>Disable duplicate requests. Show "Syncing…" with indeterminate progress.</td>
+</tr>
+<tr>
+<td>New summary accepted</td>
+<td>"Sent to gateway" and a single ink sweep. Physical refresh is unconfirmed.</td>
+</tr>
+<tr>
+<td>All accepted data unchanged</td>
+<td>"Up to date" with a check only.</td>
+</tr>
+<tr>
+<td>No eligible source or no data</td>
+<td>Offer setup or explain the empty snapshot. No success effect.</td>
+</tr>
+<tr>
+<td>Mixed success and failure</td>
+<td>Keep the last valid display. Identify the affected source and link to its details.</td>
+</tr>
+<tr>
+<td>Retry scheduled</td>
+<td>Explain the retry. Preserve the previous display and respect backoff.</td>
+</tr>
+<tr>
+<td>Revoked or replaced pairing</td>
+<td>Cancel stale feedback. Show re-pair guidance only for the affected pairing.</td>
+</tr>
+</tbody>
+</table></div>
+<p><strong>Implementation.</strong> Inspect <code>SyncRunOutcome</code>, <code>formatManualSummary</code> and <code>observeManualSyncRunning()</code>. The running flag ending cannot prove success. Expose a typed manual result associated with the current run and pairing through the existing worker/repository boundary. Avoid parsing localized snackbar text. A manual upload can increment both <code>syncedCount</code> and <code>unchangedCount</code>. Check failures and zero work first. Keep any new result metadata minimal and clear it on pairing reset. Drive a single <code>rememberTransition</code> from presentation state, with an event identity for one-shot acknowledgment. Reuse the geometry in <code>TrmnlDisplayIllustration</code> and borrow the About renderer's dithering without its loop.</p>
+<p class="accept"><strong>Acceptance.</strong> Fake all table rows, two consecutive successes, a late result after re-pair and a fast completion before the running flag renders. Rotate mid-sync and revisit the screen. Only a fresh matching success animates once. A background run updates timestamps quietly. No artificial wait, second upload or claim that the physical screen refreshed.</p>
+
+<details class="prompt"><summary>Agent prompt for R01</summary><button class="copy">Copy prompt</button><textarea aria-label="R01 prompt" readonly>Implement only R01 (Sync feedback) from docs/UX_REVIEW.md. Read AGENTS.md, docs/DESIGN.md, the selected section, its linked code and the shared motion and verification guidance. Inspect current behavior first. Keep the proposal's intent if the branch has moved. Preserve privacy, API contracts, Circuit state flow and existing navigation. Use the simplest appropriate Compose API. Implement the change, test the acceptance cases and report any scope or behavior differences. Include before and after evidence where available. Leave all other recommendations untouched.</textarea></details>
+</section>
+<section id="r02-pairing-confirmation" class="level2">
+<h2><span class="num">R02</span>Pairing confirmation</h2>
+<div class="meta"><strong>P0 · Very high impact · Medium effort</strong><a href="#roadmap">Roadmap ↑</a></div>
+<div class="compare"><figure><figcaption>Proposed detail</figcaption><a href="ux/02.svg"><img src="ux/02.svg" alt="Concept for pairing confirmation" /></a></figure><figure><figcaption>v0.3.0 / 06</figcaption><a href="../project-resources/screenshots/pixel-11-pro-2026.12.25-v0.3.0-light/06_pairing.png"><img loading="lazy" src="../project-resources/screenshots/pixel-11-pro-2026.12.25-v0.3.0-light/06_pairing.png" alt="Open pairing screenshot"></a></figure></div>
+<p class="refs"><strong>Current screens</strong> <a href="../project-resources/screenshots/pixel-11-pro-2026.12.25-v0.3.0-light/06_pairing.png">pairing</a> · <a href="../project-resources/screenshots/pixel-11-pro-2026.12.25-v0.3.0-light/12_manage_paired.png">manage paired</a></p>
+<p class="refs"><strong>Code and tests</strong> <a href="../feature/pairing/src/main/kotlin/us/trmnl/companion/feature/pairing/PairingScreen.kt">PairingScreen.kt</a> · <a href="../feature/pairing/src/test/kotlin/us/trmnl/companion/feature/pairing/PairingPresenterTest.kt">PairingPresenterTest.kt</a> · <a href="../feature/dashboard/src/main/kotlin/us/trmnl/companion/feature/dashboard/OnboardingScreen.kt">OnboardingScreen.kt</a> · <a href="../feature/dashboard/src/main/kotlin/us/trmnl/companion/feature/dashboard/DashboardScreen.kt">DashboardScreen.kt</a> · <a href="../feature/dashboard/src/main/kotlin/us/trmnl/companion/feature/dashboard/OnboardingArtwork.kt">OnboardingArtwork.kt</a></p>
+
+<p><strong>Today.</strong> Success saves credentials, resets pairing-specific state, schedules work and immediately calls <code>navigator.pop()</code>. Manage still shows the complete scan form underneath an existing connection.</p>
+<p><strong>Proposed interaction.</strong> After a genuine new pairing, draw one dotted path from phone to display, finish with a check and show "You're connected!" on the destination card. Make the next action available immediately. Collapse re-pair controls behind "Pair another device" for connected users. Preserve explicit disconnect access. A valid paste can change the input's trailing affordance. For invalid codes use an inline explanation, optionally one small nudge.</p>
+<p><strong>Implementation.</strong> Keep the current credential save, reset and scheduler order. Deliver a consumable Circuit navigation result or equivalent one-shot event to the dashboard. Distinguish initial credential restoration from a new success. Onboarding already resets the root before opening pairing. Use the same outcome for QR and manual entry, with the normal connected card as fallback. Never render the real code in artwork or retain it for replay.</p>
+<p class="accept"><strong>Acceptance.</strong> Test QR, paste, manual entry, cancellation, invalid code, rate limit, re-pair and Back from both entry paths. No celebration on failure or cold launch. One successful attempt schedules work once. The destination remains usable with motion disabled and with an existing enabled source.</p>
+
+<details class="prompt"><summary>Agent prompt for R02</summary><button class="copy">Copy prompt</button><textarea aria-label="R02 prompt" readonly>Implement only R02 (Pairing confirmation) from docs/UX_REVIEW.md. Read AGENTS.md, docs/DESIGN.md, the selected section, its linked code and the shared motion and verification guidance. Inspect current behavior first. Keep the proposal's intent if the branch has moved. Preserve privacy, API contracts, Circuit state flow and existing navigation. Use the simplest appropriate Compose API. Implement the change, test the acceptance cases and report any scope or behavior differences. Include before and after evidence where available. Leave all other recommendations untouched.</textarea></details>
+</section>
+<section id="r03-a-guided-dashboard" class="level2">
+<h2><span class="num">R03</span>A guided dashboard</h2>
+<div class="meta"><strong>P0 · Very high impact · Low-medium effort</strong><a href="#roadmap">Roadmap ↑</a></div>
+<div class="compare"><figure><figcaption>Proposed detail</figcaption><a href="ux/03.svg"><img src="ux/03.svg" alt="Concept for a guided dashboard" /></a></figure><figure><figcaption>v0.3.0 / 05</figcaption><a href="../project-resources/screenshots/pixel-11-pro-2026.12.25-v0.3.0-light/05_dashboard_unpaired.png"><img loading="lazy" src="../project-resources/screenshots/pixel-11-pro-2026.12.25-v0.3.0-light/05_dashboard_unpaired.png" alt="Open dashboard unpaired screenshot"></a></figure></div>
+<p class="refs"><strong>Current screens</strong> <a href="../project-resources/screenshots/pixel-11-pro-2026.12.25-v0.3.0-light/05_dashboard_unpaired.png">dashboard unpaired</a> · <a href="../project-resources/screenshots/pixel-11-pro-2026.12.25-v0.3.0-light/11_dashboard_paired.png">dashboard paired</a> · <a href="../project-resources/screenshots/pixel-11-pro-2026.12.25-v0.3.0-light/15_dashboard_hc_foreground_only.png">dashboard hc foreground only</a></p>
+<p class="refs"><strong>Code and tests</strong> <a href="../feature/dashboard/src/main/kotlin/us/trmnl/companion/feature/dashboard/DashboardScreen.kt">DashboardScreen.kt</a> · <a href="../feature/dashboard/src/test/kotlin/us/trmnl/companion/feature/dashboard/DashboardPresenterTest.kt">DashboardPresenterTest.kt</a> · <a href="../core/sync/src/main/kotlin/us/trmnl/companion/core/sync/SyncEngine.kt">SyncEngine.kt</a> · <a href="../core/sync/src/main/kotlin/us/trmnl/companion/core/sync/SyncPreferencesRepository.kt">SyncPreferencesRepository.kt</a></p>
+
+<p><strong>Today.</strong> A freshly connected user can tap "Sync Now" with both sources off, then receive a prompt to enable a source. Put that guidance before the tap.</p>
+<p><strong>Proposed interaction.</strong> Keep one primary button in the status card. Use the existing source cards as the destination for setup. A compact, optional checklist marks pairing, one enabled source and the first accepted summary. Collapse it after success for this pairing. Never require both sources.</p>
+<div class="table"><table>
+<thead>
+<tr>
+<th>First matching condition</th>
+<th>Primary action</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Pairing or required metadata unresolved</td>
+<td>Reserve space and show "Checking…"</td>
+</tr>
+<tr>
+<td>Unpaired or confirmed revocation</td>
+<td>Pair Display</td>
+</tr>
+<tr>
+<td>Manual work active</td>
+<td>Syncing… (disabled)</td>
+</tr>
+<tr>
+<td>Nothing enabled</td>
+<td>Choose Data Sources, scroll and focus the source section</td>
+</tr>
+<tr>
+<td>Enabled but no manually eligible source</td>
+<td>Finish Setup, open affected settings or explain unavailability</td>
+</tr>
+<tr>
+<td>Automatic retry pending</td>
+<td>Explain the scheduled retry and avoid duplicate work</td>
+</tr>
+<tr>
+<td>Recoverable failure with no retry pending</td>
+<td>Retry Sync</td>
+</tr>
+<tr>
+<td>Eligible, no successful upload yet</td>
+<td>Send First Summary</td>
+</tr>
+<tr>
+<td>Otherwise</td>
+<td>Sync Now</td>
+</tr>
+</tbody>
+</table></div>
+<p><strong>Implementation.</strong> Derive an action enum in a pure presenter helper from resolved credentials, metadata, worker state and source status. <code>BackgroundPermissionMissing</code> allows a manual sync. An unavailable second source must not block the first. Use pairing-scoped success evidence such as any retained <code>lastSyncEpochMs</code>, including disabled sources. Confirm reset semantics. Do not infer first use from clearable history. If retry status is unavailable, avoid speculative retry copy.</p>
+<p class="accept"><strong>Acceptance.</strong> Test every row, foreground-only access, one eligible plus one blocked source, clear history, disconnect and reconnect. Choosing sources changes focus without enabling anything. The completed checklist stays gone across rotation and restart for the same pairing.</p>
+
+<details class="prompt"><summary>Agent prompt for R03</summary><button class="copy">Copy prompt</button><textarea aria-label="R03 prompt" readonly>Implement only R03 (A guided dashboard) from docs/UX_REVIEW.md. Read AGENTS.md, docs/DESIGN.md, the selected section, its linked code and the shared motion and verification guidance. Inspect current behavior first. Keep the proposal's intent if the branch has moved. Preserve privacy, API contracts, Circuit state flow and existing navigation. Use the simplest appropriate Compose API. Implement the change, test the acceptance cases and report any scope or behavior differences. Include before and after evidence where available. Leave all other recommendations untouched.</textarea></details>
+</section>
+<section id="r04-responsive-source-cards" class="level2">
+<h2><span class="num">R04</span>Responsive source cards</h2>
+<div class="meta"><strong>P1 · High impact · Low-medium effort</strong><a href="#roadmap">Roadmap ↑</a></div>
+<div class="compare"><figure><figcaption>Proposed detail</figcaption><a href="ux/04.svg"><img src="ux/04.svg" alt="Concept for responsive source cards" /></a></figure><figure><figcaption>v0.3.0 / 15</figcaption><a href="../project-resources/screenshots/pixel-11-pro-2026.12.25-v0.3.0-light/15_dashboard_hc_foreground_only.png"><img loading="lazy" src="../project-resources/screenshots/pixel-11-pro-2026.12.25-v0.3.0-light/15_dashboard_hc_foreground_only.png" alt="Open dashboard hc foreground only screenshot"></a></figure></div>
+<p class="refs"><strong>Current screens</strong> <a href="../project-resources/screenshots/pixel-11-pro-2026.12.25-v0.3.0-light/15_dashboard_hc_foreground_only.png">dashboard hc foreground only</a> · <a href="../project-resources/screenshots/pixel-11-pro-2026.12.25-v0.3.0-light/19_dashboard_synced.png">dashboard synced</a></p>
+<p class="refs"><strong>Code and tests</strong> <a href="../feature/dashboard/src/main/kotlin/us/trmnl/companion/feature/dashboard/DashboardScreen.kt">DashboardScreen.kt</a> · <a href="../core/ui/src/main/kotlin/us/trmnl/companion/core/ui/components/TrmnlComponents.kt">TrmnlComponents.kt</a> · <a href="../feature/dashboard/src/test/kotlin/us/trmnl/companion/feature/dashboard/DashboardPresenterTest.kt">DashboardPresenterTest.kt</a> · <a href="../core/sync/src/main/kotlin/us/trmnl/companion/core/sync/SyncSource.kt">SyncSource.kt</a></p>
+
+<p><strong>Today.</strong> The presenter initializes statuses with an empty map and substitutes <code>PermissionRequired</code> for missing entries. That can briefly show an incorrect warning. Permission availability and the user's enabled switch represent different facts.</p>
+<p><strong>Proposed interaction.</strong> Reserve a neutral "Checking…" pill on first load. On later refreshes retain valid status while checking. Let a heart outline fill and settle or a clock hand tick once after a confirmed enable. Transition pill text and tone together. Crossfade the timestamp. Expand error text beneath the description without shifting the switch.</p>
+<p><strong>Implementation.</strong> Model unresolved status in dashboard UI state. Keep the domain SPI unchanged if possible. Disable unresolved toggles while keeping details accessible. Key each card by <code>SyncSourceId</code>. Use <code>AnimatedContent</code> keyed by meaningful status, render the lambda's target and animate semantic colors. Use <code>AnimatedVisibility</code> for error removal. Avoid animating initial hydration, scroll re-entry or a denied toggle.</p>
+<p class="accept"><strong>Acceptance.</strong> Delay the fake status reader, resume twice, revoke permission and retry. No warning before resolution. Switch and card have distinct accessible actions. A changed timestamp never replays the icon. Verify long errors and unavailable reasons at large font sizes.</p>
+
+<details class="prompt"><summary>Agent prompt for R04</summary><button class="copy">Copy prompt</button><textarea aria-label="R04 prompt" readonly>Implement only R04 (Responsive source cards) from docs/UX_REVIEW.md. Read AGENTS.md, docs/DESIGN.md, the selected section, its linked code and the shared motion and verification guidance. Inspect current behavior first. Keep the proposal's intent if the branch has moved. Preserve privacy, API contracts, Circuit state flow and existing navigation. Use the simplest appropriate Compose API. Implement the change, test the acceptance cases and report any scope or behavior differences. Include before and after evidence where available. Leave all other recommendations untouched.</textarea></details>
+</section>
+<section id="r05-permission-return-and-disclosure" class="level2">
+<h2><span class="num">R05</span>Permission return and disclosure</h2>
+<div class="meta"><strong>P1 · High impact · Medium effort</strong><a href="#roadmap">Roadmap ↑</a></div>
+<div class="compare"><figure><figcaption>Proposed detail</figcaption><a href="ux/05.svg"><img src="ux/05.svg" alt="Concept for permission return and disclosure" /></a></figure><figure><figcaption>v0.3.0 / 13</figcaption><a href="../project-resources/screenshots/pixel-11-pro-2026.12.25-v0.3.0-light/13_health_connect_ungranted.png"><img loading="lazy" src="../project-resources/screenshots/pixel-11-pro-2026.12.25-v0.3.0-light/13_health_connect_ungranted.png" alt="Open health connect ungranted screenshot"></a></figure></div>
+<p class="refs"><strong>Current screens</strong> <a href="../project-resources/screenshots/pixel-11-pro-2026.12.25-v0.3.0-light/13_health_connect_ungranted.png">health connect ungranted</a> · <a href="../project-resources/screenshots/pixel-11-pro-2026.12.25-v0.3.0-light/14_screen_time_ungranted.png">screen time ungranted</a> · <a href="../project-resources/screenshots/pixel-11-pro-2026.12.25-v0.3.0-light/16_health_connect_foreground_only.png">health connect foreground only</a> · <a href="../project-resources/screenshots/pixel-11-pro-2026.12.25-v0.3.0-light/17_screen_time_ready.png">screen time ready</a> · <a href="../project-resources/screenshots/pixel-11-pro-2026.12.25-v0.3.0-light/20_health_connect_ready.png">health connect ready</a></p>
+<p class="refs"><strong>Code and tests</strong> <a href="../source/health-connect/src/main/kotlin/us/trmnl/companion/source/healthconnect/HealthConnectSettingsScreen.kt">HealthConnectSettingsScreen.kt</a> · <a href="../source/screen-time/src/main/kotlin/us/trmnl/companion/source/screentime/ScreenTimeSettingsScreen.kt">ScreenTimeSettingsScreen.kt</a> · <a href="../source/screen-time/src/main/kotlin/us/trmnl/companion/source/screentime/ScreenTimeCollector.kt">ScreenTimeCollector.kt</a> · <a href="../source/screen-time/src/main/kotlin/us/trmnl/companion/source/screentime/ScreenTimePayload.kt">ScreenTimePayload.kt</a></p>
+
+<p><strong>Today.</strong> Both sources can enable automatically after access is newly granted. The usage disclosure and "Included Summary Fields" omit the notification count present in the collector and preview. The current "Not granted" warnings can also make deliberate choices look like failures.</p>
+<p><strong>Proposed interaction.</strong> Explain the enable behavior before leaving the app. Add "Notification count" with "Total only, no notification text" to both the explanation and field list. Replace "Keyguard dismiss events" with plain language such as "Times you unlocked your phone". On return show "2 metrics enabled" and animate only newly granted rows. Give unselected optional metrics neutral text. Keep missing required access and foreground-only limitations explicit. Make Manage secondary once access is available.</p>
+<p><strong>Implementation.</strong> Compare resolved permission sets before and after the user-initiated request. Keep <code>ON_RESUME</code> refresh and existing enable policy. Check OS access and saved enablement separately before claiming sync is active. Reveal the local preview action with <code>AnimatedVisibility</code>. Never launch collection merely to animate a grant. Keep the background permission request optional.</p>
+<p class="accept"><strong>Acceptance.</strong> Cover cancel, deny, partial grant, full grant, usage access return, revocation and repeated resume. A previously disabled source stays off on an unchanged grant. No stale values survive revocation. Verify the disclosure against serialized keys, including a nonzero notification count. No full-access score or pressure to grant more.</p>
+
+<details class="prompt"><summary>Agent prompt for R05</summary><button class="copy">Copy prompt</button><textarea aria-label="R05 prompt" readonly>Implement only R05 (Permission return and disclosure) from docs/UX_REVIEW.md. Read AGENTS.md, docs/DESIGN.md, the selected section, its linked code and the shared motion and verification guidance. Inspect current behavior first. Keep the proposal's intent if the branch has moved. Preserve privacy, API contracts, Circuit state flow and existing navigation. Use the simplest appropriate Compose API. Implement the change, test the acceptance cases and report any scope or behavior differences. Include before and after evidence where available. Leave all other recommendations untouched.</textarea></details>
+</section>
+<section id="r06-what-gets-shared" class="level2">
+<h2><span class="num">R06</span>What gets shared</h2>
+<div class="meta"><strong>P1 · Very high impact · Medium effort</strong><a href="#roadmap">Roadmap ↑</a></div>
+<div class="compare"><figure><figcaption>Proposed detail</figcaption><a href="ux/06.svg"><img src="ux/06.svg" alt="Concept for what gets shared" /></a></figure><figure><figcaption>v0.3.0 / 21</figcaption><a href="../project-resources/screenshots/pixel-11-pro-2026.12.25-v0.3.0-light/21_health_connect_json.png"><img loading="lazy" src="../project-resources/screenshots/pixel-11-pro-2026.12.25-v0.3.0-light/21_health_connect_json.png" alt="Open health connect json screenshot"></a></figure></div>
+<p class="refs"><strong>Current screens</strong> <a href="../project-resources/screenshots/pixel-11-pro-2026.12.25-v0.3.0-light/21_health_connect_json.png">health connect json</a> · <a href="../project-resources/screenshots/pixel-11-pro-2026.12.25-v0.3.0-light/18_screen_time_json.png">screen time json</a></p>
+<p class="refs"><strong>Code and tests</strong> <a href="../core/ui/src/main/kotlin/us/trmnl/companion/core/ui/components/TrmnlComponents.kt">TrmnlComponents.kt</a> · <a href="../source/health-connect/src/main/kotlin/us/trmnl/companion/source/healthconnect/HealthConnectSettingsScreen.kt">HealthConnectSettingsScreen.kt</a> · <a href="../source/screen-time/src/main/kotlin/us/trmnl/companion/source/screentime/ScreenTimeSettingsScreen.kt">ScreenTimeSettingsScreen.kt</a> · <a href="../source/health-connect/src/main/kotlin/us/trmnl/companion/source/healthconnect/HealthSyncPayload.kt">HealthSyncPayload.kt</a> · <a href="../source/screen-time/src/main/kotlin/us/trmnl/companion/source/screentime/ScreenTimePayload.kt">ScreenTimePayload.kt</a></p>
+
+<p><strong>Today.</strong> "Sync Payload Check" already offers a short summary, verified byte count, collapsible highlighted JSON and copy. Technical labels make the privacy benefit easy to miss.</p>
+<p><strong>Proposed interaction.</strong> Rename the section "What gets shared" and the action "Preview on this phone". After an explicit tap, reveal a small ledger of available totals, a local verification mark and a byte meter. Keep the JSON closed with "View exact JSON". Rotate the chevron in sync with expansion. Confirm a copy once. The values in the drawing are examples.</p>
+<p><strong>Implementation.</strong> Render summary, byte size and expandable content from the same verified snapshot. Use existing payload summaries and original serialized bytes, independent of syntax highlighting or whitespace. Derive the meter from bytes divided by 4,096 for Health Connect or 2,048 for Screen Time. Announce exact numbers, never imply a fuller meter is better. Reuse <code>TrmnlCollapsiblePayloadCard</code>. Never upload, persist or log the preview as a side effect. A later sync may collect a newer snapshot.</p>
+<p class="accept"><strong>Acceptance.</strong> Check no data, revoked access, collection error, exact limit, over limit and repeat verification. Failed checks clear the old success. Omit absent metrics and distinguish zero from missing. Compare copied JSON with the snapshot and verify no network call. Keep long JSON scrollable and readable in both themes.</p>
+
+<details class="prompt"><summary>Agent prompt for R06</summary><button class="copy">Copy prompt</button><textarea aria-label="R06 prompt" readonly>Implement only R06 (What gets shared) from docs/UX_REVIEW.md. Read AGENTS.md, docs/DESIGN.md, the selected section, its linked code and the shared motion and verification guidance. Inspect current behavior first. Keep the proposal's intent if the branch has moved. Preserve privacy, API contracts, Circuit state flow and existing navigation. Use the simplest appropriate Compose API. Implement the change, test the acceptance cases and report any scope or behavior differences. Include before and after evidence where available. Leave all other recommendations untouched.</textarea></details>
+</section>
+<section id="r07-gateway-explanation" class="level2">
+<h2><span class="num">R07</span>Gateway explanation</h2>
+<div class="meta"><strong>P2 · Medium-high impact · Low-medium effort</strong><a href="#roadmap">Roadmap ↑</a></div>
+<div class="compare"><figure><figcaption>Proposed detail</figcaption><a href="ux/07.svg"><img src="ux/07.svg" alt="Concept for gateway explanation" /></a></figure><figure><figcaption>v0.3.0 / 07</figcaption><a href="../project-resources/screenshots/pixel-11-pro-2026.12.25-v0.3.0-light/07_pairing_gateway_expanded.png"><img loading="lazy" src="../project-resources/screenshots/pixel-11-pro-2026.12.25-v0.3.0-light/07_pairing_gateway_expanded.png" alt="Open pairing gateway expanded screenshot"></a></figure></div>
+<p class="refs"><strong>Current screens</strong> <a href="../project-resources/screenshots/pixel-11-pro-2026.12.25-v0.3.0-light/07_pairing_gateway_expanded.png">pairing gateway expanded</a> · <a href="../project-resources/screenshots/pixel-11-pro-2026.12.25-v0.3.0-light/08_pairing_gateway_info_sheet.png">pairing gateway info sheet</a></p>
+<p class="refs"><strong>Code and tests</strong> <a href="../feature/pairing/src/main/kotlin/us/trmnl/companion/feature/pairing/GatewayInfoSheet.kt">GatewayInfoSheet.kt</a> · <a href="../feature/pairing/src/main/kotlin/us/trmnl/companion/feature/pairing/PairingScreen.kt">PairingScreen.kt</a></p>
+
+<p><strong>Today.</strong> The custom gateway chevron and form already animate. The sheet's three-node diagram explains where data travels.</p>
+<p><strong>Proposed interaction.</strong> Illuminate the phone, move one small packet toward the gateway, highlight HTTPS, then redraw the display once. Leave all captions visible throughout. Label the final phase "Next refresh" so this schematic cannot be mistaken for live delivery.</p>
+<p><strong>Implementation.</strong> In <code>GatewayFlowDiagram</code> animate one normalized progress value across the existing connectors. Use local drawing coordinates and logical start/end for RTL. Tie playback to sheet presentation, cancel on dismissal and expose a single accessible description. Keep endpoint text selectable or readable. Do not issue a request.</p>
+<p class="accept"><strong>Acceptance.</strong> Open, drag, dismiss midway and reopen. One pass per presentation. Large text can stack the nodes. Verify custom hosts, dark mode and reduced motion without implying support for an unverified server feature.</p>
+
+<details class="prompt"><summary>Agent prompt for R07</summary><button class="copy">Copy prompt</button><textarea aria-label="R07 prompt" readonly>Implement only R07 (Gateway explanation) from docs/UX_REVIEW.md. Read AGENTS.md, docs/DESIGN.md, the selected section, its linked code and the shared motion and verification guidance. Inspect current behavior first. Keep the proposal's intent if the branch has moved. Preserve privacy, API contracts, Circuit state flow and existing navigation. Use the simplest appropriate Compose API. Implement the change, test the acceptance cases and report any scope or behavior differences. Include before and after evidence where available. Leave all other recommendations untouched.</textarea></details>
+</section>
+<section id="r08-privacy-at-a-glance" class="level2">
+<h2><span class="num">R08</span>Privacy at a glance</h2>
+<div class="meta"><strong>P2 · Medium impact · Low effort</strong><a href="#roadmap">Roadmap ↑</a></div>
+<div class="compare"><figure><figcaption>Proposed detail</figcaption><a href="ux/08.svg"><img src="ux/08.svg" alt="Concept for privacy at a glance" /></a></figure><figure><figcaption>v0.3.0 / 09</figcaption><a href="../project-resources/screenshots/pixel-11-pro-2026.12.25-v0.3.0-light/09_privacy_policy.png"><img loading="lazy" src="../project-resources/screenshots/pixel-11-pro-2026.12.25-v0.3.0-light/09_privacy_policy.png" alt="Open privacy policy screenshot"></a></figure></div>
+<p class="refs"><strong>Current screens</strong> <a href="../project-resources/screenshots/pixel-11-pro-2026.12.25-v0.3.0-light/09_privacy_policy.png">privacy policy</a></p>
+<p class="refs"><strong>Code and tests</strong> <a href="../feature/privacy/src/main/kotlin/us/trmnl/companion/feature/privacy/PrivacyPolicyScreen.kt">PrivacyPolicyScreen.kt</a> · <a href="../feature/dashboard/src/main/kotlin/us/trmnl/companion/feature/dashboard/OnboardingArtwork.kt">OnboardingArtwork.kt</a> · <a href="../feature/pairing/src/main/kotlin/us/trmnl/companion/feature/pairing/GatewayInfoSheet.kt">GatewayInfoSheet.kt</a></p>
+
+<p><strong>Today.</strong> Users meet long disclosure cards immediately after a short banner. The onboarding shield already gives privacy a recognizable symbol.</p>
+<p><strong>Proposed interaction.</strong> Lead with the shield and three short, verified commitments. Give the page scannable headings for local data, shared summaries, delivery, retention and deletion. Keep important permission explanations visible. Use the gateway diagram only if it clarifies an actual step.</p>
+<p><strong>Implementation.</strong> Reuse a static shield or one entrance stroke. Derive all color roles from the theme. Preserve policy links, legal wording and reading order. Verify claims against both source collectors and the current gateway policy before shipping. Explain the difference between disconnecting a phone and deleting remote data. Avoid promising deletion or a retention period without confirmation.</p>
+<p class="accept"><strong>Acceptance.</strong> Users can locate what leaves the phone, how to stop sync and where to request deletion without playing an animation. Check TalkBack order, link targets, enlarged text and consistency with R05.</p>
+
+<details class="prompt"><summary>Agent prompt for R08</summary><button class="copy">Copy prompt</button><textarea aria-label="R08 prompt" readonly>Implement only R08 (Privacy at a glance) from docs/UX_REVIEW.md. Read AGENTS.md, docs/DESIGN.md, the selected section, its linked code and the shared motion and verification guidance. Inspect current behavior first. Keep the proposal's intent if the branch has moved. Preserve privacy, API contracts, Circuit state flow and existing navigation. Use the simplest appropriate Compose API. Implement the change, test the acceptance cases and report any scope or behavior differences. Include before and after evidence where available. Leave all other recommendations untouched.</textarea></details>
+</section>
+<section id="r09-activity-and-empty-states" class="level2">
+<h2><span class="num">R09</span>Activity and empty states</h2>
+<div class="meta"><strong>P1 · High impact · Low-medium effort</strong><a href="#roadmap">Roadmap ↑</a></div>
+<div class="compare"><figure><figcaption>Proposed detail</figcaption><a href="ux/09.svg"><img src="ux/09.svg" alt="Concept for activity and empty states" /></a></figure><figure><figcaption>v0.3.0 / 22</figcaption><a href="../project-resources/screenshots/pixel-11-pro-2026.12.25-v0.3.0-light/22_sync_settings_activity.png"><img loading="lazy" src="../project-resources/screenshots/pixel-11-pro-2026.12.25-v0.3.0-light/22_sync_settings_activity.png" alt="Open sync settings activity screenshot"></a></figure></div>
+<p class="refs"><strong>Current screens</strong> <a href="../project-resources/screenshots/pixel-11-pro-2026.12.25-v0.3.0-light/22_sync_settings_activity.png">sync settings activity</a> · <a href="../project-resources/screenshots/pixel-11-pro-2026.12.25-v0.3.0-light/10_sync_settings.png">sync settings</a></p>
+<p class="refs"><strong>Code and tests</strong> <a href="../feature/dashboard/src/main/kotlin/us/trmnl/companion/feature/dashboard/SyncHistoryScreen.kt">SyncHistoryScreen.kt</a> · <a href="../feature/dashboard/src/main/kotlin/us/trmnl/companion/feature/dashboard/SyncSettingsScreen.kt">SyncSettingsScreen.kt</a> · <a href="../feature/dashboard/src/test/kotlin/us/trmnl/companion/feature/dashboard/SyncHistoryPresenterTest.kt">SyncHistoryPresenterTest.kt</a> · <a href="../core/sync/src/main/kotlin/us/trmnl/companion/core/sync/SyncPreferencesRepository.kt">SyncPreferencesRepository.kt</a></p>
+
+<p><strong>Today.</strong> The settings preview and full history serve different purposes. Full history already distinguishes an empty log from no filter matches and offers Reset Filters. The screenshot shows the settings preview only.</p>
+<p><strong>Proposed interaction.</strong> For a truly empty log, draw a sleeping display and explain when events will appear. For no matches, use a magnifier and keep Reset Filters visible. For populated history, connect event markers with a hairline, use text for each outcome and group by local day. Expand safe error details on demand. Insert new events gently without moving a user's reading position.</p>
+<p><strong>Implementation.</strong> In <code>SyncHistoryRow</code> keep source, time, size, trigger and outcome readable. Reuse existing filters. Check the lazy list's composite key for collisions before applying <code>Modifier.animateItem()</code>. Do not use position or random IDs. Base groups on the user's time zone and retain the repository cap. Only display a scheduled retry if that state is available. Show no raw response or payload.</p>
+<p class="accept"><strong>Acceptance.</strong> Test empty, filtered empty, reset, simultaneous entries, midnight, changing time zone, capped history and clear. Focus remains predictable when rows disappear. The illustration has no ongoing animation.</p>
+
+<details class="prompt"><summary>Agent prompt for R09</summary><button class="copy">Copy prompt</button><textarea aria-label="R09 prompt" readonly>Implement only R09 (Activity and empty states) from docs/UX_REVIEW.md. Read AGENTS.md, docs/DESIGN.md, the selected section, its linked code and the shared motion and verification guidance. Inspect current behavior first. Keep the proposal's intent if the branch has moved. Preserve privacy, API contracts, Circuit state flow and existing navigation. Use the simplest appropriate Compose API. Implement the change, test the acceptance cases and report any scope or behavior differences. Include before and after evidence where available. Leave all other recommendations untouched.</textarea></details>
+</section>
+<section id="r10-sync-settings" class="level2">
+<h2><span class="num">R10</span>Sync settings</h2>
+<div class="meta"><strong>P2 · Medium impact · Low-medium effort</strong><a href="#roadmap">Roadmap ↑</a></div>
+<div class="compare"><figure><figcaption>Proposed detail</figcaption><a href="ux/10.svg"><img src="ux/10.svg" alt="Concept for sync settings" /></a></figure><figure><figcaption>v0.3.0 / 10</figcaption><a href="../project-resources/screenshots/pixel-11-pro-2026.12.25-v0.3.0-light/10_sync_settings.png"><img loading="lazy" src="../project-resources/screenshots/pixel-11-pro-2026.12.25-v0.3.0-light/10_sync_settings.png" alt="Open sync settings screenshot"></a></figure></div>
+<p class="refs"><strong>Current screens</strong> <a href="../project-resources/screenshots/pixel-11-pro-2026.12.25-v0.3.0-light/10_sync_settings.png">sync settings</a> · <a href="../project-resources/screenshots/pixel-11-pro-2026.12.25-v0.3.0-light/22_sync_settings_activity.png">sync settings activity</a></p>
+<p class="refs"><strong>Code and tests</strong> <a href="../feature/dashboard/src/main/kotlin/us/trmnl/companion/feature/dashboard/SyncSettingsScreen.kt">SyncSettingsScreen.kt</a> · <a href="../core/sync/src/main/kotlin/us/trmnl/companion/core/sync/SyncScheduler.kt">SyncScheduler.kt</a> · <a href="../core/sync/src/main/kotlin/us/trmnl/companion/core/sync/SyncPreferencesRepository.kt">SyncPreferencesRepository.kt</a></p>
+
+<p><strong>Today.</strong> Chips select the interval and descriptive text explains the schedule. Alert settings and recent activity share the screen.</p>
+<p><strong>Proposed interaction.</strong> Animate the selected surface and crossfade the interval description. Optionally turn a small clock hand once. Reveal alert guidance when enabled and update the background-access pill on return. Animate cleared rows only after the clear succeeds.</p>
+<p><strong>Implementation.</strong> Keep existing intervals, scheduler constraints and persistence. Measure chip positions before sliding a shared indicator. When text wraps, use a per-chip color transition. Key the description to the actual saved interval. Show only approximate cadence. Offer Undo only if the repository can restore entries safely across concurrent writes and pairing changes. Otherwise retain existing clear behavior.</p>
+<p class="accept"><strong>Acceptance.</strong> Tap multiple frequencies quickly and compare the last selection against persisted state and scheduled work. Exercise 200% fonts, RTL, background restrictions and a new event during clear. Recomposition never reschedules work.</p>
+
+<details class="prompt"><summary>Agent prompt for R10</summary><button class="copy">Copy prompt</button><textarea aria-label="R10 prompt" readonly>Implement only R10 (Sync settings) from docs/UX_REVIEW.md. Read AGENTS.md, docs/DESIGN.md, the selected section, its linked code and the shared motion and verification guidance. Inspect current behavior first. Keep the proposal's intent if the branch has moved. Preserve privacy, API contracts, Circuit state flow and existing navigation. Use the simplest appropriate Compose API. Implement the change, test the acceptance cases and report any scope or behavior differences. Include before and after evidence where available. Leave all other recommendations untouched.</textarea></details>
+</section>
+<section id="r11-onboarding-as-a-sequence" class="level2">
+<h2><span class="num">R11</span>Onboarding as a sequence</h2>
+<div class="meta"><strong>P2 · Medium impact · Medium-high effort</strong><a href="#roadmap">Roadmap ↑</a></div>
+<div class="compare"><figure><figcaption>Proposed detail</figcaption><a href="ux/11.svg"><img src="ux/11.svg" alt="Concept for onboarding as a sequence" /></a></figure><figure><figcaption>v0.3.0 / 01</figcaption><a href="../project-resources/screenshots/pixel-11-pro-2026.12.25-v0.3.0-light/01_onboarding_welcome.png"><img loading="lazy" src="../project-resources/screenshots/pixel-11-pro-2026.12.25-v0.3.0-light/01_onboarding_welcome.png" alt="Open onboarding welcome screenshot"></a></figure></div>
+<p class="refs"><strong>Current screens</strong> <a href="../project-resources/screenshots/pixel-11-pro-2026.12.25-v0.3.0-light/01_onboarding_welcome.png">onboarding welcome</a> · <a href="../project-resources/screenshots/pixel-11-pro-2026.12.25-v0.3.0-light/02_onboarding_sources.png">onboarding sources</a> · <a href="../project-resources/screenshots/pixel-11-pro-2026.12.25-v0.3.0-light/03_onboarding_privacy.png">onboarding privacy</a> · <a href="../project-resources/screenshots/pixel-11-pro-2026.12.25-v0.3.0-light/04_onboarding_ready.png">onboarding ready</a></p>
+<p class="refs"><strong>Code and tests</strong> <a href="../feature/dashboard/src/main/kotlin/us/trmnl/companion/feature/dashboard/OnboardingScreen.kt">OnboardingScreen.kt</a> · <a href="../feature/dashboard/src/main/kotlin/us/trmnl/companion/feature/dashboard/OnboardingArtwork.kt">OnboardingArtwork.kt</a></p>
+
+<p><strong>Today.</strong> The bridge, breathing shield, page indicators and action transitions already provide motion. Preserve the copy, skip path and replay behavior. Spend effort on continuity between the four illustrations.</p>
+<p><strong>Proposed interaction.</strong> Move one packet to the display, compress example summaries into a size badge, trace the shield and finally resolve an illustrative QR pattern into a connected icon. Label all sample values clearly. The last page previews a future connection and must not claim the device is paired.</p>
+<p><strong>Implementation.</strong> Reuse the current page state. Key artwork by page identity and read the target page inside <code>AnimatedContent</code>. Start a short entrance on the settled page, cancel outgoing effects and avoid competing infinite loops. Anchor the display consistently before considering a shared element transition. No camera, actual QR data or new permission is needed.</p>
+<p class="accept"><strong>Acceptance.</strong> Test rapid forward and back navigation, Skip, dashboard exploration, pairing and replay from Settings. Check outgoing and incoming content during overlap. The last page remains actionable throughout and replay preserves real setup state.</p>
+
+<details class="prompt"><summary>Agent prompt for R11</summary><button class="copy">Copy prompt</button><textarea aria-label="R11 prompt" readonly>Implement only R11 (Onboarding as a sequence) from docs/UX_REVIEW.md. Read AGENTS.md, docs/DESIGN.md, the selected section, its linked code and the shared motion and verification guidance. Inspect current behavior first. Keep the proposal's intent if the branch has moved. Preserve privacy, API contracts, Circuit state flow and existing navigation. Use the simplest appropriate Compose API. Implement the change, test the acceptance cases and report any scope or behavior differences. Include before and after evidence where available. Leave all other recommendations untouched.</textarea></details>
+</section>
+<section id="r12-about-and-the-e-paper-effect" class="level2">
+<h2><span class="num">R12</span>About and the e-paper effect</h2>
+<div class="meta"><strong>P3 · Delight impact · Low effort</strong><a href="#roadmap">Roadmap ↑</a></div>
+<div class="compare"><figure><figcaption>Proposed detail</figcaption><a href="ux/12.svg"><img src="ux/12.svg" alt="Concept for about and the e-paper effect" /></a></figure></div>
+<p class="refs"><strong>Code and tests</strong> <a href="../feature/privacy/src/main/kotlin/us/trmnl/companion/feature/privacy/AboutAppScreen.kt">AboutAppScreen.kt</a> · <a href="../core/ui/src/main/kotlin/us/trmnl/companion/core/ui/components/TrmnlComponents.kt">TrmnlComponents.kt</a></p>
+
+<p><strong>Today.</strong> <code>AnimatedTrmnlAboutFrame</code> draws animated bars, a pulsing status dot and a tap refresh. Its recurring dither sequence begins after a roughly 4.2 second delay. This recommendation comes from source review. There is no About screenshot in the reviewed set.</p>
+<p><strong>Proposed interaction.</strong> Keep the strong e-paper effect as an intentional tap response. Replace repeated flashes with one low-contrast sweep, then rest. An optional Easter egg could cycle through original pixel patterns on subsequent taps.</p>
+<p><strong>Implementation.</strong> Separate static frame geometry from refresh progress. Extract only the drawing code R01 also needs. Cancel or restart the previous pass on another tap. Remove periodic glitch work and keep a labeled accessible action if the frame is interactive. Use a static pattern change at zero motion.</p>
+<p class="accept"><strong>Acceptance.</strong> Leave the page idle for 30 seconds with no recurring flash. Tap rapidly, navigate away mid-pass and return. No queued animations, lingering work or changes to real sync data.</p>
+
+<details class="prompt"><summary>Agent prompt for R12</summary><button class="copy">Copy prompt</button><textarea aria-label="R12 prompt" readonly>Implement only R12 (About and the e-paper effect) from docs/UX_REVIEW.md. Read AGENTS.md, docs/DESIGN.md, the selected section, its linked code and the shared motion and verification guidance. Inspect current behavior first. Keep the proposal's intent if the branch has moved. Preserve privacy, API contracts, Circuit state flow and existing navigation. Use the simplest appropriate Compose API. Implement the change, test the acceptance cases and report any scope or behavior differences. Include before and after evidence where available. Leave all other recommendations untouched.</textarea></details>
+</section>
+<section id="motion-and-visual-specifications" class="level2">
+<h2>Motion and visual specifications</h2>
+<p>Use <a href="DESIGN.md">DESIGN.md</a> and the existing <a href="../core/ui/src/main/kotlin/us/trmnl/companion/core/ui/theme/Theme.kt">Theme.kt</a>. The windows below are starting points for prototypes. Prefer <code>MaterialTheme.motionScheme</code> for standard interactions. Springs can settle at different times. Keep long-running work independent of motion.</p>
+<div class="table"><table>
+<thead>
+<tr>
+<th>Interaction</th>
+<th>Starting window</th>
+<th>Compose approach</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Button press</td>
+<td>80-120 ms</td>
+<td>Built-in expressive press behavior or scale toward 0.98 without shrinking the hit area</td>
+</tr>
+<tr>
+<td>Status tone</td>
+<td>150-200 ms</td>
+<td><code>animateColorAsState</code> with semantic theme roles</td>
+</tr>
+<tr>
+<td>Status or label change</td>
+<td>200-300 ms</td>
+<td><code>AnimatedContent</code> or <code>Crossfade</code>, keyed by visual identity</td>
+</tr>
+<tr>
+<td>Reveal details</td>
+<td>250-350 ms</td>
+<td><code>AnimatedVisibility</code> for removal, <code>animateContentSize</code> for retained content</td>
+</tr>
+<tr>
+<td>Confirmation</td>
+<td>350-500 ms</td>
+<td>Draw a check path with <code>Animatable</code> on a fresh result</td>
+</tr>
+<tr>
+<td>Ink refresh</td>
+<td>500-800 ms</td>
+<td><code>rememberTransition</code> and a clipped <code>Canvas</code> sweep</td>
+</tr>
+<tr>
+<td>Pair or first sync</td>
+<td>700-1,000 ms</td>
+<td>Coordinate the whole sequence within this window, including its check</td>
+</tr>
+</tbody>
+</table></div>
+<p><strong>Visual construction.</strong> Use 16 dp phone margins, 24 dp on expanded screens, 600 dp maximum content width, 12 dp between cards and 16 dp internal padding. Keep 12 or 16 dp corners, 1 dp outlineVariant borders and pill actions. Limit primary vermilion to one main action per screen. Use the existing 42 dp icon plate with a 20 dp glyph. Retain rose for health, lavender for usage, sand for pairing and sage for privacy. Use semantic success, warning and error roles, plus text and icons. The SVGs show relationships and sample content. Use Android theme tokens for actual rendering.</p>
+<p><strong>Suggested shared pieces.</strong> Start with <code>TrmnlDisplayIllustration</code>, <code>TrmnlStatusPill</code> and <code>TrmnlCollapsiblePayloadCard</code>. If reuse emerges, extract a display face, check path, empty-state illustration or data-flow diagram into <code>:core:ui</code>. Accept a caller modifier, immutable visual state and optional action. Keep domain logic, strings with business meaning and event consumption in features. Keep source modules independent. No additional animation dependency is anticipated.</p>
+<p><strong>Motion safety.</strong> No full-screen inversion, autonomous flashing, endless dashboard loops, confetti or artificial loading delays. Honor the system animation scale, including custom delays and loops. At zero motion show final content immediately. Use haptics sparingly on deliberate actions, respecting system preferences. Never rely on color, vibration or animation alone. Provide at least 48 dp touch targets. Announce one meaningful outcome, suppress duplicate decorative semantics and preserve keyboard and screen reader focus.</p>
+<p><strong>Performance.</strong> Cache paths and static geometry in <code>drawWithCache</code>. Read per-frame values in draw or layer callbacks. Avoid allocating particle lists per frame. Cancel effects on disposal and when no longer visible. Compare frame timing before and after on the same device for scrolling, quick taps and result transitions. Confirm no idle redraw loop using inspection tools.</p>
+</section>
+<section id="agent-handoff" class="level2">
+<h2>Agent handoff</h2>
+<p>Choose a single recommendation and substitute its ID in this prompt. The HTML edition includes a prompt for each item.</p>
+<blockquote>
+<p>Implement only R03 from docs/UX_REVIEW.md. Read AGENTS.md, docs/DESIGN.md, the selected section, its linked code and the shared motion and verification guidance. Inspect current behavior first. Keep the proposal's intent if the branch has moved. Preserve privacy, API contracts, Circuit state flow and existing navigation. Use the simplest appropriate Compose API. Implement the change, test the acceptance cases and report any scope or behavior differences. Include before and after evidence where available. Leave all other recommendations untouched.</p>
+</blockquote>
+<section id="verification-checklist" class="level3">
+<h3>Verification checklist</h3>
+<ul>
+<li><strong>Logic.</strong> Use lightweight fakes and Google Truth for presenter, collector and repository changes. Exercise success, partial success, failure, retry, stale results and cancellation where relevant. Keep API schemas, opt-in choices and byte limits intact.</li>
+<li><strong>Motion.</strong> In Compose tests pause the test clock. Inspect the initial, overlapping and settled frames. Retest with animations disabled, fast repeated events, rotation, Back and process restoration. Confirm one event produces at most one acknowledgment.</li>
+<li><strong>Visuals.</strong> Capture light and dark, narrow and expanded layouts, default and 200% font scale. Check system insets, RTL, TalkBack, long translations and contrast. Use synthetic data. Never capture live credentials, codes or personal records.</li>
+<li><strong>Delivery.</strong> For a user-visible change update the Unreleased section in CHANGELOG.md. Run the repository checks below before committing implementation work. Include test results, any device checks still outstanding and the chosen recommendation ID in the handoff.</li>
+</ul>
+<pre class="bash"><code>./gradlew formatKotlin
+./gradlew assembleDebug testDebugUnitTest :core:model:test lintKotlin</code></pre>
+</section>
+<section id="evidence-and-limits" class="level3">
+<h3>Evidence and limits</h3>
+<p><a href="../project-resources/screenshots/pixel-11-pro-2026.12.25-v0.3.0-light/">All 22 light screens</a> · <a href="../project-resources/screenshots/pixel-11-pro-2026.12.25-v0.3.0-dark/">Dark screens</a> · <a href="../project-resources/screenshots/pixel-11-pro-2026.12.25-v0.3.0-dark/19_dashboard_synced.png">Paired dashboard in dark mode</a> · <a href="../project-resources/screenshots/pixel-11-pro-2026.12.25-v0.3.0-dark/06_pairing.png">Pairing in dark mode</a></p>
+<p>The concepts are independent design candidates. Confirm behavior, accessibility and timing on a device before treating any proposal as validated. To maintain these editions, update matching IDs in both files, keep diagrams in <code>docs/ux/</code> and recheck links after renames. Open the HTML inside the checkout for local fonts, screenshots and source links.</p>
+</section>
+</section>
+</main>
+</div>
+<footer><small>TRMNL / 25 Dec 2026 / Proposal</small><a href="#top">Back to top ↑</a></footer>
+</div>
+<script>
+const demo=document.querySelector('.demo'), statusText=demo.querySelector('output')
+const outcomes={sent:'Sent to gateway',same:'Up to date',failed:'Sync failed · Check source details'}
+let timer
+for(const button of demo.querySelectorAll('button')){
+  button.onclick=()=>{
+    clearTimeout(timer)
+    for(const b of demo.querySelectorAll('button')) b.setAttribute('aria-pressed',String(b===button))
+    const result=button.dataset.result
+    const finish=()=>{demo.dataset.phase=result;statusText.textContent=outcomes[result]}
+    if(matchMedia('(prefers-reduced-motion: reduce)').matches){finish();return}
+    demo.dataset.phase='sending'
+    statusText.textContent='Syncing…'
+    timer=setTimeout(finish,660)
+  }
+}
+for(const button of document.querySelectorAll('.copy')){
+  button.onclick=async()=>{
+    const field=button.parentElement.querySelector('textarea')
+    try{await navigator.clipboard.writeText(field.value);button.textContent='Copied'}
+    catch{field.focus();field.select();button.textContent='Selected · Copy manually'}
+    setTimeout(()=>button.textContent='Copy prompt',2800)
+  }
+}
+const links=Array.from(document.querySelectorAll('nav a'))
+function highlight(){
+  let active=links[0]
+  for(const link of links) if(document.querySelector(link.hash).getBoundingClientRect().top<150)active=link
+  for(const link of links) if(link===active) link.setAttribute('aria-current','location');else link.removeAttribute('aria-current')
+}
+addEventListener('scroll',highlight,{passive:true})
+highlight()
+</script>
+</body></html>

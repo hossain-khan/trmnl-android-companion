@@ -1,0 +1,18 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 560 216" width="560" height="216" role="img" aria-labelledby="title">
+<title id="title">First sync checklist</title>
+<g font-family="Arial, sans-serif"><rect x="1" y="1" width="558" height="214" rx="16" fill="#fffdf8" stroke="#d9d4cb"/>
+<text x="28" y="43" font-size="21" font-weight="700" fill="#292623" text-anchor="start">Finish setting up</text>
+<rect x="438" y="21" width="92" height="30" rx="15" fill="#dcebd5" stroke="none"/>
+<text x="484.0" y="41" font-size="14" font-weight="600" fill="#315e35" text-anchor="middle">1 of 3</text>
+<rect x="28" y="65" width="502" height="5" rx="12" fill="#d9d4cb" stroke="none"/>
+<rect x="28" y="65" width="167" height="5" rx="12" fill="#b43c25" stroke="none"/>
+<rect x="29" y="89" width="24" height="24" rx="12" fill="#dcebd5" stroke="none"/>
+<path d="M36 101l4 4 7 -8" fill="none" stroke="#315e35" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/>
+<text x="66" y="107" font-size="16" font-weight="500" fill="#292623" text-anchor="start">Pair your display</text>
+<rect x="30" y="127" width="22" height="22" rx="11" fill="#fffdf8" stroke="#645f58"/>
+<text x="66" y="144" font-size="16" font-weight="500" fill="#292623" text-anchor="start">Enable a data source</text>
+<rect x="30" y="164" width="22" height="22" rx="11" fill="#fffdf8" stroke="#645f58"/>
+<text x="66" y="181" font-size="16" font-weight="500" fill="#292623" text-anchor="start">Send your first summary</text>
+<rect x="335" y="121" width="195" height="30" rx="15" fill="#b43c25" stroke="none"/>
+<text x="432.5" y="141" font-size="14" font-weight="600" fill="#fffdf8" text-anchor="middle">Choose data sources</text>
+</g></svg>
