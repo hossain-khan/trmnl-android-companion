@@ -10,10 +10,12 @@ import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.RepeatMode
+import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.infiniteRepeatable
 import androidx.compose.animation.core.rememberInfiniteTransition
+import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.expandVertically
 import androidx.compose.animation.fadeIn
@@ -40,7 +42,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -76,11 +78,13 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.drawOutline
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.rotate
 import androidx.compose.ui.graphics.graphicsLayer
@@ -537,8 +541,23 @@ fun DashboardContent(
     val listState = rememberLazyListState()
     val sourceHeadingFocusRequester = remember { FocusRequester() }
     val scope = rememberCoroutineScope()
+    var sourceSpotlightTrigger by remember { mutableIntStateOf(0) }
+    var showSourceSpotlightHint by remember { mutableStateOf(false) }
     var acknowledgedEventId by rememberSaveable { mutableLongStateOf(-1L) }
     var activeDisplayFeedback by remember { mutableStateOf<DisplaySyncFeedback>(DisplaySyncFeedback.Idle) }
+
+    LaunchedEffect(state.primaryAction) {
+        if (state.primaryAction != DashboardScreen.PrimaryAction.CHOOSE_DATA_SOURCES) {
+            showSourceSpotlightHint = false
+        }
+    }
+
+    LaunchedEffect(sourceSpotlightTrigger) {
+        if (sourceSpotlightTrigger > 0) {
+            delay(5_000L)
+            showSourceSpotlightHint = false
+        }
+    }
 
     // Track confirmed false -> true enable transitions above LazyColumn so scroll re-entry,
     // initial hydration, denied toggles, and timestamp updates never replay the icon motion.
@@ -721,6 +740,9 @@ fun DashboardContent(
                             else -> Unit
                         }
                         if (state.primaryAction == DashboardScreen.PrimaryAction.CHOOSE_DATA_SOURCES) {
+                            sourceSpotlightTrigger++
+                            showSourceSpotlightHint = true
+                            haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
                             scope.launch {
                                 val headerIndex = if (state.unpairedReason == null) 1 else 2
                                 listState.animateScrollToItem(headerIndex)
@@ -747,23 +769,42 @@ fun DashboardContent(
             }
 
             item(key = "sources_header") {
-                Text(
-                    text = "Data Sources",
-                    style = MaterialTheme.typography.titleMedium,
-                    color = MaterialTheme.colorScheme.onBackground,
-                    modifier =
-                        Modifier
-                            .focusRequester(sourceHeadingFocusRequester)
-                            .focusable()
-                            .semantics { heading() }
-                            .padding(top = 12.dp, bottom = 2.dp, start = 4.dp),
-                )
+                Column(
+                    modifier = Modifier.padding(top = 12.dp, bottom = 2.dp, start = 4.dp),
+                    verticalArrangement = Arrangement.spacedBy(2.dp),
+                ) {
+                    Text(
+                        text = "Data Sources",
+                        style = MaterialTheme.typography.titleMedium,
+                        color = MaterialTheme.colorScheme.onBackground,
+                        modifier =
+                            Modifier
+                                .focusRequester(sourceHeadingFocusRequester)
+                                .focusable()
+                                .semantics { heading() },
+                    )
+                    AnimatedVisibility(
+                        visible = showSourceSpotlightHint && state.primaryAction == DashboardScreen.PrimaryAction.CHOOSE_DATA_SOURCES,
+                        enter = expandVertically(expandFrom = Alignment.Top) + fadeIn(tween(180)),
+                        exit = shrinkVertically(shrinkTowards = Alignment.Top) + fadeOut(tween(180)),
+                        label = "sourceSpotlightHint",
+                    ) {
+                        Text(
+                            text = "Tap Health Connect or Screen Time below to grant access.",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.primary,
+                            modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite },
+                        )
+                    }
+                }
             }
 
-            items(items = state.sources, key = { it.id.name }) { source ->
+            itemsIndexed(items = state.sources, key = { _, it -> it.id.name }) { index, source ->
                 SourceCard(
                     source = source,
                     enablePulseCount = enablePulseCounts[source.id] ?: 0,
+                    spotlightTrigger = sourceSpotlightTrigger,
+                    spotlightDelayMs = index * 90L,
                     onClick = { state.eventSink(DashboardScreen.Event.OpenSourceSettings(source.settingsScreen)) },
                     onToggleEnabled = { enabled ->
                         state.eventSink(DashboardScreen.Event.ToggleSourceEnabled(source.id, enabled))
@@ -1040,21 +1081,58 @@ private fun PairingConfirmationTitle(
 private fun SourceCard(
     source: DashboardScreen.SourceItem,
     enablePulseCount: Int,
+    spotlightTrigger: Int,
+    spotlightDelayMs: Long,
     onClick: () -> Unit,
     onToggleEnabled: (Boolean) -> Unit,
 ) {
     val extendedColors = TrmnlTheme.extendedColors
+    val spotlightColor = MaterialTheme.colorScheme.primary
+    val cardShape = MaterialTheme.shapes.medium
+    val spotlightAlpha = remember { Animatable(0f) }
+    val spotlightScale = remember { Animatable(1f) }
     val plateColor =
         when (source.id) {
             SyncSourceId.HEALTH_CONNECT -> extendedColors.sectionRose
             SyncSourceId.SCREEN_TIME -> extendedColors.sectionLavender
         }
 
+    LaunchedEffect(spotlightTrigger) {
+        if (spotlightTrigger <= 0) return@LaunchedEffect
+        delay(spotlightDelayMs)
+        val scaleJob =
+            launch {
+                spotlightScale.animateTo(1.018f, tween(durationMillis = 140, easing = FastOutSlowInEasing))
+                spotlightScale.animateTo(
+                    1f,
+                    spring(dampingRatio = Spring.DampingRatioMediumBouncy, stiffness = Spring.StiffnessMedium),
+                )
+            }
+        spotlightAlpha.animateTo(1f, tween(durationMillis = 180, easing = FastOutSlowInEasing))
+        delay(420L)
+        spotlightAlpha.animateTo(0f, tween(durationMillis = 500, easing = FastOutSlowInEasing))
+        scaleJob.join()
+    }
+
     TrmnlPaperCard(
         modifier =
-            Modifier.semantics {
-                onClick(label = "Open ${source.displayName} settings", action = null)
-            },
+            Modifier
+                .graphicsLayer {
+                    scaleX = spotlightScale.value
+                    scaleY = spotlightScale.value
+                }.drawWithContent {
+                    drawContent()
+                    val alpha = spotlightAlpha.value
+                    if (alpha > 0.01f) {
+                        drawOutline(
+                            outline = cardShape.createOutline(size, layoutDirection, this),
+                            color = spotlightColor.copy(alpha = alpha),
+                            style = Stroke(width = 2.dp.toPx()),
+                        )
+                    }
+                }.semantics {
+                    onClick(label = "Open ${source.displayName} settings", action = null)
+                },
         onClick = onClick,
     ) {
         Row(
