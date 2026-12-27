@@ -360,5 +360,49 @@ class PairingPresenterTest {
             }
         }
 
+    @Test
+    fun `replacing a pairing schedules background sync at the saved interval`() =
+        runTest {
+            val screen = PairingScreen()
+            val navigator = FakeNavigator(screen)
+            val store =
+                FakeCredentialStore(
+                    PairingCredentials("dev-old", "tok-old", CompanionDefaults.DEFAULT_BASE_URL, 1_000L),
+                )
+            val prefs = FakeSyncPreferencesRepository().apply { setSyncIntervalMinutes(360L) }
+            val scheduler = FakeSyncScheduler()
+            val presenter =
+                PairingPresenter(
+                    screen = screen,
+                    navigator = navigator,
+                    apiClient = FakeCompanionApiClient(pairResult = PairApiResult.Success("dev-new", "tok-new")),
+                    credentialStore = store,
+                    syncPreferences = prefs,
+                    syncScheduler = scheduler,
+                    networkPolicy = PairingNetworkPolicy(allowHttp = false),
+                    pairingConfirmation = PairingConfirmation(),
+                    syncSettingsRouteProvider = SyncSettingsRouteProvider { FakeSyncSettingsScreen },
+                )
+
+            presenter.test {
+                var state = awaitItem()
+                while (state.pairedDeviceId != "dev-old") {
+                    state = awaitItem()
+                }
+                state.eventSink(PairingScreen.Event.PairingCodeChanged("k7m9p2qr"))
+                do {
+                    state = awaitItem()
+                } while (state.pairingCode.isEmpty())
+                state.eventSink(PairingScreen.Event.SubmitPairing)
+                navigator.awaitPop()
+                cancelAndIgnoreRemainingEvents()
+            }
+
+            assertThat(store.credentials.first()?.deviceId).isEqualTo("dev-new")
+            assertThat(prefs.syncIntervalMinutes.first()).isEqualTo(360L)
+            assertThat(scheduler.cancelled).isTrue()
+            assertThat(scheduler.periodicRequests).containsExactly(FakeSyncScheduler.PeriodicRequest(360L, replace = false))
+        }
+
     private data object FakeSyncSettingsScreen : Screen
 }
