@@ -7,8 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.8.3] - 2026-12-27
+
 ### Changed
-- Moved **View App Intro** from **Sync Settings** to **About**.
+- Moved **View App Intro** from **Sync Settings** to **About** (#103).
 
 ## [0.8.2] - 2026-12-27
 
@@ -140,7 +142,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **Payload Deduplication**: Skips redundant uploads when daily summaries have not changed and surfaces clear `"Up to date - no new changes"` feedback.
 - **R8 Release Hardening & Signing**: Minified release builds, cryptographic signature verification in CI, and automated GitHub Release APK/AAB publishing (`trmnl-companion-v<version>`).
 
-[Unreleased]: https://github.com/hossain-khan/trmnl-android-companion/compare/0.8.2...HEAD
+[Unreleased]: https://github.com/hossain-khan/trmnl-android-companion/compare/0.8.3...HEAD
+[0.8.3]: https://github.com/hossain-khan/trmnl-android-companion/compare/0.8.2...0.8.3
 [0.8.2]: https://github.com/hossain-khan/trmnl-android-companion/compare/0.8.1...0.8.2
 [0.8.1]: https://github.com/hossain-khan/trmnl-android-companion/compare/0.8.0...0.8.1
 [0.8.0]: https://github.com/hossain-khan/trmnl-android-companion/compare/0.7.0...0.8.0
