@@ -10,10 +10,8 @@ import org.junit.Test
 import us.trmnl.companion.core.model.CompanionDefaults
 import us.trmnl.companion.core.model.PairingCredentials
 import us.trmnl.companion.core.model.PairingNetworkPolicy
-import us.trmnl.companion.core.model.SyncSourceId
-import us.trmnl.companion.core.network.CompanionApiClient
+import us.trmnl.companion.core.network.FakeCompanionApiClient
 import us.trmnl.companion.core.network.PairApiResult
-import us.trmnl.companion.core.network.SyncApiResult
 import us.trmnl.companion.core.security.FakeCredentialStore
 import us.trmnl.companion.core.sync.FakeSyncPreferencesRepository
 import us.trmnl.companion.core.sync.FakeSyncScheduler
@@ -218,7 +216,10 @@ class PairingPresenterTest {
                 PairingPresenter(
                     screen = PairingScreen(prefilledCode = "K7M9-P2QR"),
                     navigator = FakeNavigator(PairingScreen()),
-                    apiClient = FakeCompanionApiClient(PairApiResult.RateLimited(retryAfterSeconds = 30L, message = "Try again later")),
+                    apiClient =
+                        FakeCompanionApiClient(
+                            pairResult = PairApiResult.RateLimited(retryAfterSeconds = 30L, message = "Try again later"),
+                        ),
                     credentialStore = FakeCredentialStore(),
                     syncPreferences = FakeSyncPreferencesRepository(),
                     syncScheduler = scheduler,
@@ -247,7 +248,7 @@ class PairingPresenterTest {
             val navigator = FakeNavigator(PairingScreen())
             val scheduler = FakeSyncScheduler()
             val confirmation = PairingConfirmation()
-            val api = FakeCompanionApiClient(PairApiResult.Success("dev-1", "tok-1"))
+            val api = FakeCompanionApiClient(pairResult = PairApiResult.Success("dev-1", "tok-1"))
             val presenter =
                 PairingPresenter(
                     screen = PairingScreen(),
@@ -295,7 +296,7 @@ class PairingPresenterTest {
                 PairingPresenter(
                     screen = PairingScreen(),
                     navigator = navigator,
-                    apiClient = FakeCompanionApiClient(PairApiResult.Error(null, "unused")),
+                    apiClient = FakeCompanionApiClient(pairResult = PairApiResult.Error(null, "unused")),
                     credentialStore = store,
                     syncPreferences = FakeSyncPreferencesRepository(),
                     syncScheduler = scheduler,
@@ -338,7 +339,7 @@ class PairingPresenterTest {
                 PairingPresenter(
                     screen = PairingScreen(),
                     navigator = navigator,
-                    apiClient = FakeCompanionApiClient(PairApiResult.Error(null, "unused")),
+                    apiClient = FakeCompanionApiClient(pairResult = PairApiResult.Error(null, "unused")),
                     credentialStore = store,
                     syncPreferences = prefs,
                     syncScheduler = FakeSyncScheduler(),
@@ -360,26 +361,4 @@ class PairingPresenterTest {
         }
 
     private data object FakeSyncSettingsScreen : Screen
-
-    private class FakeCompanionApiClient(
-        private val pairResult: PairApiResult,
-    ) : CompanionApiClient {
-        var pairCallCount = 0
-
-        override suspend fun pair(
-            baseUrl: String,
-            code: String,
-            deviceName: String,
-        ): PairApiResult {
-            pairCallCount++
-            return pairResult
-        }
-
-        override suspend fun sync(
-            baseUrl: String,
-            sourceId: SyncSourceId,
-            ingestToken: String,
-            jsonPayload: String,
-        ): SyncApiResult = error("Not used")
-    }
 }
