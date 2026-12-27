@@ -13,6 +13,7 @@ class FakeSyncSource(
     override val displayName: String = id.name,
     override val settingsScreen: Screen = PlaceholderSettingsScreen,
     private val statusProvider: (suspend () -> SourceStatus)? = null,
+    private val beforeCollect: suspend () -> Unit = {},
 ) : SyncSource {
     override val description: String = "Fake sync source"
     override val defaultIntervalHours: Long = 1L
@@ -24,6 +25,7 @@ class FakeSyncSource(
 
     override suspend fun collectSnapshot(now: Instant): CollectResult {
         collectionCount++
+        beforeCollect()
         return collectResult
     }
 

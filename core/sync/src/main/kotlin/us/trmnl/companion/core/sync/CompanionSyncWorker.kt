@@ -24,7 +24,15 @@ class CompanionSyncWorker(
 ) : CoroutineWorker(context, params) {
     override suspend fun doWork(): Result {
         val isManual = inputData.getBoolean(KEY_IS_MANUAL, false)
-        val outcome = syncEngine.runSync(isManual = isManual)
+        return syncEngine.runSync(isManual = isManual, supersededResult = Result.success()) { outcome ->
+            finishSync(outcome, isManual)
+        }
+    }
+
+    private suspend fun finishSync(
+        outcome: SyncRunOutcome,
+        isManual: Boolean,
+    ): Result {
         if (outcome is SyncRunOutcome.Unpaired || outcome is SyncRunOutcome.TokenRevoked) {
             staleSyncNotifier.clearNotification()
         } else {

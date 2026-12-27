@@ -17,6 +17,7 @@ import dev.zacsweers.metro.Provides
 import dev.zacsweers.metro.SingleIn
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.sync.withLock
 import kotlinx.serialization.json.Json
 import us.trmnl.companion.core.di.ApplicationContext
 import us.trmnl.companion.core.model.ManualSyncResult
@@ -118,17 +119,19 @@ object SyncPreferencesModule {
     @SingleIn(AppScope::class)
     fun provideSyncPreferencesRepository(
         @ApplicationContext context: Context,
+        syncStateLock: SyncStateLock,
     ): SyncPreferencesRepository {
         val dataStore =
             PreferenceDataStoreFactory.create(
                 produceFile = { context.preferencesDataStoreFile("companion_sync_prefs") },
             )
-        return DataStoreSyncPreferencesRepository(dataStore)
+        return DataStoreSyncPreferencesRepository(dataStore, syncStateLock)
     }
 }
 
 internal class DataStoreSyncPreferencesRepository(
     private val dataStore: DataStore<Preferences>,
+    private val syncStateLock: SyncStateLock,
 ) : SyncPreferencesRepository {
     private val json = Json { ignoreUnknownKeys = true }
     private val unpairedReasonKey = stringPreferencesKey("unpaired_reason")
@@ -189,8 +192,10 @@ internal class DataStoreSyncPreferencesRepository(
         sourceId: SyncSourceId,
         enabled: Boolean,
     ) {
-        dataStore.edit { prefs ->
-            prefs[enabledKey(sourceId)] = enabled
+        syncStateLock.mutex.withLock {
+            dataStore.edit { prefs ->
+                prefs[enabledKey(sourceId)] = enabled
+            }
         }
     }
 

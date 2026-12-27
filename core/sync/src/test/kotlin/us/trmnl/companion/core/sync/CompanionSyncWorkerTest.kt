@@ -127,6 +127,7 @@ class CompanionSyncWorkerTest {
                 api,
                 scheduler,
                 setOf(source),
+                SyncStateLock(),
             )
         val factory =
             object : WorkerFactory() {

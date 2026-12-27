@@ -1,9 +1,14 @@
 package us.trmnl.companion.core.sync
 
+import androidx.datastore.preferences.core.PreferenceDataStoreFactory
 import com.google.common.truth.Truth.assertThat
+import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.async
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.test.runTest
+import org.junit.Rule
 import org.junit.Test
+import org.junit.rules.TemporaryFolder
 import us.trmnl.companion.core.model.CollectResult
 import us.trmnl.companion.core.model.CompanionDefaults
 import us.trmnl.companion.core.model.ManualSyncResultKind
@@ -16,6 +21,9 @@ import us.trmnl.companion.core.security.FakeCredentialStore
 import java.time.Instant
 
 class SyncEngineTest {
+    @get:Rule
+    val tempFolder = TemporaryFolder()
+
     private val credentials =
         PairingCredentials(
             deviceId = "dev-1",
@@ -23,6 +31,167 @@ class SyncEngineTest {
             baseUrl = CompanionDefaults.DEFAULT_BASE_URL,
             pairedAtEpochMs = 1_000L,
         )
+
+    @Test
+    fun `opt-out during collection prevents upload and another enabled source still syncs`() =
+        runTest {
+            val collectGate = CompletableDeferred<Unit>()
+            val health =
+                FakeSyncSource(
+                    collectResult = CollectResult.Success("{}", 2, "health"),
+                    beforeCollect = { collectGate.await() },
+                )
+            val screenTime = FakeSyncSource(id = SyncSourceId.SCREEN_TIME, collectResult = CollectResult.Success("{}", 2, "screen"))
+            val lock = SyncStateLock()
+            val file = tempFolder.newFile("opt_in.preferences_pb")
+            val dataStore = PreferenceDataStoreFactory.create(scope = backgroundScope, produceFile = { file })
+            val prefs = DataStoreSyncPreferencesRepository(dataStore, lock)
+            prefs.setSourceEnabled(health.id, true)
+            prefs.setSourceEnabled(screenTime.id, true)
+            val api = FakeCompanionApiClient(syncResult = SyncApiResult.Success("2026-12-23", 60))
+            val engine = SyncEngine(FakeCredentialStore(credentials), prefs, api, FakeSyncScheduler(), setOf(health, screenTime), lock)
+
+            val run = async { engine.runSync(isManual = false) }
+            testScheduler.runCurrent()
+            assertThat(health.collectionCount).isEqualTo(1)
+            prefs.setSourceEnabled(health.id, false)
+            collectGate.complete(Unit)
+
+            assertThat(run.await()).isEqualTo(SyncRunOutcome.Completed(1, 1, 60))
+            assertThat(api.uploadedSourceIds).containsExactly(screenTime.id)
+            assertThat(prefs.syncHistory.first().map { it.sourceId }).containsExactly(screenTime.id)
+        }
+
+    @Test
+    fun `re-pair during collection discards the old snapshot even if the token is unchanged`() =
+        runTest {
+            val collectGate = CompletableDeferred<Unit>()
+            val source =
+                FakeSyncSource(
+                    collectResult = CollectResult.Success("{}", 2, "hash"),
+                    beforeCollect = { collectGate.await() },
+                )
+            val lock = SyncStateLock()
+            val store = FakeCredentialStore(credentials)
+            val prefs = FakeSyncPreferencesRepository(enabled = setOf(source.id))
+            val api = FakeCompanionApiClient(syncResult = SyncApiResult.Success("2026-12-23", 60))
+            val engine = SyncEngine(store, prefs, api, FakeSyncScheduler(), setOf(source), lock)
+
+            val run = async { engine.runSync(isManual = true) }
+            testScheduler.runCurrent()
+            assertThat(source.collectionCount).isEqualTo(1)
+            lock.updatePairing {
+                store.save(credentials.copy(pairedAtEpochMs = 2_000L))
+                prefs.resetPairingState()
+            }
+            collectGate.complete(Unit)
+
+            assertThat(run.await()).isEqualTo(SyncRunOutcome.Unpaired)
+            assertThat(api.syncCalls).isEqualTo(0)
+            assertThat(prefs.syncHistory.first()).isEmpty()
+            assertThat(prefs.lastManualSyncResult.first()).isNull()
+        }
+
+    @Test
+    fun `re-pair during an upload discards rate limit state and skips worker effects`() =
+        runTest {
+            val response = CompletableDeferred<SyncApiResult>()
+            val source = FakeSyncSource(collectResult = CollectResult.Success("{}", 2, "hash"))
+            val lock = SyncStateLock()
+            val store = FakeCredentialStore(credentials)
+            val prefs = FakeSyncPreferencesRepository(enabled = setOf(source.id))
+            val api = FakeCompanionApiClient(onSync = { response.await() })
+            val engine = SyncEngine(store, prefs, api, FakeSyncScheduler(), setOf(source), lock)
+
+            val run = async { engine.runSync(isManual = true, supersededResult = false) { true } }
+            testScheduler.runCurrent()
+            assertThat(api.syncCalls).isEqualTo(1)
+            lock.updatePairing {
+                store.save(credentials.copy(ingestToken = "new-token", pairedAtEpochMs = 2_000L))
+                prefs.resetPairingState()
+            }
+            response.complete(SyncApiResult.RateLimited(120L, "Try again later"))
+
+            assertThat(run.await()).isFalse()
+            assertThat(prefs.rateLimitedUntilEpochMs.first()).isNull()
+            assertThat(prefs.syncHistory.first()).isEmpty()
+            assertThat(prefs.lastManualSyncResult.first()).isNull()
+        }
+
+    @Test
+    fun `re-pair waits for a result already being written and clears the old activity`() =
+        runTest {
+            val writeStarted = CompletableDeferred<Unit>()
+            val writeGate = CompletableDeferred<Unit>()
+            val source = FakeSyncSource(collectResult = CollectResult.Success("{}", 2, "hash"))
+            val lock = SyncStateLock()
+            val store = FakeCredentialStore(credentials)
+            val prefs = FakeSyncPreferencesRepository(enabled = setOf(source.id))
+            val pausedPreferences =
+                object : SyncPreferencesRepository by prefs {
+                    override suspend fun recordSyncSuccess(
+                        sourceId: SyncSourceId,
+                        epochMs: Long,
+                        contentHash: String,
+                    ) {
+                        writeStarted.complete(Unit)
+                        writeGate.await()
+                        prefs.recordSyncSuccess(sourceId, epochMs, contentHash)
+                    }
+                }
+            val api = FakeCompanionApiClient(syncResult = SyncApiResult.Success("2026-12-23", 60))
+            val engine = SyncEngine(store, pausedPreferences, api, FakeSyncScheduler(), setOf(source), lock)
+            val replacement = credentials.copy(pairedAtEpochMs = 2_000L)
+
+            val run = async { engine.runSync(isManual = true) }
+            writeStarted.await()
+            val rePair =
+                async {
+                    lock.updatePairing {
+                        store.save(replacement)
+                        prefs.resetPairingState()
+                    }
+                }
+            testScheduler.runCurrent()
+            assertThat(store.credentials.first()).isEqualTo(credentials)
+            writeGate.complete(Unit)
+            rePair.await()
+
+            assertThat(run.await()).isEqualTo(SyncRunOutcome.Unpaired)
+            assertThat(store.credentials.first()).isEqualTo(replacement)
+            assertThat(prefs.syncHistory.first()).isEmpty()
+            assertThat(prefs.lastManualSyncResult.first()).isNull()
+            assertThat(
+                prefs
+                    .observeAllMetadata()
+                    .first()
+                    .getValue(source.id)
+                    .lastContentHash,
+            ).isNull()
+        }
+
+    @Test
+    fun `overlapping runs wait and use the previous run deduplication state`() =
+        runTest {
+            val response = CompletableDeferred<SyncApiResult>()
+            val source = FakeSyncSource(collectResult = CollectResult.Success("{}", 2, "hash"))
+            val store = FakeCredentialStore(credentials)
+            val prefs = FakeSyncPreferencesRepository(enabled = setOf(source.id))
+            val api = FakeCompanionApiClient(onSync = { response.await() })
+            val engine = SyncEngine(store, prefs, api, FakeSyncScheduler(), setOf(source), SyncStateLock())
+
+            val manual = async { engine.runSync(isManual = true) }
+            testScheduler.runCurrent()
+            val periodic = async { engine.runSync(isManual = false) }
+            testScheduler.runCurrent()
+            assertThat(api.syncCalls).isEqualTo(1)
+            assertThat(source.collectionCount).isEqualTo(1)
+            response.complete(SyncApiResult.Success("2026-12-23", 60))
+
+            assertThat(manual.await()).isEqualTo(SyncRunOutcome.Completed(1, 0, 60))
+            assertThat(periodic.await()).isEqualTo(SyncRunOutcome.Completed(0, 1, null, unchangedCount = 1))
+            assertThat(api.syncCalls).isEqualTo(1)
+        }
 
     @Test
     fun `syncs enabled source and skips unchanged content hash on periodic run`() =
@@ -39,7 +208,7 @@ class SyncEngineTest {
                     status = SourceStatus.Ready,
                     collectResult = CollectResult.Success(payload, payload.length, hash),
                 )
-            val engine = SyncEngine(store, prefs, api, scheduler, setOf(source))
+            val engine = SyncEngine(store, prefs, api, scheduler, setOf(source), SyncStateLock())
 
             val firstRun = engine.runSync(isManual = false, now = Instant.ofEpochMilli(5_000L))
             assertThat(firstRun).isEqualTo(
@@ -97,6 +266,7 @@ class SyncEngineTest {
                     api,
                     FakeSyncScheduler(),
                     setOf(enabledSource, disabledSource),
+                    SyncStateLock(),
                 )
 
             val firstExpected =
@@ -128,7 +298,7 @@ class SyncEngineTest {
                     status = SourceStatus.Ready,
                     collectResult = CollectResult.Success("{}", 2, "hash-1"),
                 )
-            val engine = SyncEngine(store, prefs, api, scheduler, setOf(source))
+            val engine = SyncEngine(store, prefs, api, scheduler, setOf(source), SyncStateLock())
 
             val outcome = engine.runSync(isManual = false)
 
@@ -151,7 +321,7 @@ class SyncEngineTest {
                     status = SourceStatus.Ready,
                     collectResult = CollectResult.Success("{}", 2, "hash-1"),
                 )
-            val engine = SyncEngine(store, prefs, api, scheduler, setOf(source))
+            val engine = SyncEngine(store, prefs, api, scheduler, setOf(source), SyncStateLock())
 
             val outcome = engine.runSync(isManual = false)
 
@@ -171,7 +341,7 @@ class SyncEngineTest {
                     status = SourceStatus.BackgroundPermissionMissing,
                     collectResult = CollectResult.Success("{}", 2, "hash-1"),
                 )
-            val engine = SyncEngine(store, prefs, api, scheduler, setOf(source))
+            val engine = SyncEngine(store, prefs, api, scheduler, setOf(source), SyncStateLock())
 
             val periodic = engine.runSync(isManual = false)
             assertThat(periodic).isEqualTo(
@@ -212,7 +382,7 @@ class SyncEngineTest {
                     status = SourceStatus.Ready,
                     collectResult = CollectResult.Success("{}", 2, "hash-1"),
                 )
-            val engine = SyncEngine(store, prefs, api, scheduler, setOf(source))
+            val engine = SyncEngine(store, prefs, api, scheduler, setOf(source), SyncStateLock())
 
             val outcome = engine.runSync(isManual = false)
 
@@ -249,7 +419,7 @@ class SyncEngineTest {
                     status = SourceStatus.Ready,
                     collectResult = CollectResult.Success("{}", 2, "screen-hash"),
                 )
-            val engine = SyncEngine(store, prefs, api, scheduler, setOf(healthSource, screenSource))
+            val engine = SyncEngine(store, prefs, api, scheduler, setOf(healthSource, screenSource), SyncStateLock())
 
             val start = Instant.ofEpochMilli(10_000L)
             val firstOutcome = engine.runSync(isManual = false, now = start)
@@ -288,7 +458,7 @@ class SyncEngineTest {
                     status = SourceStatus.Ready,
                     collectResult = CollectResult.Success(payload, payload.length, hash),
                 )
-            val engine = SyncEngine(store, prefs, api, scheduler, setOf(source))
+            val engine = SyncEngine(store, prefs, api, scheduler, setOf(source), SyncStateLock())
 
             assertThat(engine.runSync(isManual = false, now = Instant.ofEpochMilli(5_000L)))
                 .isEqualTo(SyncRunOutcome.Completed(syncedCount = 1, skippedCount = 0, nextRecommendedSyncMinutes = 60))
@@ -315,7 +485,7 @@ class SyncEngineTest {
                     status = SourceStatus.Ready,
                     collectResult = CollectResult.Success("{}", 2, "hash-1"),
                 )
-            val engine = SyncEngine(store, prefs, api, FakeSyncScheduler(), setOf(source))
+            val engine = SyncEngine(store, prefs, api, FakeSyncScheduler(), setOf(source), SyncStateLock())
 
             val now = Instant.ofEpochMilli(10_000L)
             val outcome = engine.runSync(isManual = false, now = now)
@@ -352,7 +522,7 @@ class SyncEngineTest {
                     status = SourceStatus.Ready,
                     collectResult = CollectResult.Success("{}", 2, "st-1"),
                 )
-            val engine = SyncEngine(store, prefs, api, FakeSyncScheduler(), setOf(healthSource, screenSource))
+            val engine = SyncEngine(store, prefs, api, FakeSyncScheduler(), setOf(healthSource, screenSource), SyncStateLock())
 
             // Background run does not emit a manual result
             engine.runSync(isManual = false, now = Instant.ofEpochMilli(1_000L))

@@ -8,6 +8,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 ### Fixed
+- Skip uploads when a source is turned off or its display pairing changes during collection, and keep results from an old pairing out of the new pairing's sync activity.
 - Preserve the selected background sync interval when pairing another display.
 
 ## [0.8.1] - 2026-12-27
