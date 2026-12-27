@@ -23,6 +23,8 @@ trmnl-android-companion/
 ├── source/
 │   ├── health-connect/          # Health Connect SyncSource plugin, collector & settings screen
 │   └── screen-time/             # UsageStatsManager SyncSource plugin, collector & settings screen
+├── site/                        # Zero-build Three.js 3D interactive showcase (demo.companion.trmnl.us)
+├── scripts/                     # Site staging (site/stage_site.py) & Play Store / OG asset generators
 └── docs/
     ├── DESIGN.md                # TRMNL Material 3 / Material 3 Expressive design system guidelines
     ├── DEVELOPMENT.md           # Developer guide, adding new :source:* modules, local testing & adb tips
@@ -45,6 +47,7 @@ trmnl-android-companion/
 | **Networking** | Retrofit `3.0.0` + OkHttp `5.5.1` + `kotlinx.serialization` | `Json { encodeDefaults = true; explicitNulls = false; ignoreUnknownKeys = true }`. |
 | **Background Sync** | WorkManager (`2.12.0`) | Metro `@AssistedInject` + `@WorkerKey` + `AppWorkerFactory`. |
 | **Formatting & Tests** | Kotlinter (`ktlint`), JUnit, Google Truth, `circuit-test`, `kotlinx-coroutines-test` | Prefer lightweight Fakes over mocking frameworks. |
+| **Snapshot Tests** | Roborazzi (`1.84.0`) + ComposablePreviewScanner (`0.11.1`) | Centralized in `:app` (`app/src/test/snapshots/`), covering `@TrmnlScreenPreviews` & `@TrmnlComponentPreviews`. |
 
 ---
 
@@ -108,6 +111,12 @@ The app is structured so adding a future source (e.g., `:source:ankidroid` or `:
 
 # Run all JVM unit tests & formatting lint
 ./gradlew testDebugUnitTest :core:model:test lintKotlin
+
+# Verify Compose preview snapshots (Roborazzi)
+./gradlew :app:verifyRoborazziDebug
+
+# Stage & verify the 3D interactive demo site (1-to-1 Light/Dark screenshot parity)
+python3 scripts/site/stage_site.py --out _site
 ```
 
 ### Optional: Target a Local Gateway URL (Debug Builds)
@@ -134,6 +143,9 @@ adb shell am start -W -a android.intent.action.VIEW \
 ```bash
 # Grant Usage Access without clicking through Settings
 adb shell appops set ink.trmnl.android.companion GET_USAGE_STATS allow
+
+# If a sideloaded APK on Android 13+ gets stuck with Uid mode=ignore after allowing Restricted Settings:
+adb shell cmd appops set --uid ink.trmnl.android.companion GET_USAGE_STATS default
 
 # Revoke Usage Access
 adb shell appops set ink.trmnl.android.companion GET_USAGE_STATS deny
@@ -167,4 +179,10 @@ For release/R8 verification:
 
 ```bash
 ./gradlew assembleRelease
+```
+
+For Compose snapshot verification (or trigger the **Record Roborazzi Snapshot Baselines** GitHub Actions workflow to update Linux baselines):
+
+```bash
+./gradlew :app:verifyRoborazziDebug
 ```
