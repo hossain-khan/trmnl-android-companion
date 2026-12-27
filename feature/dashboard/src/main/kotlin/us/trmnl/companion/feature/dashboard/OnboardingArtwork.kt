@@ -627,7 +627,15 @@ internal fun PairReadyArtwork(
 @Composable
 private fun PhoneToDisplayArtworkPreview() {
     OnboardingArtworkPreviewFrame {
-        PhoneToDisplayArtwork(pageOffsetProvider = { 0f })
+        PhoneToDisplayArtwork(pageOffsetProvider = { 0f }, compact = false)
+    }
+}
+
+@TrmnlComponentPreviews
+@Composable
+private fun PhoneToDisplayArtworkCompactPreview() {
+    OnboardingArtworkPreviewFrame {
+        PhoneToDisplayArtwork(pageOffsetProvider = { 0f }, compact = true)
     }
 }
 
@@ -635,7 +643,15 @@ private fun PhoneToDisplayArtworkPreview() {
 @Composable
 private fun SummariesArtworkPreview() {
     OnboardingArtworkPreviewFrame {
-        SummariesArtwork(pageOffsetProvider = { 0f })
+        SummariesArtwork(pageOffsetProvider = { 0f }, compact = false)
+    }
+}
+
+@TrmnlComponentPreviews
+@Composable
+private fun SummariesArtworkCompactPreview() {
+    OnboardingArtworkPreviewFrame {
+        SummariesArtwork(pageOffsetProvider = { 0f }, compact = true)
     }
 }
 
@@ -643,7 +659,15 @@ private fun SummariesArtworkPreview() {
 @Composable
 private fun PrivacyShieldArtworkPreview() {
     OnboardingArtworkPreviewFrame {
-        PrivacyShieldArtwork(pageOffsetProvider = { 0f })
+        PrivacyShieldArtwork(pageOffsetProvider = { 0f }, compact = false)
+    }
+}
+
+@TrmnlComponentPreviews
+@Composable
+private fun PrivacyShieldArtworkCompactPreview() {
+    OnboardingArtworkPreviewFrame {
+        PrivacyShieldArtwork(pageOffsetProvider = { 0f }, compact = true)
     }
 }
 
@@ -651,7 +675,15 @@ private fun PrivacyShieldArtworkPreview() {
 @Composable
 private fun PairReadyArtworkPreview() {
     OnboardingArtworkPreviewFrame {
-        PairReadyArtwork(pageOffsetProvider = { 0f })
+        PairReadyArtwork(pageOffsetProvider = { 0f }, compact = false)
+    }
+}
+
+@TrmnlComponentPreviews
+@Composable
+private fun PairReadyArtworkCompactPreview() {
+    OnboardingArtworkPreviewFrame {
+        PairReadyArtwork(pageOffsetProvider = { 0f }, compact = true)
     }
 }
 
