@@ -4,43 +4,12 @@ import com.slack.circuit.runtime.screen.Screen
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import us.trmnl.companion.core.model.CollectResult
-import us.trmnl.companion.core.model.PairingCredentials
 import us.trmnl.companion.core.model.SourceStatus
 import us.trmnl.companion.core.model.SyncSourceId
 import us.trmnl.companion.core.network.CompanionApiClient
 import us.trmnl.companion.core.network.PairApiResult
 import us.trmnl.companion.core.network.SyncApiResult
-import us.trmnl.companion.core.security.CredentialStore
 import java.time.Instant
-
-internal class FakeCredentialStore(
-    initial: PairingCredentials?,
-) : CredentialStore {
-    private val state = MutableStateFlow(initial)
-    override val credentials: Flow<PairingCredentials?> = state
-
-    override suspend fun save(credentials: PairingCredentials) {
-        state.value = credentials
-    }
-
-    override suspend fun clear() {
-        state.value = null
-    }
-
-    override suspend fun clearIfMatching(expected: PairingCredentials): Boolean {
-        val current = state.value
-        if (
-            current != null &&
-            current.deviceId == expected.deviceId &&
-            current.ingestToken == expected.ingestToken &&
-            current.baseUrl == expected.baseUrl
-        ) {
-            state.value = null
-            return true
-        }
-        return false
-    }
-}
 
 internal class FakeCompanionApiClient(
     private val syncResult: SyncApiResult,

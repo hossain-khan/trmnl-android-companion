@@ -20,6 +20,7 @@ import us.trmnl.companion.core.model.PairingCredentials
 import us.trmnl.companion.core.model.SourceStatus
 import us.trmnl.companion.core.model.SyncSourceId
 import us.trmnl.companion.core.network.SyncApiResult
+import us.trmnl.companion.core.security.FakeCredentialStore
 
 @RunWith(RobolectricTestRunner::class)
 @Config(manifest = Config.NONE, sdk = [34])

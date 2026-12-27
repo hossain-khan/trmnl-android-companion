@@ -94,14 +94,6 @@ class DataStoreCredentialStoreTest {
                     scope = backgroundScope,
                     produceFile = { file },
                 )
-            val store = DataStoreCredentialStore(dataStore)
-            val oldPairing =
-                PairingCredentials(
-                    deviceId = "dev-old",
-                    ingestToken = "tc_live_old",
-                    baseUrl = CompanionDefaults.DEFAULT_BASE_URL,
-                    pairedAtEpochMs = 1_000L,
-                )
             val newPairing =
                 PairingCredentials(
                     deviceId = "dev-new",
@@ -110,11 +102,23 @@ class DataStoreCredentialStoreTest {
                     pairedAtEpochMs = 2_000L,
                 )
 
-            store.save(newPairing)
-            assertThat(store.clearIfMatching(oldPairing)).isFalse()
-            assertThat(store.credentials.first()).isEqualTo(newPairing)
+            for (store in listOf(DataStoreCredentialStore(dataStore), FakeCredentialStore())) {
+                assertThat(store.clearIfMatching(newPairing)).isFalse()
+                store.save(newPairing)
 
-            assertThat(store.clearIfMatching(newPairing)).isTrue()
-            assertThat(store.credentials.first()).isNull()
+                val mismatchedPairings =
+                    listOf(
+                        newPairing.copy(deviceId = "dev-old"),
+                        newPairing.copy(ingestToken = "tc_live_old"),
+                        newPairing.copy(baseUrl = "https://other.example/"),
+                    )
+                for (expected in mismatchedPairings) {
+                    assertThat(store.clearIfMatching(expected)).isFalse()
+                    assertThat(store.credentials.first()).isEqualTo(newPairing)
+                }
+
+                assertThat(store.clearIfMatching(newPairing.copy(pairedAtEpochMs = 1_000L))).isTrue()
+                assertThat(store.credentials.first()).isNull()
+            }
         }
 }

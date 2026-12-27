@@ -6,6 +6,7 @@ plugins {
 
 android {
     namespace = "us.trmnl.companion.core.security"
+    testFixtures.enable = true
 }
 
 dependencies {
@@ -16,6 +17,8 @@ dependencies {
     implementation(libs.androidx.datastore.tink)
     implementation(libs.kotlinx.coroutines.core)
     implementation(libs.kotlinx.serialization.json)
+
+    testFixturesApi(libs.kotlinx.coroutines.core)
 
     testImplementation(libs.junit)
     testImplementation(libs.truth)
