@@ -7,7 +7,7 @@ TRMNL Companion is intentionally separated from `trmnl-android-buddy` to keep se
 ## 1. Release Security & Permission Audit (Verified)
 
 - [x] **Zero `CAMERA` permission**: QR pairing uses Google Code Scanner (`play-services-code-scanner`), delegating camera access to Google Play Services.
-- [x] **Zero `QUERY_ALL_PACKAGES` permission**: Screen Time resolves categories locally via `ApplicationInfo.category` with `"Other"` fallback and never uploads raw package names.
+- [x] **Zero `QUERY_ALL_PACKAGES` permission**: Screen Time declares a narrow `<queries>` intent (`ACTION_MAIN` + `CATEGORY_LAUNCHER`) in `source/screen-time/src/main/AndroidManifest.xml` to resolve `ApplicationInfo.category` locally on Android 11+ (with `"Other"` fallback) and never stores or uploads raw package names or installed app inventories.
 - [x] **Zero `AD_ID` / analytics / tracking SDKs**.
 - [x] **Encrypted credentials at rest**: `deviceId` and `ingestToken` stored in Jetpack DataStore + Google Tink (`AES256_GCM`, Android Keystore master key) with `ReplaceFileCorruptionHandler`. No TRMNL `user_id` or `user_uuid` is stored on Android.
 - [x] **Health Connect Rationale (Android ≤ 13 & Android 14+)**:
@@ -29,7 +29,7 @@ TRMNL Companion is intentionally separated from `trmnl-android-buddy` to keep se
   1. Launch app -> show Dashboard ("Not Paired").
   2. Tap **Pair Display** -> pair with QR code or 8-char code.
   3. Tap **Health Connect** -> show the **Read-Only Health Disclosure** screen before tapping **Grant Health Permissions**.
-  4. Grant read permissions in system Health Connect UI -> show live `Granted` pills and **Verify Snapshot**.
+  4. Grant read permissions in system Health Connect UI -> show live `Granted` pills and **Preview on this phone** under **What gets shared**.
   5. Tap **Sync Now** -> show `Last synced` timestamp and the resulting TRMNL e-paper display preview.
 
 ### B. `PACKAGE_USAGE_STATS` (Usage Access) Declaration

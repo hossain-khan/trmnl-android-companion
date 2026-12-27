@@ -116,7 +116,7 @@ TRMNL's typography is defined by **airy, lighter display headings** paired with 
 - **Hero Status Card (Pairing Card):** Uses a `TrmnlPaperCard` (`surfaceContainerLowest` + `1dp` `outlineVariant` border) anchored with the theme-aware vector **`TrmnlDisplayIllustration`** (minimalist TRMNL e-paper display frame drawn with Compose `Canvas`), status pill, and full-width pill CTA with a leading vector icon.
 - **Source Cards (`Health Connect`, `Screen Time`):** Feature a **circular tinted vector icon badge** (`TrmnlSectionIconPlate`, `42dp` circle with `20dp` icon) tinted with the source's locked section color (Dusty Rose `#D4B5A8` for Health Connect, Soft Lavender `#CDC6DD` for Screen Time, Warm Sand `#D9C3A0` for Pairing/Display, Muted Sage `#B8B7A2` for Privacy/Retention) and a Charcoal Ink (`#22201E`) icon - never raw text monograms. Tappable cards include a quiet trailing chevron (`TrmnlChevronRight`).
 - **Metric & Disclosure Rows:** Use a smaller `34dp`–`38dp` circular tinted vector icon badge (at `55%` tint alpha for dense list rows) paired with `1dp` `outlineVariant` `HorizontalDivider`s.
-- **Collapsible Debug Payload (`TrmnlCollapsiblePayloadCard`):** Never show raw JSON expanded by default. Present a quiet `"Verified · X B / Y B"` summary row that expands smoothly on tap for debugging.
+- **Collapsible Debug Payload (`TrmnlCollapsiblePayloadCard`):** Never show raw JSON expanded by default. Present a calm `"Verified on this phone"` summary with a neutral byte budget meter, a single-line key-value metric ledger, and a collapsible `"View exact JSON"` syntax-highlighted viewer.
 
 ### 4.3 Status Banners ("Line-and-Stop" Pattern)
 - Modeled directly on TRMNL's `msg-*` component:
@@ -160,4 +160,5 @@ TRMNL's typography is defined by **airy, lighter display headings** paired with 
 - [ ] Primary actions use pill-shaped buttons (`CircleShape`) with at most one vermilion primary CTA per screen.
 - [ ] Uses crisp vector icons (`TrmnlSectionIconPlate`, `TrmnlBackIconButton`, `TrmnlChevronRight`) - no text monograms or literal `"← Back"` labels.
 - [ ] No duplicated data charts/visualizations; any diagnostic JSON preview is collapsed by default (`TrmnlCollapsiblePayloadCard`).
+- [ ] Uses `@TrmnlScreenPreviews` (screens) or `@TrmnlComponentPreviews` (shared components) and passes `./gradlew :app:verifyRoborazziDebug` (or updates Linux baselines via the **Record Roborazzi Snapshot Baselines** workflow).
 - [ ] Edge-to-edge safe (`Scaffold` innerPadding + `imePadding()` on forms).
