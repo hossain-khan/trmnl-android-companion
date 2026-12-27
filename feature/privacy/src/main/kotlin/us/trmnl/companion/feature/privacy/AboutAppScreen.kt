@@ -74,6 +74,7 @@ import kotlinx.coroutines.isActive
 import kotlinx.serialization.Serializable
 import us.trmnl.companion.core.model.AppBuildInfo
 import us.trmnl.companion.core.ui.components.TrmnlBackIconButton
+import us.trmnl.companion.core.ui.components.TrmnlChevronRight
 import us.trmnl.companion.core.ui.components.TrmnlPaperCard
 import us.trmnl.companion.core.ui.components.TrmnlSectionIconPlate
 import us.trmnl.companion.core.ui.components.TrmnlStatusPill
@@ -105,6 +106,8 @@ data object AboutAppScreen : Screen {
 
     sealed interface Event : CircuitUiEvent {
         data object NavigateBack : Event
+
+        data object OpenAppIntro : Event
     }
 }
 
@@ -112,6 +115,7 @@ data object AboutAppScreen : Screen {
 class AboutAppPresenter(
     @Assisted private val navigator: Navigator,
     private val appBuildInfo: AppBuildInfo,
+    private val appIntroRouteProvider: AppIntroRouteProvider,
 ) : Presenter<AboutAppScreen.State> {
     @Composable
     override fun present(): AboutAppScreen.State =
@@ -120,6 +124,7 @@ class AboutAppPresenter(
         ) { event ->
             when (event) {
                 AboutAppScreen.Event.NavigateBack -> navigator.pop()
+                AboutAppScreen.Event.OpenAppIntro -> navigator.goTo(appIntroRouteProvider.create())
             }
         }
 
@@ -190,6 +195,9 @@ fun AboutAppContent(
                         AboutBuildInfoCard(
                             buildInfo = state.buildInfo,
                         )
+                        AboutAppIntroCard(
+                            onClick = { state.eventSink(AboutAppScreen.Event.OpenAppIntro) },
+                        )
                         AboutLinksCard(
                             onOpenUrl = { url -> uriHandler.openUri(url) },
                         )
@@ -208,6 +216,9 @@ fun AboutAppContent(
                     AboutHeroSection(isCompact = false)
                     AboutBuildInfoCard(
                         buildInfo = state.buildInfo,
+                    )
+                    AboutAppIntroCard(
+                        onClick = { state.eventSink(AboutAppScreen.Event.OpenAppIntro) },
                     )
                     AboutLinksCard(
                         onOpenUrl = { url -> uriHandler.openUri(url) },
@@ -663,6 +674,42 @@ private fun BuildInfoRow(
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
         trailing()
+    }
+}
+
+@Composable
+private fun AboutAppIntroCard(onClick: () -> Unit) {
+    val extendedColors = TrmnlTheme.extendedColors
+
+    TrmnlPaperCard(onClick = onClick) {
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(12.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            TrmnlSectionIconPlate(
+                containerColor = extendedColors.sectionSage,
+                iconRes = UiR.drawable.ic_trmnl_glyph,
+                size = 38.dp,
+                iconSize = 20.dp,
+            )
+            Column(
+                modifier = Modifier.weight(1f),
+                verticalArrangement = Arrangement.spacedBy(2.dp),
+            ) {
+                Text(
+                    text = "View App Intro",
+                    style = MaterialTheme.typography.titleMedium,
+                    color = MaterialTheme.colorScheme.onSurface,
+                )
+                Text(
+                    text = "Replay the quick overview of TRMNL Companion & privacy.",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
+            TrmnlChevronRight()
+        }
     }
 }
 
