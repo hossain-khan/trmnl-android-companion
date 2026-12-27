@@ -7,9 +7,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.9.0] - 2026-12-27
+
 ### Changed
-- Highlight the **Health Connect** and **Screen Time** cards below with a staggered vermilion spotlight pulse and inline hint when tapping **Choose Data Sources** on the Dashboard.
-- Show an inline progress indicator (`Generating preview...`) on **Preview on this phone** in Health Connect and Screen Time while collecting local summaries (and move Screen Time preview collection off the main thread).
+- Highlight the **Health Connect** and **Screen Time** cards below with a staggered vermilion spotlight pulse, synced `SegmentTick` haptics, and an inline hint when tapping **Choose Data Sources** on the Dashboard (#117).
+- Show an inline progress indicator (`Generating preview...`) on **Preview on this phone** in Health Connect and Screen Time while collecting local summaries, and move Screen Time preview collection off the main thread (#115).
 
 ## [0.8.5] - 2026-12-27
 
@@ -159,7 +161,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **Payload Deduplication**: Skips redundant uploads when daily summaries have not changed and surfaces clear `"Up to date - no new changes"` feedback.
 - **R8 Release Hardening & Signing**: Minified release builds, cryptographic signature verification in CI, and automated GitHub Release APK/AAB publishing (`trmnl-companion-v<version>`).
 
-[Unreleased]: https://github.com/hossain-khan/trmnl-android-companion/compare/0.8.5...HEAD
+[Unreleased]: https://github.com/hossain-khan/trmnl-android-companion/compare/0.9.0...HEAD
+[0.9.0]: https://github.com/hossain-khan/trmnl-android-companion/compare/0.8.5...0.9.0
 [0.8.5]: https://github.com/hossain-khan/trmnl-android-companion/compare/0.8.4...0.8.5
 [0.8.4]: https://github.com/hossain-khan/trmnl-android-companion/compare/0.8.3...0.8.4
 [0.8.3]: https://github.com/hossain-khan/trmnl-android-companion/compare/0.8.2...0.8.3
