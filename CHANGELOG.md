@@ -7,6 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+- Show the category count as a single-line row in the Screen Time **What gets shared** preview ledger (with full per-category minutes available under **View exact JSON**).
+
+### Fixed
+- Prevent long values in the **What gets shared** preview ledger from crushing row labels vertically.
+
 ## [0.8.4] - 2026-12-27
 
 ### Fixed

@@ -527,7 +527,7 @@ private fun ScreenTimeSettingsPreview() {
                                 listOf(
                                     PayloadLedgerEntry(label = "Daily total", value = "2h 22m"),
                                     PayloadLedgerEntry(label = "Unlocks", value = "34"),
-                                    PayloadLedgerEntry(label = "Categories", value = "Productivity, Social, Video"),
+                                    PayloadLedgerEntry(label = "Categories", value = "3"),
                                 ),
                         ),
                     snapshotError = null,
