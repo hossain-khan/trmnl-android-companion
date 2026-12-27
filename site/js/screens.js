@@ -243,8 +243,8 @@ export const SCREENS = [
     display: "health",
     hotspots: [
       { label: "Back to Dashboard", uv: [0.02, 0.01, 0.14, 0.07], target: "17" },
-      { label: "Allow Background Read -> Ready", uv: [0.08, 0.42, 0.84, 0.07], target: "20b" },
-      { label: "Preview on this phone", uv: [0.08, 0.62, 0.84, 0.07], target: "19" },
+      { label: "Allow Background Read -> Ready", uv: [0.08, 0.6, 0.84, 0.06], target: "20b" },
+      { label: "Preview on this phone", uv: [0.08, 0.815, 0.84, 0.06], target: "19" },
     ],
   },
   {
@@ -257,7 +257,7 @@ export const SCREENS = [
     display: "health",
     hotspots: [
       { label: "Back to Dashboard", uv: [0.02, 0.01, 0.14, 0.07], target: "24" },
-      { label: "Preview on this phone", uv: [0.08, 0.56, 0.84, 0.07], target: "19" },
+      { label: "Preview on this phone", uv: [0.08, 0.62, 0.84, 0.06], target: "19" },
     ],
   },
   {
