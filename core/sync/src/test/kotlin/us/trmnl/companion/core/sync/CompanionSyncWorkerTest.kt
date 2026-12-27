@@ -85,8 +85,7 @@ class CompanionSyncWorkerTest {
             val scheduler = FakeSyncScheduler()
 
             assertThat(worker(api, scheduler = scheduler).doWork()).isEqualTo(ListenableWorker.Result.success())
-            assertThat(scheduler.delayedRetrySeconds).isEqualTo(180L)
-            assertThat(scheduler.delayedRetryIsManual).isFalse()
+            assertThat(scheduler.delayedRetryRequests).containsExactly(FakeSyncScheduler.DelayedRetryRequest(180L, isManual = false))
             assertThat(api.syncCalls).isEqualTo(1)
         }
 

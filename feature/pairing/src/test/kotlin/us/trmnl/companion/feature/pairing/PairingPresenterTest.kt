@@ -4,8 +4,6 @@ import com.google.common.truth.Truth.assertThat
 import com.slack.circuit.runtime.screen.Screen
 import com.slack.circuit.test.FakeNavigator
 import com.slack.circuit.test.test
-import kotlinx.coroutines.flow.Flow
-import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.test.runTest
 import org.junit.Test
@@ -18,6 +16,7 @@ import us.trmnl.companion.core.network.PairApiResult
 import us.trmnl.companion.core.network.SyncApiResult
 import us.trmnl.companion.core.security.FakeCredentialStore
 import us.trmnl.companion.core.sync.FakeSyncPreferencesRepository
+import us.trmnl.companion.core.sync.FakeSyncScheduler
 import us.trmnl.companion.core.sync.SyncScheduler
 
 class PairingPresenterTest {
@@ -78,7 +77,8 @@ class PairingPresenterTest {
             assertThat(saved?.ingestToken).isEqualTo("tc_live_xyz")
             assertThat(saved?.baseUrl).isEqualTo("https://custom.trmnl.us/")
             assertThat(scheduler.cancelled).isTrue()
-            assertThat(scheduler.periodicSchedules).isEqualTo(1)
+            assertThat(scheduler.periodicRequests)
+                .containsExactly(FakeSyncScheduler.PeriodicRequest(SyncScheduler.DEFAULT_INTERVAL_MINUTES, replace = false))
             val receipt = PairingConfirmation.Receipt("dev-99", checkNotNull(saved).pairedAtEpochMs)
             assertThat(confirmation.pending.value).isEqualTo(receipt)
             assertThat(confirmation.consume(receipt)).isTrue()
@@ -236,7 +236,7 @@ class PairingPresenterTest {
                 assertThat(state.errorMessage).isEqualTo("Try again later Retry in 30s.")
                 assertThat(state.isSubmitting).isFalse()
                 assertThat(confirmation.pending.value).isNull()
-                assertThat(scheduler.periodicSchedules).isEqualTo(0)
+                assertThat(scheduler.periodicRequests).isEmpty()
                 cancelAndIgnoreRemainingEvents()
             }
         }
@@ -271,7 +271,8 @@ class PairingPresenterTest {
                 navigator.awaitPop()
                 assertThat(confirmation.pending.value?.deviceId).isEqualTo("dev-1")
                 assertThat(api.pairCallCount).isEqualTo(1)
-                assertThat(scheduler.periodicSchedules).isEqualTo(1)
+                assertThat(scheduler.periodicRequests)
+                    .containsExactly(FakeSyncScheduler.PeriodicRequest(SyncScheduler.DEFAULT_INTERVAL_MINUTES, replace = false))
                 cancelAndIgnoreRemainingEvents()
             }
         }
@@ -380,32 +381,5 @@ class PairingPresenterTest {
             ingestToken: String,
             jsonPayload: String,
         ): SyncApiResult = error("Not used")
-    }
-
-    private class FakeSyncScheduler : SyncScheduler {
-        var periodicSchedules = 0
-        var cancelled = false
-
-        override fun observeManualSyncRunning(): Flow<Boolean> = MutableStateFlow(false)
-
-        override fun observeDelayedRetryActive(): Flow<Boolean> = MutableStateFlow(false)
-
-        override fun schedulePeriodicSync(
-            intervalMinutes: Long,
-            replace: Boolean,
-        ) {
-            periodicSchedules++
-        }
-
-        override fun triggerImmediateSync() = Unit
-
-        override fun scheduleDelayedRetry(
-            delaySeconds: Long,
-            isManual: Boolean,
-        ) = Unit
-
-        override fun cancelAll() {
-            cancelled = true
-        }
     }
 }

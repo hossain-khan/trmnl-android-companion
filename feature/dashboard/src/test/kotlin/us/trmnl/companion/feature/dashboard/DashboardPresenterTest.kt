@@ -5,8 +5,6 @@ import com.slack.circuit.runtime.screen.Screen
 import com.slack.circuit.test.FakeNavigator
 import com.slack.circuit.test.test
 import kotlinx.coroutines.CompletableDeferred
-import kotlinx.coroutines.flow.Flow
-import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.test.runTest
 import org.junit.Test
 import us.trmnl.companion.core.model.CollectResult
@@ -20,8 +18,8 @@ import us.trmnl.companion.core.model.SyncSourceId
 import us.trmnl.companion.core.security.FakeCredentialStore
 import us.trmnl.companion.core.sync.BatteryRestrictionChecker
 import us.trmnl.companion.core.sync.FakeSyncPreferencesRepository
+import us.trmnl.companion.core.sync.FakeSyncScheduler
 import us.trmnl.companion.core.sync.StaleSyncNotifier
-import us.trmnl.companion.core.sync.SyncScheduler
 import us.trmnl.companion.core.sync.SyncSource
 import us.trmnl.companion.core.ui.components.DisplaySyncFeedback
 import us.trmnl.companion.feature.pairing.PairingConfirmation
@@ -346,19 +344,22 @@ class DashboardPresenterTest {
                     state = awaitItem()
                 } while (state.primaryAction != DashboardScreen.PrimaryAction.SEND_FIRST_SUMMARY)
                 state.eventSink(DashboardScreen.Event.RunPrimaryAction)
+                testScheduler.runCurrent()
+                assertThat(scheduler.immediateSyncCount).isEqualTo(1)
+
+                scheduler.setManualSyncRunning(true)
                 do {
                     state = awaitItem()
                 } while (state.primaryAction != DashboardScreen.PrimaryAction.SYNCING)
-                assertThat(scheduler.immediateSyncCount).isEqualTo(1)
 
-                scheduler.retryActive.value = true
-                scheduler.running.value = false
+                scheduler.setDelayedRetryActive(true)
+                scheduler.setManualSyncRunning(false)
                 do {
                     state = awaitItem()
                 } while (state.primaryAction != DashboardScreen.PrimaryAction.RETRY_PENDING)
 
                 syncPrefs.recordSyncError(SyncSourceId.HEALTH_CONNECT, "Temporary failure")
-                scheduler.retryActive.value = false
+                scheduler.setDelayedRetryActive(false)
                 do {
                     state = awaitItem()
                 } while (state.primaryAction != DashboardScreen.PrimaryAction.RETRY_SYNC)
@@ -538,34 +539,6 @@ class DashboardPresenterTest {
                 cancelAndIgnoreRemainingEvents()
             }
         }
-
-    private class FakeSyncScheduler : SyncScheduler {
-        var immediateSyncCount = 0
-
-        val running = MutableStateFlow(false)
-        val retryActive = MutableStateFlow(false)
-
-        override fun observeManualSyncRunning(): Flow<Boolean> = running
-
-        override fun observeDelayedRetryActive(): Flow<Boolean> = retryActive
-
-        override fun schedulePeriodicSync(
-            intervalMinutes: Long,
-            replace: Boolean,
-        ) = Unit
-
-        override fun triggerImmediateSync() {
-            immediateSyncCount++
-            running.value = true
-        }
-
-        override fun scheduleDelayedRetry(
-            delaySeconds: Long,
-            isManual: Boolean,
-        ) = Unit
-
-        override fun cancelAll() = Unit
-    }
 
     private class FakeBatteryRestrictionChecker(
         private val restricted: Boolean = false,
