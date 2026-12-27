@@ -16,8 +16,8 @@ class SyncStateLock {
 
     /** A started pairing change must finish updating local state even if its screen closes. */
     suspend fun updatePairing(update: suspend () -> Unit) {
-        mutex.withLock {
-            withContext(NonCancellable) { update() }
+        withContext(NonCancellable) {
+            mutex.withLock { update() }
         }
     }
 }
