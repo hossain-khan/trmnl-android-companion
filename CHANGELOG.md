@@ -8,6 +8,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 ### Changed
+- Highlight the **Health Connect** and **Screen Time** cards below with a staggered vermilion spotlight pulse and inline hint when tapping **Choose Data Sources** on the Dashboard.
 - Show an inline progress indicator (`Generating preview...`) on **Preview on this phone** in Health Connect and Screen Time while collecting local summaries (and move Screen Time preview collection off the main thread).
 
 ## [0.8.5] - 2026-12-27
