@@ -463,7 +463,7 @@ internal fun PrivacyShieldArtwork(
         Box(
             modifier =
                 Modifier
-                    .size(if (compact) 104.dp else 136.dp)
+                    .size(if (compact) 114.dp else 150.dp)
                     .graphicsLayer {
                         val offset = pageOffsetProvider().coerceIn(-1f, 1f)
                         translationX = -offset * 24f
@@ -485,14 +485,14 @@ internal fun PrivacyShieldArtwork(
                 shape = CircleShape,
                 color = MaterialTheme.colorScheme.surface,
                 border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
-                modifier = Modifier.size(if (compact) 58.dp else 72.dp),
+                modifier = Modifier.size(if (compact) 64.dp else 80.dp),
             ) {
                 Box(contentAlignment = Alignment.Center) {
                     Icon(
                         painter = painterResource(UiR.drawable.ic_verified_user_24dp),
                         contentDescription = null,
                         tint = MaterialTheme.colorScheme.primary,
-                        modifier = Modifier.size(if (compact) 28.dp else 34.dp),
+                        modifier = Modifier.size(if (compact) 32.dp else 38.dp),
                     )
                 }
             }
@@ -620,6 +620,83 @@ internal fun PairReadyArtwork(
                 )
             }
         }
+    }
+}
+
+@TrmnlComponentPreviews
+@Composable
+private fun PhoneToDisplayArtworkPreview() {
+    OnboardingArtworkPreviewFrame {
+        PhoneToDisplayArtwork(pageOffsetProvider = { 0f }, compact = false)
+    }
+}
+
+@TrmnlComponentPreviews
+@Composable
+private fun PhoneToDisplayArtworkCompactPreview() {
+    OnboardingArtworkPreviewFrame {
+        PhoneToDisplayArtwork(pageOffsetProvider = { 0f }, compact = true)
+    }
+}
+
+@TrmnlComponentPreviews
+@Composable
+private fun SummariesArtworkPreview() {
+    OnboardingArtworkPreviewFrame {
+        SummariesArtwork(pageOffsetProvider = { 0f }, compact = false)
+    }
+}
+
+@TrmnlComponentPreviews
+@Composable
+private fun SummariesArtworkCompactPreview() {
+    OnboardingArtworkPreviewFrame {
+        SummariesArtwork(pageOffsetProvider = { 0f }, compact = true)
+    }
+}
+
+@TrmnlComponentPreviews
+@Composable
+private fun PrivacyShieldArtworkPreview() {
+    OnboardingArtworkPreviewFrame {
+        PrivacyShieldArtwork(pageOffsetProvider = { 0f }, compact = false)
+    }
+}
+
+@TrmnlComponentPreviews
+@Composable
+private fun PrivacyShieldArtworkCompactPreview() {
+    OnboardingArtworkPreviewFrame {
+        PrivacyShieldArtwork(pageOffsetProvider = { 0f }, compact = true)
+    }
+}
+
+@TrmnlComponentPreviews
+@Composable
+private fun PairReadyArtworkPreview() {
+    OnboardingArtworkPreviewFrame {
+        PairReadyArtwork(pageOffsetProvider = { 0f }, compact = false)
+    }
+}
+
+@TrmnlComponentPreviews
+@Composable
+private fun PairReadyArtworkCompactPreview() {
+    OnboardingArtworkPreviewFrame {
+        PairReadyArtwork(pageOffsetProvider = { 0f }, compact = true)
+    }
+}
+
+@Composable
+private fun OnboardingArtworkPreviewFrame(content: @Composable () -> Unit) {
+    TRMNLCompanionAppTheme {
+        Box(
+            modifier =
+                Modifier
+                    .background(MaterialTheme.colorScheme.background)
+                    .padding(16.dp),
+            content = { content() },
+        )
     }
 }
 
