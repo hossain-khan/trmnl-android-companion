@@ -85,6 +85,7 @@ import dev.zacsweers.metro.AppScope
 import dev.zacsweers.metro.Assisted
 import dev.zacsweers.metro.AssistedFactory
 import dev.zacsweers.metro.AssistedInject
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 import kotlinx.serialization.Serializable
@@ -228,7 +229,7 @@ class PairingPresenter(
                         )
                         syncPreferences.resetPairingState()
                         syncPreferences.setUnpairedReason(null)
-                        syncScheduler.schedulePeriodicSync()
+                        syncScheduler.schedulePeriodicSync(intervalMinutes = syncPreferences.syncIntervalMinutes.first())
                         pairingConfirmation.publish(PairingConfirmation.Receipt(result.deviceId, pairedAt))
                         isSubmitting = false
                         navigator.pop()
