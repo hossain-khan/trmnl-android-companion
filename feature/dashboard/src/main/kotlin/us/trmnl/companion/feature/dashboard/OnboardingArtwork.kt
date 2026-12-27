@@ -485,14 +485,14 @@ internal fun PrivacyShieldArtwork(
                 shape = CircleShape,
                 color = MaterialTheme.colorScheme.surface,
                 border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
-                modifier = Modifier.size(if (compact) 64.dp else 79.dp),
+                modifier = Modifier.size(if (compact) 64.dp else 80.dp),
             ) {
                 Box(contentAlignment = Alignment.Center) {
                     Icon(
                         painter = painterResource(UiR.drawable.ic_verified_user_24dp),
                         contentDescription = null,
                         tint = MaterialTheme.colorScheme.primary,
-                        modifier = Modifier.size(if (compact) 31.dp else 37.dp),
+                        modifier = Modifier.size(if (compact) 32.dp else 38.dp),
                     )
                 }
             }
