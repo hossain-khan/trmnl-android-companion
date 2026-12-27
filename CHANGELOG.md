@@ -7,11 +7,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.8.5] - 2026-12-27
+
 ### Changed
-- Show the category count as a single-line row in the Screen Time **What gets shared** preview ledger (with full per-category minutes available under **View exact JSON**).
+- Show the category count as a single-line row in the Screen Time **What gets shared** preview ledger (with full per-category minutes available under **View exact JSON**) (#110).
 
 ### Fixed
-- Prevent long values in the **What gets shared** preview ledger from crushing row labels vertically.
+- Prevent long values in the **What gets shared** preview ledger from crushing row labels vertically (#110).
 
 ## [0.8.4] - 2026-12-27
 
@@ -153,7 +155,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **Payload Deduplication**: Skips redundant uploads when daily summaries have not changed and surfaces clear `"Up to date - no new changes"` feedback.
 - **R8 Release Hardening & Signing**: Minified release builds, cryptographic signature verification in CI, and automated GitHub Release APK/AAB publishing (`trmnl-companion-v<version>`).
 
-[Unreleased]: https://github.com/hossain-khan/trmnl-android-companion/compare/0.8.4...HEAD
+[Unreleased]: https://github.com/hossain-khan/trmnl-android-companion/compare/0.8.5...HEAD
+[0.8.5]: https://github.com/hossain-khan/trmnl-android-companion/compare/0.8.4...0.8.5
 [0.8.4]: https://github.com/hossain-khan/trmnl-android-companion/compare/0.8.3...0.8.4
 [0.8.3]: https://github.com/hossain-khan/trmnl-android-companion/compare/0.8.2...0.8.3
 [0.8.2]: https://github.com/hossain-khan/trmnl-android-companion/compare/0.8.1...0.8.2
