@@ -45,7 +45,7 @@ class ScreenTimeSummaryFormatTest {
                 "Screen time" to "2h 15m",
                 "Unlocks" to "42",
                 "Notifications" to "18",
-                "Categories" to "Social 50m, Productivity 40m",
+                "Categories" to "2",
             ).inOrder()
     }
 }

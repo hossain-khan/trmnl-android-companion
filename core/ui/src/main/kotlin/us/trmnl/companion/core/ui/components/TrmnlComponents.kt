@@ -78,6 +78,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -795,16 +796,14 @@ fun TrmnlCollapsiblePayloadCard(
                         }
                         Row(
                             modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.SpaceBetween,
-                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(12.dp),
+                            verticalAlignment = Alignment.Top,
                         ) {
                             Text(
                                 text = entry.label,
                                 style = MaterialTheme.typography.bodySmall,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                modifier = Modifier.weight(1f),
                             )
-                            Spacer(modifier = Modifier.width(12.dp))
                             Text(
                                 text = entry.value,
                                 style =
@@ -813,6 +812,8 @@ fun TrmnlCollapsiblePayloadCard(
                                         fontFeatureSettings = "tnum",
                                     ),
                                 color = MaterialTheme.colorScheme.onSurface,
+                                textAlign = TextAlign.End,
+                                modifier = Modifier.weight(1f),
                             )
                         }
                     }
@@ -1025,6 +1026,10 @@ private fun TrmnlCollapsiblePayloadCardPreview() {
                             PayloadLedgerEntry(label = "Steps", value = "8,420"),
                             PayloadLedgerEntry(label = "Active calories", value = "412 kcal"),
                             PayloadLedgerEntry(label = "Resting heart rate", value = "58 bpm"),
+                            PayloadLedgerEntry(
+                                label = "Categories",
+                                value = "Video 54m, Social 50m, Other 37m, Productivity 19m, Photo 8m",
+                            ),
                         ),
                 )
             }

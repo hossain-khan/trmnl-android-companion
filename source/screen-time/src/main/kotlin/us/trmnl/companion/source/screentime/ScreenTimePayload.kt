@@ -94,7 +94,7 @@ internal object ScreenTimePayloadSerializer {
             st.unlocks?.let { add("Unlocks" to "%,d".format(it)) }
             st.notificationsCount?.let { add("Notifications" to "%,d".format(it)) }
             st.categories?.takeIf { it.isNotEmpty() }?.let { categories ->
-                add("Categories" to categories.joinToString(", ") { "${it.name} ${it.minutes}m" })
+                add("Categories" to "%,d".format(categories.size))
             }
         }
     }
