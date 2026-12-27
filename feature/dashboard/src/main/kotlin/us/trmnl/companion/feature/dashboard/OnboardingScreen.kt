@@ -54,12 +54,14 @@ import dev.zacsweers.metro.AppScope
 import dev.zacsweers.metro.Assisted
 import dev.zacsweers.metro.AssistedFactory
 import dev.zacsweers.metro.AssistedInject
+import dev.zacsweers.metro.ContributesBinding
 import kotlinx.coroutines.launch
 import kotlinx.serialization.Serializable
 import us.trmnl.companion.core.sync.SyncPreferencesRepository
 import us.trmnl.companion.core.ui.preview.TrmnlScreenPreviews
 import us.trmnl.companion.core.ui.theme.TRMNLCompanionAppTheme
 import us.trmnl.companion.feature.pairing.PairingScreen
+import us.trmnl.companion.feature.privacy.AppIntroRouteProvider
 import kotlin.math.abs
 import us.trmnl.companion.core.ui.R as UiR
 
@@ -565,6 +567,11 @@ private fun OnboardingPageIndicator(
             )
         }
     }
+}
+
+@ContributesBinding(AppScope::class)
+internal class DashboardAppIntroRouteProvider : AppIntroRouteProvider {
+    override fun create(): Screen = OnboardingScreen(isReplay = true)
 }
 
 @TrmnlScreenPreviews

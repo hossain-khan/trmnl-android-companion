@@ -1,6 +1,7 @@
 package us.trmnl.companion.feature.privacy
 
 import com.google.common.truth.Truth.assertThat
+import com.slack.circuit.runtime.screen.Screen
 import com.slack.circuit.test.FakeNavigator
 import com.slack.circuit.test.test
 import kotlinx.coroutines.test.runTest
@@ -9,7 +10,7 @@ import us.trmnl.companion.core.model.AppBuildInfo
 
 class AboutAppPresenterTest {
     @Test
-    fun `exposes build metadata and pops on navigate back`() =
+    fun `exposes build metadata, opens app intro, and pops on navigate back`() =
         runTest {
             val buildInfo =
                 AppBuildInfo(
@@ -19,11 +20,19 @@ class AboutAppPresenterTest {
                     gitCommitSha = "fc4d17b",
                 )
             val navigator = FakeNavigator(AboutAppScreen)
-            val presenter = AboutAppPresenter(navigator = navigator, appBuildInfo = buildInfo)
+            val presenter =
+                AboutAppPresenter(
+                    navigator = navigator,
+                    appBuildInfo = buildInfo,
+                    appIntroRouteProvider = AppIntroRouteProvider { FakeAppIntroScreen },
+                )
 
             presenter.test {
                 val state = awaitItem()
                 assertThat(state.buildInfo).isEqualTo(buildInfo)
+
+                state.eventSink(AboutAppScreen.Event.OpenAppIntro)
+                assertThat(navigator.awaitNextScreen()).isEqualTo(FakeAppIntroScreen)
 
                 state.eventSink(AboutAppScreen.Event.NavigateBack)
                 navigator.awaitPop()
@@ -47,3 +56,5 @@ class AboutAppPresenterTest {
             }
         }
 }
+
+private data object FakeAppIntroScreen : Screen
