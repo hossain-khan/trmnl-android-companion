@@ -1,8 +1,19 @@
 package us.trmnl.companion.core.sync
 
+import dev.zacsweers.metro.AppScope
 import dev.zacsweers.metro.Inject
+import dev.zacsweers.metro.SingleIn
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.CoroutineStart
+import kotlinx.coroutines.NonCancellable
+import kotlinx.coroutines.async
+import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.firstOrNull
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
+import kotlinx.coroutines.withContext
 import us.trmnl.companion.core.model.CollectResult
 import us.trmnl.companion.core.model.ManualSyncResult
 import us.trmnl.companion.core.model.ManualSyncResultKind
@@ -39,6 +50,7 @@ sealed interface SyncRunOutcome {
  * Orchestrates snapshot collection, SHA-256 deduplication, Bearer upload,
  * local sync history recording, 401 token revocation handling, and 429/5xx retry signaling.
  */
+@SingleIn(AppScope::class)
 @Inject
 class SyncEngine(
     private val credentialStore: CredentialStore,
@@ -46,18 +58,48 @@ class SyncEngine(
     private val apiClient: CompanionApiClient,
     private val syncScheduler: SyncScheduler,
     private val syncSources: Set<SyncSource>,
+    private val syncStateLock: SyncStateLock,
 ) {
+    private val runLock = Mutex()
+
     suspend fun runSync(
         isManual: Boolean,
-        now: Instant = Instant.now(),
-    ): SyncRunOutcome {
-        val credentials = credentialStore.credentials.firstOrNull() ?: return SyncRunOutcome.Unpaired
-        if (credentials.ingestToken.isBlank()) return SyncRunOutcome.Unpaired
+        now: Instant? = null,
+    ): SyncRunOutcome = runSync(isManual, now, SyncRunOutcome.Unpaired) { it }
 
+    // All WorkManager entry points share this engine. Finish worker effects under the pairing
+    // lock so a superseded run cannot enqueue a retry or change notifications for a new pairing.
+    internal suspend fun <T> runSync(
+        isManual: Boolean,
+        now: Instant? = null,
+        supersededResult: T,
+        finish: suspend (SyncRunOutcome) -> T,
+    ): T =
+        runLock.withLock {
+            val credentials = syncStateLock.mutex.withLock { credentialStore.credentials.firstOrNull() }
+            val outcome =
+                if (credentials == null || credentials.ingestToken.isBlank()) {
+                    SyncRunOutcome.Unpaired
+                } else {
+                    coroutineScope { runForPairing(credentials, isManual, now ?: Instant.now()) }
+                }
+            syncStateLock.mutex.withLock {
+                val expected = if (outcome == SyncRunOutcome.TokenRevoked) null else credentials
+                if (isSamePairing(expected)) finish(outcome) else supersededResult
+            }
+        }
+
+    private suspend fun CoroutineScope.runForPairing(
+        credentials: PairingCredentials,
+        isManual: Boolean,
+        now: Instant,
+    ): SyncRunOutcome {
         val nowMs = now.toEpochMilli()
-        val rateLimitedUntil = syncPreferences.rateLimitedUntilEpochMs.first()
-        if (rateLimitedUntil != null) {
-            if (nowMs < rateLimitedUntil) {
+        syncStateLock.mutex.withLock {
+            if (!isSamePairing(credentials)) return SyncRunOutcome.Unpaired
+
+            val rateLimitedUntil = syncPreferences.rateLimitedUntilEpochMs.first()
+            if (rateLimitedUntil != null && nowMs < rateLimitedUntil) {
                 val remainingSeconds = ((rateLimitedUntil - nowMs) + 999L) / 1_000L
                 val outcome = SyncRunOutcome.Retry(retryAfterSeconds = remainingSeconds)
                 if (isManual) {
@@ -65,12 +107,10 @@ class SyncEngine(
                     syncPreferences.setLastManualSyncResult(result)
                 }
                 return outcome
-            } else {
-                syncPreferences.setRateLimitedUntilEpochMs(null)
             }
+            if (rateLimitedUntil != null) syncPreferences.setRateLimitedUntilEpochMs(null)
         }
 
-        val allMetadata = syncPreferences.observeAllMetadata().first()
         var syncedCount = 0
         var skippedCount = 0
         var unchangedCount = 0
@@ -81,7 +121,11 @@ class SyncEngine(
         var recommendedIntervalMinutes: Int? = null
 
         for (source in syncSources.sortedBy { it.id.ordinal }) {
-            val metadata = allMetadata[source.id]
+            val metadata =
+                syncStateLock.mutex.withLock {
+                    if (!isSamePairing(credentials)) return SyncRunOutcome.Unpaired
+                    syncPreferences.observeAllMetadata().first()[source.id]
+                }
             if (metadata == null || !metadata.enabled) {
                 skippedCount++
                 continue
@@ -94,216 +138,243 @@ class SyncEngine(
                     SourceStatus.BackgroundPermissionMissing -> isManual
                     SourceStatus.PermissionRequired, is SourceStatus.Unavailable -> false
                 }
-            if (!canSync) {
-                skippedCount++
-                val skipReason =
-                    when (status) {
-                        SourceStatus.BackgroundPermissionMissing -> SyncLogReason.FOREGROUND_ONLY
-                        SourceStatus.PermissionRequired -> SyncLogReason.PERMISSION_REQUIRED
-                        is SourceStatus.Unavailable -> SyncLogReason.SOURCE_UNAVAILABLE
-                        SourceStatus.Ready -> null
-                    }
-                syncPreferences.appendSyncLog(
-                    SyncLogEntry(
-                        timestampEpochMs = nowMs,
-                        sourceId = source.id,
-                        outcome = SyncLogOutcome.SKIPPED,
-                        isManual = isManual,
-                        reason = skipReason,
-                    ),
-                )
-                continue
-            }
+            val collected = if (canSync) source.collectSnapshot(now) else null
+            val hash =
+                (collected as? CollectResult.Success)?.let {
+                    it.contentHash.ifBlank { ContentHasher.sha256Hex(it.jsonPayload) }
+                }
+            val matchesPrevious = hash != null && hash == metadata.lastContentHash
+            val apiResult =
+                if (collected is CollectResult.Success && (isManual || !matchesPrevious)) {
+                    val upload =
+                        syncStateLock.mutex.withLock {
+                            if (!isSamePairing(credentials)) return SyncRunOutcome.Unpaired
+                            if (!isSourceEnabled(source.id)) {
+                                skippedCount++
+                                continue
+                            }
+                            // Enter the API call while dispatch is authorized. Release the lock
+                            // at its first suspension so pairing and opt-in changes can proceed.
+                            async(start = CoroutineStart.UNDISPATCHED) {
+                                ensureActive()
+                                apiClient.sync(
+                                    baseUrl = credentials.baseUrl,
+                                    sourceId = source.id,
+                                    ingestToken = credentials.ingestToken,
+                                    jsonPayload = collected.jsonPayload,
+                                )
+                            }
+                        }
+                    upload.await()
+                } else {
+                    null
+                }
 
-            when (val collected = source.collectSnapshot(now)) {
-                is CollectResult.Success -> {
-                    val hash = collected.contentHash.ifBlank { ContentHasher.sha256Hex(collected.jsonPayload) }
-                    val matchesPrevious = hash == metadata.lastContentHash
-                    if (!isManual && matchesPrevious) {
+            syncStateLock.mutex.withLock {
+                if (!isSamePairing(credentials)) return SyncRunOutcome.Unpaired
+                if (apiResult == null && !isSourceEnabled(source.id)) {
+                    skippedCount++
+                    continue
+                }
+
+                when (collected) {
+                    null -> {
                         skippedCount++
-                        unchangedCount++
+                        val reason =
+                            when (status) {
+                                SourceStatus.BackgroundPermissionMissing -> SyncLogReason.FOREGROUND_ONLY
+                                SourceStatus.PermissionRequired -> SyncLogReason.PERMISSION_REQUIRED
+                                is SourceStatus.Unavailable -> SyncLogReason.SOURCE_UNAVAILABLE
+                                SourceStatus.Ready -> null
+                            }
                         syncPreferences.appendSyncLog(
                             SyncLogEntry(
                                 timestampEpochMs = nowMs,
                                 sourceId = source.id,
-                                outcome = SyncLogOutcome.UNCHANGED,
-                                byteSize = collected.byteSize,
-                                isManual = false,
+                                outcome = SyncLogOutcome.SKIPPED,
+                                isManual = isManual,
+                                reason = reason,
                             ),
                         )
-                        continue
                     }
 
-                    val apiResult =
-                        apiClient.sync(
-                            baseUrl = credentials.baseUrl,
-                            sourceId = source.id,
-                            ingestToken = credentials.ingestToken,
-                            jsonPayload = collected.jsonPayload,
-                        )
-                    if (!isSamePairing(credentials)) {
-                        // Pairing was cleared or replaced while this request was in flight; ignore
-                        // the stale response so a delayed 401 or write cannot affect the active pairing.
-                        return SyncRunOutcome.Unpaired
-                    }
+                    is CollectResult.Success -> {
+                        if (apiResult == null) {
+                            skippedCount++
+                            unchangedCount++
+                            syncPreferences.appendSyncLog(
+                                SyncLogEntry(
+                                    timestampEpochMs = nowMs,
+                                    sourceId = source.id,
+                                    outcome = SyncLogOutcome.UNCHANGED,
+                                    byteSize = collected.byteSize,
+                                    isManual = false,
+                                ),
+                            )
+                            continue
+                        }
 
-                    when (apiResult) {
-                        is SyncApiResult.Success -> {
-                            syncedCount++
-                            if (matchesPrevious) {
-                                unchangedCount++
+                        when (apiResult) {
+                            is SyncApiResult.Success -> {
+                                syncedCount++
+                                if (matchesPrevious) {
+                                    unchangedCount++
+                                }
+                                syncPreferences.recordSyncSuccess(
+                                    sourceId = source.id,
+                                    epochMs = nowMs,
+                                    contentHash = checkNotNull(hash),
+                                )
+                                syncPreferences.appendSyncLog(
+                                    SyncLogEntry(
+                                        timestampEpochMs = nowMs,
+                                        sourceId = source.id,
+                                        outcome = if (matchesPrevious) SyncLogOutcome.UNCHANGED else SyncLogOutcome.SENT,
+                                        byteSize = collected.byteSize,
+                                        isManual = isManual,
+                                    ),
+                                )
+                                recommendedIntervalMinutes =
+                                    minOfNotNull(recommendedIntervalMinutes, apiResult.nextRecommendedSyncMinutes)
                             }
-                            syncPreferences.recordSyncSuccess(
+
+                            is SyncApiResult.Unauthorized -> {
+                                // Atomically clear credentials only if they still match the token that
+                                // triggered this 401 so a delayed response cannot wipe a new pairing.
+                                return withContext(NonCancellable) {
+                                    if (!credentialStore.clearIfMatching(credentials)) {
+                                        SyncRunOutcome.Unpaired
+                                    } else {
+                                        syncPreferences.resetPairingState()
+                                        syncPreferences.setUnpairedReason(apiResult.message)
+                                        syncScheduler.cancelAll()
+                                        SyncRunOutcome.TokenRevoked
+                                    }
+                                }
+                            }
+
+                            is SyncApiResult.RateLimited -> {
+                                shouldRetry = true
+                                failedCount++
+                                if (firstFailedSourceId == null) firstFailedSourceId = source.id
+                                val clampedSeconds =
+                                    apiResult.retryAfterSeconds
+                                        ?.takeIf { it > 0L }
+                                        ?.coerceAtMost(MAX_RETRY_AFTER_SECONDS)
+                                maxRetryAfterSeconds =
+                                    maxOfNotNull(maxRetryAfterSeconds, clampedSeconds)
+                                clampedSeconds?.let { seconds ->
+                                    syncPreferences.setRateLimitedUntilEpochMs(nowMs + seconds * 1_000L)
+                                }
+                                syncPreferences.recordSyncError(source.id, apiResult.message)
+                                syncPreferences.appendSyncLog(
+                                    SyncLogEntry(
+                                        timestampEpochMs = nowMs,
+                                        sourceId = source.id,
+                                        outcome = SyncLogOutcome.FAILED,
+                                        byteSize = collected.byteSize,
+                                        isManual = isManual,
+                                        reason = SyncLogReason.RATE_LIMITED,
+                                    ),
+                                )
+                                // Stop remaining sources in this run: the gateway enforces a shared per-device quota.
+                                break
+                            }
+
+                            is SyncApiResult.RetryableError -> {
+                                shouldRetry = true
+                                failedCount++
+                                if (firstFailedSourceId == null) firstFailedSourceId = source.id
+                                syncPreferences.recordSyncError(source.id, apiResult.message)
+                                syncPreferences.appendSyncLog(
+                                    SyncLogEntry(
+                                        timestampEpochMs = nowMs,
+                                        sourceId = source.id,
+                                        outcome = SyncLogOutcome.FAILED,
+                                        byteSize = collected.byteSize,
+                                        isManual = isManual,
+                                        reason = SyncLogReason.TEMPORARY_FAILURE,
+                                    ),
+                                )
+                            }
+
+                            is SyncApiResult.PayloadTooLarge -> {
+                                failedCount++
+                                if (firstFailedSourceId == null) firstFailedSourceId = source.id
+                                val msg = "Payload too large (${apiResult.byteSize} B > ${apiResult.maxBytes} B limit)"
+                                syncPreferences.recordSyncError(source.id, msg)
+                                syncPreferences.appendSyncLog(
+                                    SyncLogEntry(
+                                        timestampEpochMs = nowMs,
+                                        sourceId = source.id,
+                                        outcome = SyncLogOutcome.FAILED,
+                                        byteSize = apiResult.byteSize,
+                                        isManual = isManual,
+                                        reason = SyncLogReason.PAYLOAD_TOO_LARGE,
+                                    ),
+                                )
+                            }
+
+                            is SyncApiResult.ClientError -> {
+                                failedCount++
+                                if (firstFailedSourceId == null) firstFailedSourceId = source.id
+                                syncPreferences.recordSyncError(source.id, apiResult.message)
+                                syncPreferences.appendSyncLog(
+                                    SyncLogEntry(
+                                        timestampEpochMs = nowMs,
+                                        sourceId = source.id,
+                                        outcome = SyncLogOutcome.FAILED,
+                                        byteSize = collected.byteSize,
+                                        isManual = isManual,
+                                        reason = SyncLogReason.SUMMARY_REJECTED,
+                                    ),
+                                )
+                            }
+                        }
+                    }
+
+                    is CollectResult.Skipped -> {
+                        skippedCount++
+                        syncPreferences.appendSyncLog(
+                            SyncLogEntry(
+                                timestampEpochMs = nowMs,
                                 sourceId = source.id,
-                                epochMs = nowMs,
-                                contentHash = hash,
-                            )
-                            syncPreferences.appendSyncLog(
-                                SyncLogEntry(
-                                    timestampEpochMs = nowMs,
-                                    sourceId = source.id,
-                                    outcome = if (matchesPrevious) SyncLogOutcome.UNCHANGED else SyncLogOutcome.SENT,
-                                    byteSize = collected.byteSize,
-                                    isManual = isManual,
-                                ),
-                            )
-                            recommendedIntervalMinutes =
-                                minOfNotNull(recommendedIntervalMinutes, apiResult.nextRecommendedSyncMinutes)
-                        }
-
-                        is SyncApiResult.Unauthorized -> {
-                            // Atomically clear credentials only if they still match the token that
-                            // triggered this 401 so a delayed response cannot wipe a new pairing.
-                            if (!credentialStore.clearIfMatching(credentials)) {
-                                return SyncRunOutcome.Unpaired
-                            }
-                            syncPreferences.resetPairingState()
-                            syncPreferences.setUnpairedReason(apiResult.message)
-                            syncScheduler.cancelAll()
-                            return SyncRunOutcome.TokenRevoked
-                        }
-
-                        is SyncApiResult.RateLimited -> {
-                            shouldRetry = true
-                            failedCount++
-                            if (firstFailedSourceId == null) firstFailedSourceId = source.id
-                            val clampedSeconds =
-                                apiResult.retryAfterSeconds
-                                    ?.takeIf { it > 0L }
-                                    ?.coerceAtMost(MAX_RETRY_AFTER_SECONDS)
-                            maxRetryAfterSeconds =
-                                maxOfNotNull(maxRetryAfterSeconds, clampedSeconds)
-                            clampedSeconds?.let { seconds ->
-                                syncPreferences.setRateLimitedUntilEpochMs(nowMs + seconds * 1_000L)
-                            }
-                            syncPreferences.recordSyncError(source.id, apiResult.message)
-                            syncPreferences.appendSyncLog(
-                                SyncLogEntry(
-                                    timestampEpochMs = nowMs,
-                                    sourceId = source.id,
-                                    outcome = SyncLogOutcome.FAILED,
-                                    byteSize = collected.byteSize,
-                                    isManual = isManual,
-                                    reason = SyncLogReason.RATE_LIMITED,
-                                ),
-                            )
-                            // Stop remaining sources in this run: the gateway enforces a shared per-device quota.
-                            break
-                        }
-
-                        is SyncApiResult.RetryableError -> {
-                            shouldRetry = true
-                            failedCount++
-                            if (firstFailedSourceId == null) firstFailedSourceId = source.id
-                            syncPreferences.recordSyncError(source.id, apiResult.message)
-                            syncPreferences.appendSyncLog(
-                                SyncLogEntry(
-                                    timestampEpochMs = nowMs,
-                                    sourceId = source.id,
-                                    outcome = SyncLogOutcome.FAILED,
-                                    byteSize = collected.byteSize,
-                                    isManual = isManual,
-                                    reason = SyncLogReason.TEMPORARY_FAILURE,
-                                ),
-                            )
-                        }
-
-                        is SyncApiResult.PayloadTooLarge -> {
-                            failedCount++
-                            if (firstFailedSourceId == null) firstFailedSourceId = source.id
-                            val msg = "Payload too large (${apiResult.byteSize} B > ${apiResult.maxBytes} B limit)"
-                            syncPreferences.recordSyncError(source.id, msg)
-                            syncPreferences.appendSyncLog(
-                                SyncLogEntry(
-                                    timestampEpochMs = nowMs,
-                                    sourceId = source.id,
-                                    outcome = SyncLogOutcome.FAILED,
-                                    byteSize = apiResult.byteSize,
-                                    isManual = isManual,
-                                    reason = SyncLogReason.PAYLOAD_TOO_LARGE,
-                                ),
-                            )
-                        }
-
-                        is SyncApiResult.ClientError -> {
-                            failedCount++
-                            if (firstFailedSourceId == null) firstFailedSourceId = source.id
-                            syncPreferences.recordSyncError(source.id, apiResult.message)
-                            syncPreferences.appendSyncLog(
-                                SyncLogEntry(
-                                    timestampEpochMs = nowMs,
-                                    sourceId = source.id,
-                                    outcome = SyncLogOutcome.FAILED,
-                                    byteSize = collected.byteSize,
-                                    isManual = isManual,
-                                    reason = SyncLogReason.SUMMARY_REJECTED,
-                                ),
-                            )
-                        }
+                                outcome = SyncLogOutcome.SKIPPED,
+                                isManual = isManual,
+                                reason = SyncLogReason.NO_SUMMARY,
+                            ),
+                        )
                     }
-                }
 
-                is CollectResult.Skipped -> {
-                    skippedCount++
-                    syncPreferences.appendSyncLog(
-                        SyncLogEntry(
-                            timestampEpochMs = nowMs,
-                            sourceId = source.id,
-                            outcome = SyncLogOutcome.SKIPPED,
-                            isManual = isManual,
-                            reason = SyncLogReason.NO_SUMMARY,
-                        ),
-                    )
-                }
+                    CollectResult.PermissionDenied -> {
+                        failedCount++
+                        if (firstFailedSourceId == null) firstFailedSourceId = source.id
+                        syncPreferences.recordSyncError(source.id, "Permission denied")
+                        syncPreferences.appendSyncLog(
+                            SyncLogEntry(
+                                timestampEpochMs = nowMs,
+                                sourceId = source.id,
+                                outcome = SyncLogOutcome.FAILED,
+                                isManual = isManual,
+                                reason = SyncLogReason.PERMISSION_REQUIRED,
+                            ),
+                        )
+                    }
 
-                CollectResult.PermissionDenied -> {
-                    failedCount++
-                    if (firstFailedSourceId == null) firstFailedSourceId = source.id
-                    syncPreferences.recordSyncError(source.id, "Permission denied")
-                    syncPreferences.appendSyncLog(
-                        SyncLogEntry(
-                            timestampEpochMs = nowMs,
-                            sourceId = source.id,
-                            outcome = SyncLogOutcome.FAILED,
-                            isManual = isManual,
-                            reason = SyncLogReason.PERMISSION_REQUIRED,
-                        ),
-                    )
-                }
-
-                is CollectResult.Error -> {
-                    failedCount++
-                    if (firstFailedSourceId == null) firstFailedSourceId = source.id
-                    syncPreferences.recordSyncError(source.id, collected.message)
-                    syncPreferences.appendSyncLog(
-                        SyncLogEntry(
-                            timestampEpochMs = nowMs,
-                            sourceId = source.id,
-                            outcome = SyncLogOutcome.FAILED,
-                            isManual = isManual,
-                            reason = SyncLogReason.COLLECTION_FAILED,
-                        ),
-                    )
+                    is CollectResult.Error -> {
+                        failedCount++
+                        if (firstFailedSourceId == null) firstFailedSourceId = source.id
+                        syncPreferences.recordSyncError(source.id, collected.message)
+                        syncPreferences.appendSyncLog(
+                            SyncLogEntry(
+                                timestampEpochMs = nowMs,
+                                sourceId = source.id,
+                                outcome = SyncLogOutcome.FAILED,
+                                isManual = isManual,
+                                reason = SyncLogReason.COLLECTION_FAILED,
+                            ),
+                        )
+                    }
                 }
             }
         }
@@ -321,12 +392,14 @@ class SyncEngine(
                 )
             }
 
-        if (isManual) {
-            val result = buildManualResult(outcome, credentials.deviceId, nowMs, firstFailedSourceId)
-            syncPreferences.setLastManualSyncResult(result)
+        return syncStateLock.mutex.withLock {
+            if (!isSamePairing(credentials)) return SyncRunOutcome.Unpaired
+            if (isManual) {
+                val result = buildManualResult(outcome, credentials.deviceId, nowMs, firstFailedSourceId)
+                syncPreferences.setLastManualSyncResult(result)
+            }
+            outcome
         }
-
-        return outcome
     }
 
     private fun buildManualResult(
@@ -424,12 +497,10 @@ class SyncEngine(
             }
         }
 
-    private suspend fun isSamePairing(expected: PairingCredentials): Boolean {
-        val current = credentialStore.credentials.firstOrNull() ?: return false
-        return current.deviceId == expected.deviceId &&
-            current.ingestToken == expected.ingestToken &&
-            current.baseUrl == expected.baseUrl
-    }
+    private suspend fun isSamePairing(expected: PairingCredentials?): Boolean = credentialStore.credentials.firstOrNull() == expected
+
+    private suspend fun isSourceEnabled(sourceId: SyncSourceId): Boolean =
+        syncPreferences.observeAllMetadata().first()[sourceId]?.enabled == true
 
     private fun minOfNotNull(
         a: Int?,

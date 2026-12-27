@@ -29,7 +29,7 @@ class DataStoreSyncPreferencesRepositoryTest {
                     scope = backgroundScope,
                     produceFile = { file },
                 )
-            val repo = DataStoreSyncPreferencesRepository(dataStore)
+            val repo = DataStoreSyncPreferencesRepository(dataStore, SyncStateLock())
 
             val initial = repo.observeAllMetadata().first()
             assertThat(initial[SyncSourceId.HEALTH_CONNECT]?.enabled).isFalse()
@@ -90,7 +90,7 @@ class DataStoreSyncPreferencesRepositoryTest {
                     scope = backgroundScope,
                     produceFile = { file },
                 )
-            val repo = DataStoreSyncPreferencesRepository(dataStore)
+            val repo = DataStoreSyncPreferencesRepository(dataStore, SyncStateLock())
 
             repo.setLastManualSyncResult(
                 ManualSyncResult(
@@ -102,7 +102,7 @@ class DataStoreSyncPreferencesRepositoryTest {
                 ),
             )
             // Verify JSON round-trip including affectedSourceId through a fresh repository wrapper.
-            val reloaded = DataStoreSyncPreferencesRepository(dataStore)
+            val reloaded = DataStoreSyncPreferencesRepository(dataStore, SyncStateLock())
             val firstEvent = reloaded.lastManualSyncResult.first()
             assertThat(firstEvent?.eventId).isEqualTo(1L)
             assertThat(firstEvent?.affectedSourceId).isEqualTo(SyncSourceId.HEALTH_CONNECT)
@@ -168,7 +168,7 @@ class DataStoreSyncPreferencesRepositoryTest {
         runTest {
             val file = tempFolder.newFile("sync_fixture_contract.preferences_pb")
             val dataStore = PreferenceDataStoreFactory.create(scope = backgroundScope, produceFile = { file })
-            val persisted = DataStoreSyncPreferencesRepository(dataStore)
+            val persisted = DataStoreSyncPreferencesRepository(dataStore, SyncStateLock())
             val fake = FakeSyncPreferencesRepository()
             val source = SyncSourceId.HEALTH_CONNECT
             val result = ManualSyncResult(1L, "dev-1", ManualSyncResultKind.SENT, "Synced")
@@ -217,7 +217,7 @@ class DataStoreSyncPreferencesRepositoryTest {
         runTest {
             val file = tempFolder.newFile("sync_history.preferences_pb")
             val dataStore = PreferenceDataStoreFactory.create(scope = backgroundScope, produceFile = { file })
-            val repo = DataStoreSyncPreferencesRepository(dataStore)
+            val repo = DataStoreSyncPreferencesRepository(dataStore, SyncStateLock())
             val entry =
                 SyncLogEntry(
                     timestampEpochMs = 123L,

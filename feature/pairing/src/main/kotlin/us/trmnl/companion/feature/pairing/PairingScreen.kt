@@ -98,6 +98,7 @@ import us.trmnl.companion.core.network.PairApiResult
 import us.trmnl.companion.core.security.CredentialStore
 import us.trmnl.companion.core.sync.SyncPreferencesRepository
 import us.trmnl.companion.core.sync.SyncScheduler
+import us.trmnl.companion.core.sync.SyncStateLock
 import us.trmnl.companion.core.ui.components.TrmnlBackIconButton
 import us.trmnl.companion.core.ui.components.TrmnlChevronRight
 import us.trmnl.companion.core.ui.components.TrmnlPaperCard
@@ -180,6 +181,7 @@ class PairingPresenter(
     private val networkPolicy: PairingNetworkPolicy,
     private val pairingConfirmation: PairingConfirmation,
     private val syncSettingsRouteProvider: SyncSettingsRouteProvider,
+    private val syncStateLock: SyncStateLock,
 ) : Presenter<PairingScreen.State> {
     @Composable
     override fun present(): PairingScreen.State {
@@ -214,22 +216,21 @@ class PairingPresenter(
                 val deviceName = (Build.MODEL ?: "Android Device").ifBlank { "Android Device" }
                 when (val result = apiClient.pair(normalizedUrl, normalizedCode, deviceName)) {
                     is PairApiResult.Success -> {
-                        syncScheduler.cancelAll()
-                        // Save new credentials before resetting pairing-scoped sync state so any
-                        // in-flight sync using the previous token fails its pairing check and
-                        // cannot write stale hashes or history back after resetPairingState().
                         val pairedAt = System.currentTimeMillis()
-                        credentialStore.save(
-                            PairingCredentials(
-                                deviceId = result.deviceId,
-                                ingestToken = result.ingestToken,
-                                baseUrl = normalizedUrl,
-                                pairedAtEpochMs = pairedAt,
-                            ),
-                        )
-                        syncPreferences.resetPairingState()
-                        syncPreferences.setUnpairedReason(null)
-                        syncScheduler.schedulePeriodicSync(intervalMinutes = syncPreferences.syncIntervalMinutes.first())
+                        syncStateLock.updatePairing {
+                            syncScheduler.cancelAll()
+                            credentialStore.save(
+                                PairingCredentials(
+                                    deviceId = result.deviceId,
+                                    ingestToken = result.ingestToken,
+                                    baseUrl = normalizedUrl,
+                                    pairedAtEpochMs = pairedAt,
+                                ),
+                            )
+                            syncPreferences.resetPairingState()
+                            syncPreferences.setUnpairedReason(null)
+                            syncScheduler.schedulePeriodicSync(intervalMinutes = syncPreferences.syncIntervalMinutes.first())
+                        }
                         pairingConfirmation.publish(PairingConfirmation.Receipt(result.deviceId, pairedAt))
                         isSubmitting = false
                         navigator.pop()
@@ -356,10 +357,12 @@ class PairingPresenter(
                 PairingScreen.Event.Disconnect -> {
                     if (isSubmitting) return@State
                     scope.launch {
-                        syncScheduler.cancelAll()
-                        credentialStore.clear()
-                        syncPreferences.resetPairingState()
-                        syncPreferences.setUnpairedReason(null)
+                        syncStateLock.updatePairing {
+                            syncScheduler.cancelAll()
+                            credentialStore.clear()
+                            syncPreferences.resetPairingState()
+                            syncPreferences.setUnpairedReason(null)
+                        }
                     }
                 }
 

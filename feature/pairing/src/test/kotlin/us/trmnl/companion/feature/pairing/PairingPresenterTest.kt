@@ -16,6 +16,7 @@ import us.trmnl.companion.core.security.FakeCredentialStore
 import us.trmnl.companion.core.sync.FakeSyncPreferencesRepository
 import us.trmnl.companion.core.sync.FakeSyncScheduler
 import us.trmnl.companion.core.sync.SyncScheduler
+import us.trmnl.companion.core.sync.SyncStateLock
 
 class PairingPresenterTest {
     @Test
@@ -41,6 +42,7 @@ class PairingPresenterTest {
                     networkPolicy = PairingNetworkPolicy(allowHttp = false),
                     pairingConfirmation = confirmation,
                     syncSettingsRouteProvider = SyncSettingsRouteProvider { FakeSyncSettingsScreen },
+                    syncStateLock = SyncStateLock(),
                 )
 
             presenter.test {
@@ -115,6 +117,7 @@ class PairingPresenterTest {
                     networkPolicy = PairingNetworkPolicy(allowHttp = false),
                     pairingConfirmation = PairingConfirmation(),
                     syncSettingsRouteProvider = SyncSettingsRouteProvider { FakeSyncSettingsScreen },
+                    syncStateLock = SyncStateLock(),
                 )
 
             presenter.test {
@@ -160,6 +163,7 @@ class PairingPresenterTest {
                     networkPolicy = PairingNetworkPolicy(allowHttp = false),
                     pairingConfirmation = PairingConfirmation(),
                     syncSettingsRouteProvider = SyncSettingsRouteProvider { FakeSyncSettingsScreen },
+                    syncStateLock = SyncStateLock(),
                 )
 
             presenter.test {
@@ -193,6 +197,7 @@ class PairingPresenterTest {
                     networkPolicy = PairingNetworkPolicy(allowHttp = false),
                     pairingConfirmation = PairingConfirmation(),
                     syncSettingsRouteProvider = SyncSettingsRouteProvider { FakeSyncSettingsScreen },
+                    syncStateLock = SyncStateLock(),
                 )
 
             presenter.test {
@@ -226,6 +231,7 @@ class PairingPresenterTest {
                     networkPolicy = PairingNetworkPolicy(allowHttp = false),
                     pairingConfirmation = confirmation,
                     syncSettingsRouteProvider = SyncSettingsRouteProvider { FakeSyncSettingsScreen },
+                    syncStateLock = SyncStateLock(),
                 )
 
             presenter.test {
@@ -260,6 +266,7 @@ class PairingPresenterTest {
                     networkPolicy = PairingNetworkPolicy(allowHttp = false),
                     pairingConfirmation = confirmation,
                     syncSettingsRouteProvider = SyncSettingsRouteProvider { FakeSyncSettingsScreen },
+                    syncStateLock = SyncStateLock(),
                 )
 
             presenter.test {
@@ -303,6 +310,7 @@ class PairingPresenterTest {
                     networkPolicy = PairingNetworkPolicy(allowHttp = false),
                     pairingConfirmation = PairingConfirmation(),
                     syncSettingsRouteProvider = SyncSettingsRouteProvider { FakeSyncSettingsScreen },
+                    syncStateLock = SyncStateLock(),
                 )
 
             presenter.test {
@@ -346,6 +354,7 @@ class PairingPresenterTest {
                     networkPolicy = PairingNetworkPolicy(allowHttp = false),
                     pairingConfirmation = PairingConfirmation(),
                     syncSettingsRouteProvider = SyncSettingsRouteProvider { FakeSyncSettingsScreen },
+                    syncStateLock = SyncStateLock(),
                 )
 
             presenter.test {
@@ -382,6 +391,7 @@ class PairingPresenterTest {
                     networkPolicy = PairingNetworkPolicy(allowHttp = false),
                     pairingConfirmation = PairingConfirmation(),
                     syncSettingsRouteProvider = SyncSettingsRouteProvider { FakeSyncSettingsScreen },
+                    syncStateLock = SyncStateLock(),
                 )
 
             presenter.test {
