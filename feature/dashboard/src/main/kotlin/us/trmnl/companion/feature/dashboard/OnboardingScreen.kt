@@ -1,6 +1,5 @@
 package us.trmnl.companion.feature.dashboard
 
-import android.content.res.Configuration
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.animateColorAsState
@@ -43,8 +42,6 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.style.TextAlign
-import androidx.compose.ui.tooling.preview.Devices
-import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import com.slack.circuit.codegen.annotations.CircuitInject
 import com.slack.circuit.runtime.CircuitUiEvent
@@ -60,6 +57,7 @@ import dev.zacsweers.metro.AssistedInject
 import kotlinx.coroutines.launch
 import kotlinx.serialization.Serializable
 import us.trmnl.companion.core.sync.SyncPreferencesRepository
+import us.trmnl.companion.core.ui.preview.TrmnlScreenPreviews
 import us.trmnl.companion.core.ui.theme.TRMNLCompanionAppTheme
 import us.trmnl.companion.feature.pairing.PairingScreen
 import kotlin.math.abs
@@ -569,22 +567,7 @@ private fun OnboardingPageIndicator(
     }
 }
 
-@Preview(name = "Phone Portrait Light", device = Devices.PHONE, showBackground = true)
-@Preview(
-    name = "Phone Portrait Dark",
-    device = Devices.PHONE,
-    showBackground = true,
-    uiMode = Configuration.UI_MODE_NIGHT_YES,
-)
-@Preview(
-    name = "Phone Landscape Dark",
-    widthDp = 840,
-    heightDp = 390,
-    showBackground = true,
-    uiMode = Configuration.UI_MODE_NIGHT_YES,
-)
-@Preview(name = "Foldable Light", device = Devices.FOLDABLE, showBackground = true)
-@Preview(name = "Tablet Light", device = Devices.TABLET, showBackground = true)
+@TrmnlScreenPreviews
 @Composable
 private fun OnboardingPreview() {
     TRMNLCompanionAppTheme {

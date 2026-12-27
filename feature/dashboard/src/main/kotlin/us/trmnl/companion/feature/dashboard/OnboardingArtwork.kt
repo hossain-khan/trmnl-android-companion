@@ -9,6 +9,7 @@ import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -51,6 +52,8 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import us.trmnl.companion.core.ui.components.TrmnlSectionIconPlate
 import us.trmnl.companion.core.ui.components.TrmnlStatusPill
+import us.trmnl.companion.core.ui.preview.TrmnlComponentPreviews
+import us.trmnl.companion.core.ui.theme.TRMNLCompanionAppTheme
 import us.trmnl.companion.core.ui.theme.TrmnlTheme
 import kotlin.math.abs
 import kotlin.math.pow
@@ -616,6 +619,26 @@ internal fun PairReadyArtwork(
                     maxLines = 1,
                 )
             }
+        }
+    }
+}
+
+@TrmnlComponentPreviews
+@Composable
+private fun OnboardingArtworkPreview() {
+    TRMNLCompanionAppTheme {
+        Column(
+            modifier =
+                Modifier
+                    .background(MaterialTheme.colorScheme.background)
+                    .padding(16.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.spacedBy(20.dp),
+        ) {
+            PhoneToDisplayArtwork(pageOffsetProvider = { 0f }, compact = true)
+            SummariesArtwork(pageOffsetProvider = { 0f }, compact = true)
+            PrivacyShieldArtwork(pageOffsetProvider = { 0f }, compact = true)
+            PairReadyArtwork(pageOffsetProvider = { 0f }, compact = true)
         }
     }
 }

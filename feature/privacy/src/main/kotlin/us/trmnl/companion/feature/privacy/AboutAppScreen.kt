@@ -77,6 +77,8 @@ import us.trmnl.companion.core.ui.components.TrmnlBackIconButton
 import us.trmnl.companion.core.ui.components.TrmnlPaperCard
 import us.trmnl.companion.core.ui.components.TrmnlSectionIconPlate
 import us.trmnl.companion.core.ui.components.TrmnlStatusPill
+import us.trmnl.companion.core.ui.preview.TrmnlScreenPreviews
+import us.trmnl.companion.core.ui.theme.TRMNLCompanionAppTheme
 import us.trmnl.companion.core.ui.theme.TrmnlMonoTextStyle
 import us.trmnl.companion.core.ui.theme.TrmnlTheme
 import java.util.Locale
@@ -770,6 +772,26 @@ private fun AboutLinkRow(
             contentDescription = null,
             tint = MaterialTheme.colorScheme.onSurfaceVariant,
             modifier = Modifier.size(20.dp),
+        )
+    }
+}
+
+@TrmnlScreenPreviews
+@Composable
+private fun AboutAppPreview() {
+    TRMNLCompanionAppTheme {
+        AboutAppContent(
+            state =
+                AboutAppScreen.State(
+                    buildInfo =
+                        AppBuildInfo(
+                            versionName = "0.8.0",
+                            versionCode = 10,
+                            buildType = "release",
+                            gitCommitSha = "51ac03d",
+                        ),
+                    eventSink = {},
+                ),
         )
     }
 }

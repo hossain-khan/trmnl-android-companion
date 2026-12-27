@@ -90,6 +90,8 @@ import dev.zacsweers.metro.ContributesBinding
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
 import kotlinx.serialization.Serializable
+import us.trmnl.companion.core.model.SyncLogOutcome
+import us.trmnl.companion.core.model.SyncSourceId
 import us.trmnl.companion.core.security.CredentialStore
 import us.trmnl.companion.core.sync.BatteryRestrictionChecker
 import us.trmnl.companion.core.sync.StaleSyncNotifier
@@ -100,6 +102,8 @@ import us.trmnl.companion.core.ui.components.TrmnlChevronRight
 import us.trmnl.companion.core.ui.components.TrmnlPaperCard
 import us.trmnl.companion.core.ui.components.TrmnlStatusBanner
 import us.trmnl.companion.core.ui.components.TrmnlStatusPill
+import us.trmnl.companion.core.ui.preview.TrmnlScreenPreviews
+import us.trmnl.companion.core.ui.theme.TRMNLCompanionAppTheme
 import us.trmnl.companion.core.ui.theme.TrmnlTheme
 import us.trmnl.companion.feature.pairing.SyncSettingsRouteProvider
 import us.trmnl.companion.feature.privacy.AboutAppScreen
@@ -734,3 +738,41 @@ internal fun formatCadenceLabel(minutes: Long): String =
         60L -> "hourly"
         else -> "every ${minutes / 60L} hours"
     }
+
+@TrmnlScreenPreviews
+@Composable
+private fun SyncSettingsPreview() {
+    TRMNLCompanionAppTheme {
+        SyncSettingsContent(
+            state =
+                SyncSettingsScreen.State(
+                    syncIntervalMinutes = 180L,
+                    isBackgroundRestricted = false,
+                    staleSyncAlertsEnabled = true,
+                    recentHistory =
+                        listOf(
+                            SyncHistoryItem(
+                                key = 1L,
+                                timestampEpochMs = 1_735_230_000_000L,
+                                sourceId = SyncSourceId.SCREEN_TIME,
+                                outcome = SyncLogOutcome.SENT,
+                                byteSize = 455,
+                                isManual = false,
+                                explanation = null,
+                            ),
+                            SyncHistoryItem(
+                                key = 2L,
+                                timestampEpochMs = 1_735_229_400_000L,
+                                sourceId = SyncSourceId.HEALTH_CONNECT,
+                                outcome = SyncLogOutcome.UNCHANGED,
+                                byteSize = 210,
+                                isManual = true,
+                                explanation = null,
+                            ),
+                        ),
+                    totalHistoryCount = 18,
+                    eventSink = {},
+                ),
+        )
+    }
+}

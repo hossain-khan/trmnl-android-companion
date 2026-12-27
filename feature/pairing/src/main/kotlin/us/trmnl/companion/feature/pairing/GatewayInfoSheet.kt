@@ -1,6 +1,5 @@
 package us.trmnl.companion.feature.pairing
 
-import android.content.res.Configuration
 import androidx.annotation.DrawableRes
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.LinearEasing
@@ -56,13 +55,13 @@ import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
-import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import kotlinx.coroutines.delay
 import us.trmnl.companion.core.model.CompanionDefaults
 import us.trmnl.companion.core.ui.components.TrmnlSectionIconPlate
+import us.trmnl.companion.core.ui.preview.TrmnlComponentPreviews
 import us.trmnl.companion.core.ui.theme.TRMNLCompanionAppTheme
 import us.trmnl.companion.core.ui.theme.TrmnlMonoTextStyle
 import us.trmnl.companion.core.ui.theme.TrmnlTheme
@@ -623,12 +622,7 @@ private fun InfoSection(
     }
 }
 
-@Preview(name = "Gateway Info Sheet - Light", showBackground = true)
-@Preview(
-    name = "Gateway Info Sheet - Dark",
-    showBackground = true,
-    uiMode = Configuration.UI_MODE_NIGHT_YES,
-)
+@TrmnlComponentPreviews
 @Composable
 private fun GatewayInfoSheetPreview() {
     TRMNLCompanionAppTheme {

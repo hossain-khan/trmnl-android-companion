@@ -134,7 +134,9 @@ import us.trmnl.companion.core.ui.components.TrmnlDisplayIllustration
 import us.trmnl.companion.core.ui.components.TrmnlPaperCard
 import us.trmnl.companion.core.ui.components.TrmnlStatusBanner
 import us.trmnl.companion.core.ui.components.TrmnlStatusPill
+import us.trmnl.companion.core.ui.preview.TrmnlScreenPreviews
 import us.trmnl.companion.core.ui.theme.StatusColorTriplet
+import us.trmnl.companion.core.ui.theme.TRMNLCompanionAppTheme
 import us.trmnl.companion.core.ui.theme.TrmnlExtendedColors
 import us.trmnl.companion.core.ui.theme.TrmnlTheme
 import us.trmnl.companion.feature.pairing.PairingConfirmation
@@ -1325,5 +1327,56 @@ private fun SourceIconPlate(
                 }
             }
         }
+    }
+}
+
+@TrmnlScreenPreviews
+@Composable
+private fun DashboardSyncedPreview() {
+    TRMNLCompanionAppTheme {
+        DashboardContent(
+            state =
+                DashboardScreen.State(
+                    pairingState =
+                        PairingState.Paired(
+                            deviceId = "c43e9fdb-a8c3-4024-acf6-550dac46e9b6",
+                            baseUrl = "https://companion.trmnl.us/",
+                            pairedAtEpochMs = 1_735_220_000_000L,
+                        ),
+                    pairingConfirmation = null,
+                    unpairedReason = null,
+                    primaryAction = DashboardScreen.PrimaryAction.SYNC_NOW,
+                    displaySyncFeedback = DisplaySyncFeedback.Idle,
+                    syncMessage = null,
+                    syncMessageEventId = null,
+                    syncIntervalMinutes = 180L,
+                    isBackgroundRestricted = false,
+                    isMetadataResolved = true,
+                    sources =
+                        listOf(
+                            DashboardScreen.SourceItem(
+                                id = SyncSourceId.HEALTH_CONNECT,
+                                displayName = "Health Connect",
+                                description = "Steps, sleep stages, heart rate, active energy, workouts & HRV.",
+                                status = SourceStatus.Ready,
+                                enabled = true,
+                                lastSyncLabel = "Last synced Dec 26, 14:31",
+                                lastError = null,
+                                settingsScreen = DashboardScreen,
+                            ),
+                            DashboardScreen.SourceItem(
+                                id = SyncSourceId.SCREEN_TIME,
+                                displayName = "Screen Time",
+                                description = "Daily total, unlock count, category breakdown & 7-day trend.",
+                                status = SourceStatus.Ready,
+                                enabled = true,
+                                lastSyncLabel = "Last synced Dec 26, 14:31",
+                                lastError = null,
+                                settingsScreen = DashboardScreen,
+                            ),
+                        ),
+                    eventSink = {},
+                ),
+        )
     }
 }
