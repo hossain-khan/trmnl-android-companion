@@ -322,7 +322,7 @@ export const SCREENS = [
     display: "screen_time",
     hotspots: [
       { label: "Back to Screen Time", uv: [0.02, 0.01, 0.14, 0.07], target: "21" },
-      { label: "View exact JSON", uv: [0.06, 0.69, 0.88, 0.08], target: "23" },
+      { label: "View exact JSON", uv: [0.06, 0.34, 0.88, 0.08], target: "23" },
     ],
   },
   {
@@ -330,7 +330,7 @@ export const SCREENS = [
     file: "23_screen_time_json.png",
     chapter: "payload",
     title: "Exact Screen Time JSON",
-    desc: "Inspect the exact 455 B Screen Time payload right on your device, complete with one-tap copy for full transparency.",
+    desc: "Inspect the exact 545 B Screen Time payload right on your device, complete with one-tap copy for full transparency.",
     camera: "payloadInspect",
     display: "screen_time",
     hotspots: [
