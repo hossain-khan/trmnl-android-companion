@@ -14,6 +14,8 @@ import us.trmnl.companion.core.model.CompanionDefaults
 import us.trmnl.companion.core.model.ManualSyncResultKind
 import us.trmnl.companion.core.model.PairingCredentials
 import us.trmnl.companion.core.model.SourceStatus
+import us.trmnl.companion.core.model.SyncLogOutcome
+import us.trmnl.companion.core.model.SyncLogReason
 import us.trmnl.companion.core.model.SyncSourceId
 import us.trmnl.companion.core.network.FakeCompanionApiClient
 import us.trmnl.companion.core.network.SyncApiResult
@@ -493,6 +495,68 @@ class SyncEngineTest {
             assertThat(outcome).isEqualTo(SyncRunOutcome.Retry(retryAfterSeconds = SyncEngine.MAX_RETRY_AFTER_SECONDS))
             assertThat(prefs.rateLimitedUntilEpochMs.first())
                 .isEqualTo(10_000L + SyncEngine.MAX_RETRY_AFTER_SECONDS * 1_000L)
+        }
+
+    @Test
+    fun `an oversized summary is logged without retrying and another source still syncs`() =
+        runTest {
+            val health = FakeSyncSource(collectResult = CollectResult.Success("{}", 4_097, "health"))
+            val screenTime = FakeSyncSource(id = SyncSourceId.SCREEN_TIME, collectResult = CollectResult.Success("{}", 2, "screen"))
+            val prefs = FakeSyncPreferencesRepository(enabled = setOf(health.id, screenTime.id))
+            val api =
+                FakeCompanionApiClient(onSync = { id ->
+                    if (id == health.id) SyncApiResult.PayloadTooLarge(4_097, 4_096) else SyncApiResult.Success("2026-12-23", 60)
+                })
+            val engine =
+                SyncEngine(FakeCredentialStore(credentials), prefs, api, FakeSyncScheduler(), setOf(health, screenTime), SyncStateLock())
+
+            assertThat(engine.runSync(isManual = true)).isEqualTo(SyncRunOutcome.Completed(1, 0, 60, failedCount = 1))
+            assertThat(api.uploadedSourceIds).containsExactly(health.id, screenTime.id).inOrder()
+            val history = prefs.syncHistory.first().associateBy { it.sourceId }
+            assertThat(history.getValue(health.id).reason).isEqualTo(SyncLogReason.PAYLOAD_TOO_LARGE)
+            assertThat(history.getValue(health.id).byteSize).isEqualTo(4_097)
+            assertThat(history.getValue(screenTime.id).outcome).isEqualTo(SyncLogOutcome.SENT)
+            val result = checkNotNull(prefs.lastManualSyncResult.first())
+            assertThat(result.kind).isEqualTo(ManualSyncResultKind.PARTIAL_FAILURE)
+            assertThat(result.affectedSourceId).isEqualTo(health.id)
+        }
+
+    @Test
+    fun `permission loss during collection and reader errors are logged without uploading`() =
+        runTest {
+            val health = FakeSyncSource(collectResult = CollectResult.PermissionDenied)
+            val screenTime = FakeSyncSource(id = SyncSourceId.SCREEN_TIME, collectResult = CollectResult.Error("Reader unavailable"))
+            val prefs = FakeSyncPreferencesRepository(enabled = setOf(health.id, screenTime.id))
+            val api = FakeCompanionApiClient()
+            val engine =
+                SyncEngine(FakeCredentialStore(credentials), prefs, api, FakeSyncScheduler(), setOf(health, screenTime), SyncStateLock())
+
+            assertThat(engine.runSync(isManual = true)).isEqualTo(SyncRunOutcome.Completed(0, 0, null, failedCount = 2))
+            assertThat(api.uploadedSourceIds).isEmpty()
+            val history = prefs.syncHistory.first().associate { it.sourceId to it.reason }
+            assertThat(history)
+                .containsExactly(health.id, SyncLogReason.PERMISSION_REQUIRED, screenTime.id, SyncLogReason.COLLECTION_FAILED)
+            val metadata = prefs.observeAllMetadata().first()
+            assertThat(metadata.getValue(health.id).lastError).isEqualTo("Permission denied")
+            assertThat(metadata.getValue(screenTime.id).lastError).isEqualTo("Reader unavailable")
+            assertThat(prefs.lastManualSyncResult.first()?.kind).isEqualTo(ManualSyncResultKind.FAILED)
+        }
+
+    @Test
+    fun `an empty collection is skipped without marking the source as failing`() =
+        runTest {
+            val source = FakeSyncSource(collectResult = CollectResult.Skipped("No activity today"))
+            val prefs = FakeSyncPreferencesRepository(enabled = setOf(source.id))
+            val api = FakeCompanionApiClient()
+            val engine = SyncEngine(FakeCredentialStore(credentials), prefs, api, FakeSyncScheduler(), setOf(source), SyncStateLock())
+
+            assertThat(engine.runSync(isManual = true)).isEqualTo(SyncRunOutcome.Completed(0, 1, null))
+            assertThat(api.uploadedSourceIds).isEmpty()
+            val entry = prefs.syncHistory.first().single()
+            assertThat(entry.outcome).isEqualTo(SyncLogOutcome.SKIPPED)
+            assertThat(entry.reason).isEqualTo(SyncLogReason.NO_SUMMARY)
+            assertThat(prefs.observeConsecutiveFailures().first().getValue(source.id)).isEqualTo(0)
+            assertThat(prefs.lastManualSyncResult.first()?.kind).isEqualTo(ManualSyncResultKind.NO_ELIGIBLE_SOURCE)
         }
 
     @Test

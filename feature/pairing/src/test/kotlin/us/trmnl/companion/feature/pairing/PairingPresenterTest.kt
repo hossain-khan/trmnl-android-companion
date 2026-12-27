@@ -213,6 +213,84 @@ class PairingPresenterTest {
         }
 
     @Test
+    fun `invalid QR data shows an error and scanning a bare code clears it without submitting`() =
+        runTest {
+            val screen = PairingScreen()
+            val api = FakeCompanionApiClient()
+            val presenter =
+                PairingPresenter(
+                    screen = screen,
+                    navigator = FakeNavigator(screen),
+                    apiClient = api,
+                    credentialStore = FakeCredentialStore(),
+                    syncPreferences = FakeSyncPreferencesRepository(),
+                    syncScheduler = FakeSyncScheduler(),
+                    networkPolicy = PairingNetworkPolicy(allowHttp = false),
+                    pairingConfirmation = PairingConfirmation(),
+                    syncSettingsRouteProvider = SyncSettingsRouteProvider { FakeSyncSettingsScreen },
+                    syncStateLock = SyncStateLock(),
+                )
+
+            presenter.test {
+                awaitItem().eventSink(PairingScreen.Event.QrCodeScanned("https://example.org/unrelated"))
+                testScheduler.runCurrent()
+                val invalid = expectMostRecentItem()
+                assertThat(invalid.errorMessage).isEqualTo("QR code is not a valid TRMNL Companion pairing link.")
+                assertThat(invalid.pairingCode).isEmpty()
+
+                invalid.eventSink(PairingScreen.Event.QrCodeScanned("k7m9p2qr"))
+                testScheduler.runCurrent()
+                val recovered = expectMostRecentItem()
+                assertThat(recovered.pairingCode).isEqualTo("K7M9-P2QR")
+                assertThat(recovered.errorMessage).isNull()
+                assertThat(recovered.serverUrl).isEqualTo(CompanionDefaults.DEFAULT_BASE_URL)
+                cancelAndIgnoreRemainingEvents()
+            }
+
+            assertThat(api.pairCallCount).isEqualTo(0)
+        }
+
+    @Test
+    fun `gateway error when replacing a display preserves the existing pairing and schedule`() =
+        runTest {
+            val screen = PairingScreen(prefilledCode = "K7M9-P2QR")
+            val existing = PairingCredentials("dev-old", "tok-old", CompanionDefaults.DEFAULT_BASE_URL, 1_000L)
+            val store = FakeCredentialStore(existing)
+            val scheduler = FakeSyncScheduler()
+            val confirmation = PairingConfirmation()
+            val api = FakeCompanionApiClient(pairResult = PairApiResult.Error(null, "Gateway unavailable"))
+            val presenter =
+                PairingPresenter(
+                    screen = screen,
+                    navigator = FakeNavigator(screen),
+                    apiClient = api,
+                    credentialStore = store,
+                    syncPreferences = FakeSyncPreferencesRepository(),
+                    syncScheduler = scheduler,
+                    networkPolicy = PairingNetworkPolicy(allowHttp = false),
+                    pairingConfirmation = confirmation,
+                    syncSettingsRouteProvider = SyncSettingsRouteProvider { FakeSyncSettingsScreen },
+                    syncStateLock = SyncStateLock(),
+                )
+
+            presenter.test {
+                awaitItem().eventSink(PairingScreen.Event.SubmitPairing)
+                testScheduler.runCurrent()
+                val failed = expectMostRecentItem()
+                assertThat(failed.errorMessage).isEqualTo("Gateway unavailable")
+                assertThat(failed.isSubmitting).isFalse()
+                assertThat(failed.pairedDeviceId).isEqualTo(existing.deviceId)
+                cancelAndIgnoreRemainingEvents()
+            }
+
+            assertThat(api.pairCallCount).isEqualTo(1)
+            assertThat(store.credentials.first()).isEqualTo(existing)
+            assertThat(scheduler.cancelled).isFalse()
+            assertThat(scheduler.periodicRequests).isEmpty()
+            assertThat(confirmation.pending.value).isNull()
+        }
+
+    @Test
     fun `rate limiting keeps the pairing form open and sends no confirmation`() =
         runTest {
             val confirmation = PairingConfirmation()
