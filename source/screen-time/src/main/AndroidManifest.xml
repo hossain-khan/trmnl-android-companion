@@ -7,4 +7,16 @@
         android:name="android.permission.PACKAGE_USAGE_STATS"
         tools:ignore="ProtectedPermissions" />
 
+    <!--
+        Narrow package visibility for launchable apps so UsageEventReader can resolve
+        ApplicationInfo.category (Video, Social, Productivity, etc.) locally on-device
+        without declaring QUERY_ALL_PACKAGES. Raw package names are never stored or uploaded.
+    -->
+    <queries>
+        <intent>
+            <action android:name="android.intent.action.MAIN" />
+            <category android:name="android.intent.category.LAUNCHER" />
+        </intent>
+    </queries>
+
 </manifest>

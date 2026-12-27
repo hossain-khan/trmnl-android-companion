@@ -7,6 +7,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+- Resolve Screen Time app categories (`Video`, `Social`, `Productivity`, etc.) locally on Android 11+ using launchable-app `<queries>` package visibility instead of collapsing third-party apps into `"Other"` (#107).
+
 ## [0.8.3] - 2026-12-27
 
 ### Changed
