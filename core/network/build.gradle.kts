@@ -6,6 +6,7 @@ plugins {
 
 android {
     namespace = "us.trmnl.companion.core.network"
+    testFixtures.enable = true
 }
 
 dependencies {

@@ -7,7 +7,6 @@ import com.slack.circuit.test.test
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.test.runTest
 import org.junit.Test
-import us.trmnl.companion.core.model.CollectResult
 import us.trmnl.companion.core.model.ManualSyncResult
 import us.trmnl.companion.core.model.ManualSyncResultKind
 import us.trmnl.companion.core.model.PairingCredentials
@@ -16,15 +15,12 @@ import us.trmnl.companion.core.model.SourceStatus
 import us.trmnl.companion.core.model.SourceSyncMetadata
 import us.trmnl.companion.core.model.SyncSourceId
 import us.trmnl.companion.core.security.FakeCredentialStore
-import us.trmnl.companion.core.sync.BatteryRestrictionChecker
 import us.trmnl.companion.core.sync.FakeSyncPreferencesRepository
 import us.trmnl.companion.core.sync.FakeSyncScheduler
-import us.trmnl.companion.core.sync.StaleSyncNotifier
-import us.trmnl.companion.core.sync.SyncSource
+import us.trmnl.companion.core.sync.FakeSyncSource
 import us.trmnl.companion.core.ui.components.DisplaySyncFeedback
 import us.trmnl.companion.feature.pairing.PairingConfirmation
 import us.trmnl.companion.feature.pairing.PairingScreen
-import java.time.Instant
 
 class DashboardPresenterTest {
     @Test
@@ -34,7 +30,7 @@ class DashboardPresenterTest {
             val credentialStore = FakeCredentialStore()
             val syncPrefs = FakeSyncPreferencesRepository()
             val scheduler = FakeSyncScheduler()
-            val fakeSource = FakeSyncSource()
+            val fakeSource = FakeSyncSource(displayName = "Health Connect")
 
             val presenter =
                 DashboardPresenter(
@@ -84,7 +80,7 @@ class DashboardPresenterTest {
         runTest {
             val navigator = FakeNavigator(DashboardScreen)
             val syncPrefs = FakeSyncPreferencesRepository()
-            val fakeSource = FakeSyncSource(status = SourceStatus.PermissionRequired)
+            val fakeSource = FakeSyncSource(status = SourceStatus.PermissionRequired, settingsScreen = SyncSettingsScreen)
 
             val presenter =
                 DashboardPresenter(
@@ -118,7 +114,7 @@ class DashboardPresenterTest {
             val navigator = FakeNavigator(DashboardScreen)
             val syncPrefs = FakeSyncPreferencesRepository()
             syncPrefs.setSourceEnabled(SyncSourceId.HEALTH_CONNECT, true)
-            val fakeSource = FakeSyncSource(status = SourceStatus.PermissionRequired)
+            val fakeSource = FakeSyncSource(status = SourceStatus.PermissionRequired, displayName = "Health Connect")
 
             val presenter =
                 DashboardPresenter(
@@ -312,7 +308,8 @@ class DashboardPresenterTest {
             val syncPrefs = FakeSyncPreferencesRepository()
             val scheduler = FakeSyncScheduler()
             val health = FakeSyncSource(status = SourceStatus.BackgroundPermissionMissing)
-            val screenTime = FakeSyncSource(id = SyncSourceId.SCREEN_TIME, status = SourceStatus.PermissionRequired)
+            val screenTime =
+                FakeSyncSource(id = SyncSourceId.SCREEN_TIME, status = SourceStatus.PermissionRequired, settingsScreen = SyncSettingsScreen)
             val presenter =
                 DashboardPresenter(
                     navigator = navigator,
@@ -468,6 +465,7 @@ class DashboardPresenterTest {
             var checkCount = 0
             val delayedSource =
                 FakeSyncSource(
+                    settingsScreen = SyncSettingsScreen,
                     statusProvider = {
                         when (checkCount++) {
                             0 -> firstCheck.await()
@@ -539,31 +537,4 @@ class DashboardPresenterTest {
                 cancelAndIgnoreRemainingEvents()
             }
         }
-
-    private class FakeBatteryRestrictionChecker(
-        private val restricted: Boolean = false,
-    ) : BatteryRestrictionChecker {
-        override fun isBackgroundRestricted(): Boolean = restricted
-    }
-
-    private class FakeStaleSyncNotifier : StaleSyncNotifier {
-        override suspend fun evaluateAndNotify(now: Instant) = Unit
-
-        override fun clearNotification() = Unit
-    }
-
-    private class FakeSyncSource(
-        override val id: SyncSourceId = SyncSourceId.HEALTH_CONNECT,
-        override val displayName: String = "Health Connect",
-        private val status: SourceStatus = SourceStatus.Ready,
-        private val statusProvider: (suspend () -> SourceStatus)? = null,
-    ) : SyncSource {
-        override val description: String = "Steps & sleep"
-        override val defaultIntervalHours: Long = 2L
-        override val settingsScreen: Screen = PairingScreen()
-
-        override suspend fun checkStatus(): SourceStatus = statusProvider?.invoke() ?: status
-
-        override suspend fun collectSnapshot(now: Instant): CollectResult = CollectResult.Skipped("fake")
-    }
 }

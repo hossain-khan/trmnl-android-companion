@@ -10,6 +10,7 @@ import us.trmnl.companion.core.model.ManualSyncResultKind
 import us.trmnl.companion.core.model.PairingCredentials
 import us.trmnl.companion.core.model.SourceStatus
 import us.trmnl.companion.core.model.SyncSourceId
+import us.trmnl.companion.core.network.FakeCompanionApiClient
 import us.trmnl.companion.core.network.SyncApiResult
 import us.trmnl.companion.core.security.FakeCredentialStore
 import java.time.Instant
@@ -88,7 +89,7 @@ class SyncEngineTest {
                     status = SourceStatus.Ready,
                     collectResult = CollectResult.Success("{}", 2, "screen-time-hash"),
                 )
-            val api = FakeCompanionApiClient(SyncApiResult.Success("2026-12-23", 60))
+            val api = FakeCompanionApiClient(syncResult = SyncApiResult.Success("2026-12-23", 60))
             val engine =
                 SyncEngine(
                     FakeCredentialStore(credentials),
@@ -307,7 +308,7 @@ class SyncEngineTest {
         runTest {
             val store = FakeCredentialStore(credentials)
             val prefs = FakeSyncPreferencesRepository(enabled = setOf(SyncSourceId.SCREEN_TIME))
-            val api = FakeCompanionApiClient(SyncApiResult.RateLimited(Long.MAX_VALUE, "Rate limited"))
+            val api = FakeCompanionApiClient(syncResult = SyncApiResult.RateLimited(Long.MAX_VALUE, "Rate limited"))
             val source =
                 FakeSyncSource(
                     id = SyncSourceId.SCREEN_TIME,

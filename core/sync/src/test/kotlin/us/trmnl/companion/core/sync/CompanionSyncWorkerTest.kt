@@ -19,6 +19,7 @@ import us.trmnl.companion.core.model.CompanionDefaults
 import us.trmnl.companion.core.model.PairingCredentials
 import us.trmnl.companion.core.model.SourceStatus
 import us.trmnl.companion.core.model.SyncSourceId
+import us.trmnl.companion.core.network.FakeCompanionApiClient
 import us.trmnl.companion.core.network.SyncApiResult
 import us.trmnl.companion.core.security.FakeCredentialStore
 
@@ -36,7 +37,7 @@ class CompanionSyncWorkerTest {
     @Test
     fun `missing manual flag runs periodic sync and a skipped source succeeds`() =
         runTest {
-            val api = FakeCompanionApiClient(SyncApiResult.Success("2026-12-23", 60))
+            val api = FakeCompanionApiClient(syncResult = SyncApiResult.Success("2026-12-23", 60))
 
             val worker = worker(api, status = SourceStatus.BackgroundPermissionMissing)
 
@@ -47,22 +48,26 @@ class CompanionSyncWorkerTest {
     @Test
     fun `manual work can sync without background permission`() =
         runTest {
-            val api = FakeCompanionApiClient(SyncApiResult.Success("2026-12-23", 60))
+            val api = FakeCompanionApiClient(syncResult = SyncApiResult.Success("2026-12-23", 60))
+            val notifier = FakeStaleSyncNotifier()
             val worker =
                 worker(
                     api,
                     status = SourceStatus.BackgroundPermissionMissing,
                     input = workDataOf(CompanionSyncWorker.KEY_IS_MANUAL to true),
+                    notifier = notifier,
                 )
 
             assertThat(worker.doWork()).isEqualTo(ListenableWorker.Result.success())
             assertThat(api.syncCalls).isEqualTo(1)
+            assertThat(notifier.evaluateCount).isEqualTo(1)
+            assertThat(notifier.clearCount).isEqualTo(0)
         }
 
     @Test
     fun `transient upload failure returns a WorkManager retry`() =
         runTest {
-            val api = FakeCompanionApiClient(SyncApiResult.RetryableError("offline"))
+            val api = FakeCompanionApiClient(syncResult = SyncApiResult.RetryableError("offline"))
 
             assertThat(worker(api).doWork()).isEqualTo(ListenableWorker.Result.retry())
             assertThat(api.syncCalls).isEqualTo(1)
@@ -71,7 +76,7 @@ class CompanionSyncWorkerTest {
     @Test
     fun `revoked token stops retries and cancels scheduled sync`() =
         runTest {
-            val api = FakeCompanionApiClient(SyncApiResult.Unauthorized("Revoked"))
+            val api = FakeCompanionApiClient(syncResult = SyncApiResult.Unauthorized("Revoked"))
             val scheduler = FakeSyncScheduler()
 
             assertThat(worker(api, scheduler = scheduler).doWork()).isEqualTo(ListenableWorker.Result.success())
@@ -81,7 +86,7 @@ class CompanionSyncWorkerTest {
     @Test
     fun `rate limited sync with Retry-After schedules delayed retry instead of WorkManager backoff`() =
         runTest {
-            val api = FakeCompanionApiClient(SyncApiResult.RateLimited(retryAfterSeconds = 180L, message = "Slow down"))
+            val api = FakeCompanionApiClient(syncResult = SyncApiResult.RateLimited(retryAfterSeconds = 180L, message = "Slow down"))
             val scheduler = FakeSyncScheduler()
 
             assertThat(worker(api, scheduler = scheduler).doWork()).isEqualTo(ListenableWorker.Result.success())
@@ -92,10 +97,13 @@ class CompanionSyncWorkerTest {
     @Test
     fun `unpaired sync completes without uploading`() =
         runTest {
-            val api = FakeCompanionApiClient(SyncApiResult.Success("2026-12-23", 60))
+            val api = FakeCompanionApiClient(syncResult = SyncApiResult.Success("2026-12-23", 60))
+            val notifier = FakeStaleSyncNotifier()
 
-            assertThat(worker(api, paired = false).doWork()).isEqualTo(ListenableWorker.Result.success())
+            assertThat(worker(api, paired = false, notifier = notifier).doWork()).isEqualTo(ListenableWorker.Result.success())
             assertThat(api.syncCalls).isEqualTo(0)
+            assertThat(notifier.evaluateCount).isEqualTo(0)
+            assertThat(notifier.clearCount).isEqualTo(1)
         }
 
     private fun worker(
@@ -104,6 +112,7 @@ class CompanionSyncWorkerTest {
         input: Data = Data.EMPTY,
         scheduler: FakeSyncScheduler = FakeSyncScheduler(),
         paired: Boolean = true,
+        notifier: FakeStaleSyncNotifier = FakeStaleSyncNotifier(),
     ): CompanionSyncWorker {
         val source =
             FakeSyncSource(
@@ -130,7 +139,7 @@ class CompanionSyncWorkerTest {
                         appContext,
                         workerParameters,
                         engine,
-                        FakeStaleSyncNotifier(),
+                        notifier,
                         scheduler,
                     )
             }

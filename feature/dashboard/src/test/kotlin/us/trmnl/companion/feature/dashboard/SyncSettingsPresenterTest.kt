@@ -11,12 +11,10 @@ import us.trmnl.companion.core.model.SyncLogEntry
 import us.trmnl.companion.core.model.SyncLogOutcome
 import us.trmnl.companion.core.model.SyncSourceId
 import us.trmnl.companion.core.security.FakeCredentialStore
-import us.trmnl.companion.core.sync.BatteryRestrictionChecker
+import us.trmnl.companion.core.sync.FakeStaleSyncNotifier
 import us.trmnl.companion.core.sync.FakeSyncPreferencesRepository
 import us.trmnl.companion.core.sync.FakeSyncScheduler
-import us.trmnl.companion.core.sync.StaleSyncNotifier
 import us.trmnl.companion.core.sync.SyncScheduler
-import java.time.Instant
 
 class SyncSettingsPresenterTest {
     @Test
@@ -149,20 +147,4 @@ class SyncSettingsPresenterTest {
                 cancelAndIgnoreRemainingEvents()
             }
         }
-
-    private class FakeBatteryRestrictionChecker(
-        var restricted: Boolean,
-    ) : BatteryRestrictionChecker {
-        override fun isBackgroundRestricted(): Boolean = restricted
-    }
-
-    private class FakeStaleSyncNotifier : StaleSyncNotifier {
-        var clearCount = 0
-
-        override suspend fun evaluateAndNotify(now: Instant) = Unit
-
-        override fun clearNotification() {
-            clearCount++
-        }
-    }
 }
