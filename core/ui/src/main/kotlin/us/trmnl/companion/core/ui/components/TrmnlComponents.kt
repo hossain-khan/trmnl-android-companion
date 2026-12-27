@@ -1026,10 +1026,6 @@ private fun TrmnlCollapsiblePayloadCardPreview() {
                             PayloadLedgerEntry(label = "Steps", value = "8,420"),
                             PayloadLedgerEntry(label = "Active calories", value = "412 kcal"),
                             PayloadLedgerEntry(label = "Resting heart rate", value = "58 bpm"),
-                            PayloadLedgerEntry(
-                                label = "Categories",
-                                value = "Video 54m, Social 50m, Other 37m, Productivity 19m, Photo 8m",
-                            ),
                         ),
                 )
             }
