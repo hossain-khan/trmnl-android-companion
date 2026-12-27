@@ -625,6 +625,51 @@ internal fun PairReadyArtwork(
 
 @TrmnlComponentPreviews
 @Composable
+private fun PhoneToDisplayArtworkPreview() {
+    OnboardingArtworkPreviewFrame {
+        PhoneToDisplayArtwork(pageOffsetProvider = { 0f })
+    }
+}
+
+@TrmnlComponentPreviews
+@Composable
+private fun SummariesArtworkPreview() {
+    OnboardingArtworkPreviewFrame {
+        SummariesArtwork(pageOffsetProvider = { 0f })
+    }
+}
+
+@TrmnlComponentPreviews
+@Composable
+private fun PrivacyShieldArtworkPreview() {
+    OnboardingArtworkPreviewFrame {
+        PrivacyShieldArtwork(pageOffsetProvider = { 0f })
+    }
+}
+
+@TrmnlComponentPreviews
+@Composable
+private fun PairReadyArtworkPreview() {
+    OnboardingArtworkPreviewFrame {
+        PairReadyArtwork(pageOffsetProvider = { 0f })
+    }
+}
+
+@Composable
+private fun OnboardingArtworkPreviewFrame(content: @Composable () -> Unit) {
+    TRMNLCompanionAppTheme {
+        Box(
+            modifier =
+                Modifier
+                    .background(MaterialTheme.colorScheme.background)
+                    .padding(16.dp),
+            content = { content() },
+        )
+    }
+}
+
+@TrmnlComponentPreviews
+@Composable
 private fun OnboardingArtworkPreview() {
     TRMNLCompanionAppTheme {
         Column(
