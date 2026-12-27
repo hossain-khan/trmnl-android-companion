@@ -7,6 +7,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+- Aligned privacy overview checkmarks with the first line of each item at standard and enlarged text sizes.
+
 ## [0.8.0] - 2026-12-26
 
 ### Added

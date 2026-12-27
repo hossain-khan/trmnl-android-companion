@@ -44,6 +44,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.Role
@@ -320,17 +321,19 @@ private fun PrivacyOverview() {
 
 @Composable
 private fun PrivacyCommitment(text: String) {
+    val fontSize = MaterialTheme.typography.bodyMedium.fontSize
+    // Place the icon center in the first line's letter height, even when the text wraps.
+    val baselineInset = with(LocalDensity.current) { (fontSize.toPx() * 0.35f).toInt() }
     Row(
         horizontalArrangement = Arrangement.spacedBy(10.dp),
-        verticalAlignment = Alignment.Top,
     ) {
         Icon(
             painter = painterResource(UiR.drawable.ic_check),
             contentDescription = null,
             tint = TrmnlTheme.extendedColors.success.content,
-            modifier = Modifier.size(18.dp),
+            modifier = Modifier.size(18.dp).alignBy { it.measuredHeight / 2 + baselineInset },
         )
-        DisclosureText(text)
+        DisclosureText(text, modifier = Modifier.alignByBaseline())
     }
 }
 
@@ -423,9 +426,13 @@ private fun DisclosureSubheading(text: String) {
 }
 
 @Composable
-private fun DisclosureText(text: String) {
+private fun DisclosureText(
+    text: String,
+    modifier: Modifier = Modifier,
+) {
     Text(
         text = text,
+        modifier = modifier,
         style = MaterialTheme.typography.bodyMedium,
         color = MaterialTheme.colorScheme.onSurfaceVariant,
     )
