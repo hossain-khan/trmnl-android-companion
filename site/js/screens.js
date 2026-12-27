@@ -61,8 +61,7 @@ function buildSyncSettingsHotspots(activeId) {
     ...chips
       .filter((c) => c.id !== activeId)
       .map((c) => ({ label: `Set ${c.label}`, uv: c.uv, target: c.id, action: "inplace", hideMarker: true })),
-    { label: "View App Intro -> Onboarding", uv: [0.05, 0.57, 0.9, 0.12], target: "01" },
-    { label: "Recent Activity (20 events)", uv: [0.05, 0.73, 0.9, 0.22], target: "25" },
+    { label: "Recent Activity", uv: [0.05, 0.57, 0.9, 0.24], target: "25" },
   ];
 }
 
@@ -427,14 +426,14 @@ export const SCREENS = [
     id: "25",
     file: "25_sync_settings_activity.png",
     chapter: "activity",
-    title: "Recent Activity (10-item cap)",
-    desc: "Sync Settings keeps a concise 10-event preview with byte sizes and Sent / Up to date badges, plus a button to open the full log.",
+    title: "Recent Activity preview",
+    desc: "Sync Settings shows recent on-device sync events with byte sizes and Sent / Up to date badges, plus a button to open the full filterable log.",
     camera: "phoneClose",
     display: "combined",
     hotspots: [
       { label: "Back to Dashboard", uv: [0.02, 0.01, 0.14, 0.07], target: "24" },
       { label: "About TRMNL Companion", uv: [0.87, 0.01, 0.12, 0.07], target: "11" },
-      { label: "View All Activity (18)", uv: [0.08, 0.87, 0.84, 0.08], target: "26" },
+      { label: "View All Activity & Filters", uv: [0.05, 0.57, 0.9, 0.38], target: "26" },
     ],
   },
   {
@@ -469,12 +468,12 @@ export const SCREENS = [
     file: "11_about_app.png",
     chapter: "privacy",
     title: "About & Open Source",
-    desc: "Version details, Apache 2.0 license, links to the Android app and Cloudflare Worker gateway repositories, and TRMNL plugin setup.",
+    desc: "Version details, Apache 2.0 license, a one-tap View App Intro replay card, and links to the Android app and Cloudflare Worker gateway repositories.",
     camera: "phoneClose",
     display: "combined",
     hotspots: [
       { label: "Back to Privacy & Disclosures", uv: [0.02, 0.01, 0.14, 0.07], target: "09" },
-      { label: "Return to Synced Dashboard", uv: [0.08, 0.75, 0.84, 0.16], target: "24" },
+      { label: "View App Intro -> Onboarding", uv: [0.05, 0.81, 0.9, 0.13], target: "01" },
     ],
   },
 ];
