@@ -20,6 +20,8 @@ dependencies {
     implementation(libs.circuit.serialization)
     implementation(libs.kotlinx.serialization.json)
 
+    testImplementation(testFixtures(projects.core.sync))
+    testImplementation(libs.circuit.test)
     testImplementation(libs.junit)
     testImplementation(libs.truth)
     testImplementation(libs.kotlinx.coroutines.test)

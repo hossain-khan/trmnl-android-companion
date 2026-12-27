@@ -20,10 +20,13 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
@@ -119,6 +122,7 @@ data object HealthConnectSettingsScreen : Screen {
         val supportsBackgroundRead: Boolean,
         val hasBackgroundPermission: Boolean,
         val metrics: List<MetricPermissionRow>,
+        val isGeneratingPreview: Boolean = false,
         val snapshotPreview: SnapshotPreview?,
         val snapshotError: String?,
         val eventSink: (Event) -> Unit,
@@ -153,6 +157,7 @@ class HealthConnectSettingsPresenter(
         var requestFinished by rememberSaveable { mutableStateOf(false) }
         var newlyGranted by remember { mutableStateOf(emptySet<String>()) }
         var previewJob by remember { mutableStateOf<Job?>(null) }
+        var isGeneratingPreview by remember { mutableStateOf(false) }
         val metadata by remember(syncPreferences) {
             syncPreferences.observeAllMetadata()
         }.collectAsState(initial = null)
@@ -172,6 +177,8 @@ class HealthConnectSettingsPresenter(
                 )
             if (change.invalidatePreview) {
                 previewJob?.cancel()
+                previewJob = null
+                isGeneratingPreview = false
                 snapshotPreview = null
                 snapshotError = null
             }
@@ -243,6 +250,7 @@ class HealthConnectSettingsPresenter(
             supportsBackgroundRead = snapshot?.supportsBackgroundRead == true,
             hasBackgroundPermission = hasBackground,
             metrics = metricRows,
+            isGeneratingPreview = isGeneratingPreview,
             snapshotPreview = snapshotPreview,
             snapshotError = snapshotError,
         ) { event ->
@@ -264,48 +272,53 @@ class HealthConnectSettingsPresenter(
                 }
 
                 HealthConnectSettingsScreen.Event.TestSnapshot -> {
-                    if (!hasAnyForeground) return@State
+                    if (!hasAnyForeground || isGeneratingPreview) return@State
                     previewJob?.cancel()
+                    isGeneratingPreview = true
                     previewJob =
                         scope.launch {
-                            val maxBytes = SyncSourceId.HEALTH_CONNECT.maxPayloadBytes
-                            val result = collector.collect(Instant.now())
-                            ensureActive()
-                            when (result) {
-                                is CollectResult.Success -> {
-                                    if (result.byteSize > maxBytes) {
+                            try {
+                                val maxBytes = SyncSourceId.HEALTH_CONNECT.maxPayloadBytes
+                                val result = collector.collect(Instant.now())
+                                ensureActive()
+                                when (result) {
+                                    is CollectResult.Success -> {
+                                        if (result.byteSize > maxBytes) {
+                                            snapshotPreview = null
+                                            snapshotError =
+                                                "Snapshot is %,d B, over the %,d B limit.".format(result.byteSize, maxBytes)
+                                        } else {
+                                            snapshotError = null
+                                            snapshotPreview =
+                                                HealthConnectSettingsScreen.SnapshotPreview(
+                                                    byteSize = result.byteSize,
+                                                    maxBytes = maxBytes,
+                                                    payloadText = result.jsonPayload,
+                                                    ledgerEntries =
+                                                        HealthPayloadSerializer
+                                                            .formatLedgerEntries(result.jsonPayload)
+                                                            .map { (label, value) -> PayloadLedgerEntry(label, value) },
+                                                )
+                                        }
+                                    }
+
+                                    CollectResult.PermissionDenied -> {
                                         snapshotPreview = null
-                                        snapshotError =
-                                            "Snapshot is %,d B, over the %,d B limit.".format(result.byteSize, maxBytes)
-                                    } else {
-                                        snapshotError = null
-                                        snapshotPreview =
-                                            HealthConnectSettingsScreen.SnapshotPreview(
-                                                byteSize = result.byteSize,
-                                                maxBytes = maxBytes,
-                                                payloadText = result.jsonPayload,
-                                                ledgerEntries =
-                                                    HealthPayloadSerializer
-                                                        .formatLedgerEntries(result.jsonPayload)
-                                                        .map { (label, value) -> PayloadLedgerEntry(label, value) },
-                                            )
+                                        snapshotError = "Grant at least one Health Connect permission first."
+                                    }
+
+                                    is CollectResult.Skipped -> {
+                                        snapshotPreview = null
+                                        snapshotError = result.reason
+                                    }
+
+                                    is CollectResult.Error -> {
+                                        snapshotPreview = null
+                                        snapshotError = "Error: ${result.message}"
                                     }
                                 }
-
-                                CollectResult.PermissionDenied -> {
-                                    snapshotPreview = null
-                                    snapshotError = "Grant at least one Health Connect permission first."
-                                }
-
-                                is CollectResult.Skipped -> {
-                                    snapshotPreview = null
-                                    snapshotError = result.reason
-                                }
-
-                                is CollectResult.Error -> {
-                                    snapshotPreview = null
-                                    snapshotError = "Error: ${result.message}"
-                                }
+                            } finally {
+                                isGeneratingPreview = false
                             }
                         }
                 }
@@ -505,10 +518,20 @@ fun HealthConnectSettingsContent(
                         Spacer(modifier = Modifier.height(10.dp))
                         OutlinedButton(
                             onClick = { state.eventSink(HealthConnectSettingsScreen.Event.TestSnapshot) },
+                            enabled = !state.isGeneratingPreview,
                             shape = CircleShape,
                             modifier = Modifier.fillMaxWidth(),
                         ) {
-                            Text("Preview on this phone")
+                            if (state.isGeneratingPreview) {
+                                CircularProgressIndicator(
+                                    modifier = Modifier.size(16.dp),
+                                    strokeWidth = 2.dp,
+                                )
+                                Spacer(modifier = Modifier.width(8.dp))
+                                Text("Generating preview...")
+                            } else {
+                                Text("Preview on this phone")
+                            }
                         }
                         var lastNonNullError by remember { mutableStateOf(state.snapshotError) }
                         if (state.snapshotError != null) {

@@ -20,10 +20,13 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
@@ -61,7 +64,11 @@ import dev.zacsweers.metro.AppScope
 import dev.zacsweers.metro.Assisted
 import dev.zacsweers.metro.AssistedFactory
 import dev.zacsweers.metro.AssistedInject
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import kotlinx.serialization.Serializable
 import us.trmnl.companion.core.model.CollectResult
 import us.trmnl.companion.core.model.SyncSourceId
@@ -100,6 +107,7 @@ data object ScreenTimeSettingsScreen : Screen {
         val showAccessConfirmation: Boolean,
         val syncEnabled: Boolean?,
         val settingsLaunchFailed: Boolean,
+        val isGeneratingPreview: Boolean = false,
         val snapshotPreview: SnapshotPreview?,
         val snapshotError: String?,
         val eventSink: (Event) -> Unit,
@@ -131,6 +139,8 @@ class ScreenTimeSettingsPresenter(
         var requestBaseline by rememberSaveable { mutableStateOf<Boolean?>(null) }
         var accessConfirmed by remember { mutableStateOf(false) }
         var settingsLaunchFailed by remember { mutableStateOf(false) }
+        var previewJob by remember { mutableStateOf<Job?>(null) }
+        var isGeneratingPreview by remember { mutableStateOf(false) }
         val metadata by remember(syncPreferences) {
             syncPreferences.observeAllMetadata()
         }.collectAsState(initial = null)
@@ -143,6 +153,7 @@ class ScreenTimeSettingsPresenter(
             showAccessConfirmation = accessConfirmed,
             syncEnabled = metadata?.let { it[SyncSourceId.SCREEN_TIME]?.enabled == true },
             settingsLaunchFailed = settingsLaunchFailed,
+            isGeneratingPreview = isGeneratingPreview,
             snapshotPreview = snapshotPreview,
             snapshotError = snapshotError,
         ) { event ->
@@ -170,6 +181,9 @@ class ScreenTimeSettingsPresenter(
                         accessConfirmed = true
                     }
                     if (!nowGranted) {
+                        previewJob?.cancel()
+                        previewJob = null
+                        isGeneratingPreview = false
                         snapshotPreview = null
                         snapshotError = null
                         accessConfirmed = false
@@ -177,44 +191,55 @@ class ScreenTimeSettingsPresenter(
                 }
 
                 ScreenTimeSettingsScreen.Event.TestSnapshot -> {
-                    if (!hasUsageAccess) return@State
-                    val maxBytes = SyncSourceId.SCREEN_TIME.maxPayloadBytes
-                    when (val result = collector.collect(Instant.now())) {
-                        is CollectResult.Success -> {
-                            if (result.byteSize > maxBytes) {
-                                snapshotPreview = null
-                                snapshotError =
-                                    "Snapshot is %,d B, over the %,d B limit.".format(result.byteSize, maxBytes)
-                            } else {
-                                snapshotError = null
-                                snapshotPreview =
-                                    ScreenTimeSettingsScreen.SnapshotPreview(
-                                        byteSize = result.byteSize,
-                                        maxBytes = maxBytes,
-                                        payloadText = result.jsonPayload,
-                                        ledgerEntries =
-                                            ScreenTimePayloadSerializer
-                                                .formatLedgerEntries(result.jsonPayload)
-                                                .map { (label, value) -> PayloadLedgerEntry(label, value) },
-                                    )
+                    if (!hasUsageAccess || isGeneratingPreview) return@State
+                    previewJob?.cancel()
+                    isGeneratingPreview = true
+                    previewJob =
+                        scope.launch {
+                            try {
+                                val maxBytes = SyncSourceId.SCREEN_TIME.maxPayloadBytes
+                                val result = withContext(Dispatchers.Default) { collector.collect(Instant.now()) }
+                                ensureActive()
+                                when (result) {
+                                    is CollectResult.Success -> {
+                                        if (result.byteSize > maxBytes) {
+                                            snapshotPreview = null
+                                            snapshotError =
+                                                "Snapshot is %,d B, over the %,d B limit.".format(result.byteSize, maxBytes)
+                                        } else {
+                                            snapshotError = null
+                                            snapshotPreview =
+                                                ScreenTimeSettingsScreen.SnapshotPreview(
+                                                    byteSize = result.byteSize,
+                                                    maxBytes = maxBytes,
+                                                    payloadText = result.jsonPayload,
+                                                    ledgerEntries =
+                                                        ScreenTimePayloadSerializer
+                                                            .formatLedgerEntries(result.jsonPayload)
+                                                            .map { (label, value) -> PayloadLedgerEntry(label, value) },
+                                                )
+                                        }
+                                    }
+
+                                    CollectResult.PermissionDenied -> {
+                                        snapshotPreview = null
+                                        snapshotError = "Enable Usage Access in Android Settings first."
+                                    }
+
+                                    is CollectResult.Skipped -> {
+                                        snapshotPreview = null
+                                        snapshotError = result.reason
+                                    }
+
+                                    is CollectResult.Error -> {
+                                        snapshotPreview = null
+                                        snapshotError = "Error: ${result.message}"
+                                    }
+                                }
+                            } finally {
+                                isGeneratingPreview = false
                             }
                         }
-
-                        CollectResult.PermissionDenied -> {
-                            snapshotPreview = null
-                            snapshotError = "Enable Usage Access in Android Settings first."
-                        }
-
-                        is CollectResult.Skipped -> {
-                            snapshotPreview = null
-                            snapshotError = result.reason
-                        }
-
-                        is CollectResult.Error -> {
-                            snapshotPreview = null
-                            snapshotError = "Error: ${result.message}"
-                        }
-                    }
                 }
 
                 ScreenTimeSettingsScreen.Event.NavigateBack -> {
@@ -389,10 +414,20 @@ fun ScreenTimeSettingsContent(
                     Spacer(modifier = Modifier.height(10.dp))
                     OutlinedButton(
                         onClick = { state.eventSink(ScreenTimeSettingsScreen.Event.TestSnapshot) },
+                        enabled = !state.isGeneratingPreview,
                         shape = CircleShape,
                         modifier = Modifier.fillMaxWidth(),
                     ) {
-                        Text("Preview on this phone")
+                        if (state.isGeneratingPreview) {
+                            CircularProgressIndicator(
+                                modifier = Modifier.size(16.dp),
+                                strokeWidth = 2.dp,
+                            )
+                            Spacer(modifier = Modifier.width(8.dp))
+                            Text("Generating preview...")
+                        } else {
+                            Text("Preview on this phone")
+                        }
                     }
                     var lastNonNullError by remember { mutableStateOf(state.snapshotError) }
                     if (state.snapshotError != null) {
