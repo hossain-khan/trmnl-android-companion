@@ -28,8 +28,8 @@ android {
         applicationId = "ink.trmnl.android.companion"
         minSdk = libs.versions.minSdk.get().toInt()
         targetSdk = libs.versions.targetSdk.get().toInt()
-        versionCode = 12
-        versionName = "0.8.2"
+        versionCode = 13
+        versionName = "0.8.3"
 
         val gitCommitSha =
             providers
