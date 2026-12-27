@@ -7,8 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.8.4] - 2026-12-27
+
 ### Fixed
-- Resolve Screen Time app categories (`Video`, `Social`, `Productivity`, etc.) locally on Android 11+ using launchable-app `<queries>` package visibility instead of collapsing third-party apps into `"Other"` (#107).
+- Resolve Screen Time app categories (`Video`, `Social`, `Productivity`, etc.) locally on Android 11+ using launchable-app `<queries>` package visibility instead of collapsing third-party apps into `"Other"` (#107, #108).
 
 ## [0.8.3] - 2026-12-27
 
@@ -145,7 +147,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **Payload Deduplication**: Skips redundant uploads when daily summaries have not changed and surfaces clear `"Up to date - no new changes"` feedback.
 - **R8 Release Hardening & Signing**: Minified release builds, cryptographic signature verification in CI, and automated GitHub Release APK/AAB publishing (`trmnl-companion-v<version>`).
 
-[Unreleased]: https://github.com/hossain-khan/trmnl-android-companion/compare/0.8.3...HEAD
+[Unreleased]: https://github.com/hossain-khan/trmnl-android-companion/compare/0.8.4...HEAD
+[0.8.4]: https://github.com/hossain-khan/trmnl-android-companion/compare/0.8.3...0.8.4
 [0.8.3]: https://github.com/hossain-khan/trmnl-android-companion/compare/0.8.2...0.8.3
 [0.8.2]: https://github.com/hossain-khan/trmnl-android-companion/compare/0.8.1...0.8.2
 [0.8.1]: https://github.com/hossain-khan/trmnl-android-companion/compare/0.8.0...0.8.1
