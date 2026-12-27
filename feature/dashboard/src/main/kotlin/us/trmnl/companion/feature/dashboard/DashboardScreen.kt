@@ -742,7 +742,6 @@ fun DashboardContent(
                         if (state.primaryAction == DashboardScreen.PrimaryAction.CHOOSE_DATA_SOURCES) {
                             sourceSpotlightTrigger++
                             showSourceSpotlightHint = true
-                            haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
                             scope.launch {
                                 val headerIndex = if (state.unpairedReason == null) 1 else 2
                                 listState.animateScrollToItem(headerIndex)
@@ -1087,6 +1086,7 @@ private fun SourceCard(
     onToggleEnabled: (Boolean) -> Unit,
 ) {
     val extendedColors = TrmnlTheme.extendedColors
+    val haptic = LocalHapticFeedback.current
     val spotlightColor = MaterialTheme.colorScheme.primary
     val cardShape = MaterialTheme.shapes.medium
     val spotlightAlpha = remember { Animatable(0f) }
@@ -1100,6 +1100,7 @@ private fun SourceCard(
     LaunchedEffect(spotlightTrigger) {
         if (spotlightTrigger <= 0) return@LaunchedEffect
         delay(spotlightDelayMs)
+        haptic.performHapticFeedback(HapticFeedbackType.SegmentTick)
         val scaleJob =
             launch {
                 spotlightScale.animateTo(1.018f, tween(durationMillis = 140, easing = FastOutSlowInEasing))
