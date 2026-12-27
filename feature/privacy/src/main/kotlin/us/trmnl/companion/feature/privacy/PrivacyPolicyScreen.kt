@@ -67,6 +67,8 @@ import kotlinx.serialization.Serializable
 import us.trmnl.companion.core.ui.components.TrmnlBackIconButton
 import us.trmnl.companion.core.ui.components.TrmnlPaperCard
 import us.trmnl.companion.core.ui.components.TrmnlSectionIconPlate
+import us.trmnl.companion.core.ui.preview.TrmnlScreenPreviews
+import us.trmnl.companion.core.ui.theme.TRMNLCompanionAppTheme
 import us.trmnl.companion.core.ui.theme.TrmnlTheme
 import us.trmnl.companion.core.ui.R as UiR
 
@@ -427,4 +429,14 @@ private fun DisclosureText(text: String) {
         style = MaterialTheme.typography.bodyMedium,
         color = MaterialTheme.colorScheme.onSurfaceVariant,
     )
+}
+
+@TrmnlScreenPreviews
+@Composable
+private fun PrivacyPolicyPreview() {
+    TRMNLCompanionAppTheme {
+        PrivacyPolicyContent(
+            state = PrivacyPolicyScreen.State(eventSink = {}),
+        )
+    }
 }

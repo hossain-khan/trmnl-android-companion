@@ -79,7 +79,9 @@ import us.trmnl.companion.core.ui.components.TrmnlPaperCard
 import us.trmnl.companion.core.ui.components.TrmnlSectionIconPlate
 import us.trmnl.companion.core.ui.components.TrmnlStatusBanner
 import us.trmnl.companion.core.ui.components.TrmnlStatusPill
+import us.trmnl.companion.core.ui.preview.TrmnlScreenPreviews
 import us.trmnl.companion.core.ui.theme.StatusColorTriplet
+import us.trmnl.companion.core.ui.theme.TRMNLCompanionAppTheme
 import us.trmnl.companion.core.ui.theme.TrmnlTheme
 import java.time.Instant
 import us.trmnl.companion.core.ui.R as UiR
@@ -632,5 +634,64 @@ fun HealthConnectSettingsContent(
                 }
             }
         }
+    }
+}
+
+@TrmnlScreenPreviews
+@Composable
+private fun HealthConnectSettingsPreview() {
+    TRMNLCompanionAppTheme {
+        HealthConnectSettingsContent(
+            state =
+                HealthConnectSettingsScreen.State(
+                    availability = HealthAvailability.Available,
+                    permissionsResolved = true,
+                    permissionFeedbackTitle = null,
+                    syncEnabled = true,
+                    hasAnyForegroundPermission = true,
+                    supportsBackgroundRead = true,
+                    hasBackgroundPermission = false,
+                    metrics =
+                        listOf(
+                            HealthConnectSettingsScreen.MetricPermissionRow(
+                                label = "Steps & 7-Day Trend",
+                                iconRes = UiR.drawable.ic_steps,
+                                granted = true,
+                                newlyGranted = false,
+                            ),
+                            HealthConnectSettingsScreen.MetricPermissionRow(
+                                label = "Sleep & Real Stages",
+                                iconRes = UiR.drawable.ic_moon,
+                                granted = true,
+                                newlyGranted = false,
+                            ),
+                            HealthConnectSettingsScreen.MetricPermissionRow(
+                                label = "Heart Rate (Resting & Peak)",
+                                iconRes = UiR.drawable.ic_heart_outline,
+                                granted = true,
+                                newlyGranted = false,
+                            ),
+                            HealthConnectSettingsScreen.MetricPermissionRow(
+                                label = "Active Calories",
+                                iconRes = UiR.drawable.ic_flame,
+                                granted = true,
+                                newlyGranted = false,
+                            ),
+                        ),
+                    snapshotPreview =
+                        HealthConnectSettingsScreen.SnapshotPreview(
+                            byteSize = 210,
+                            maxBytes = 4096,
+                            payloadText = """{"schemaVersion":1,"date":"2026-12-26","steps":{"today":8420}}""",
+                            ledgerEntries =
+                                listOf(
+                                    PayloadLedgerEntry(label = "Steps", value = "8,420"),
+                                    PayloadLedgerEntry(label = "Active calories", value = "412 kcal"),
+                                ),
+                        ),
+                    snapshotError = null,
+                    eventSink = {},
+                ),
+        )
     }
 }

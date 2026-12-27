@@ -73,6 +73,8 @@ import us.trmnl.companion.core.ui.components.TrmnlPaperCard
 import us.trmnl.companion.core.ui.components.TrmnlSectionIconPlate
 import us.trmnl.companion.core.ui.components.TrmnlStatusBanner
 import us.trmnl.companion.core.ui.components.TrmnlStatusPill
+import us.trmnl.companion.core.ui.preview.TrmnlScreenPreviews
+import us.trmnl.companion.core.ui.theme.TRMNLCompanionAppTheme
 import us.trmnl.companion.core.ui.theme.TrmnlTheme
 import java.time.Instant
 import us.trmnl.companion.core.ui.R as UiR
@@ -502,5 +504,35 @@ fun ScreenTimeSettingsContent(
                 }
             }
         }
+    }
+}
+
+@TrmnlScreenPreviews
+@Composable
+private fun ScreenTimeSettingsPreview() {
+    TRMNLCompanionAppTheme {
+        ScreenTimeSettingsContent(
+            state =
+                ScreenTimeSettingsScreen.State(
+                    hasUsageAccess = true,
+                    showAccessConfirmation = false,
+                    syncEnabled = true,
+                    settingsLaunchFailed = false,
+                    snapshotPreview =
+                        ScreenTimeSettingsScreen.SnapshotPreview(
+                            byteSize = 455,
+                            maxBytes = 2048,
+                            payloadText = """{"schemaVersion":1,"date":"2026-12-26","totalMinutes":142,"unlocks":34}""",
+                            ledgerEntries =
+                                listOf(
+                                    PayloadLedgerEntry(label = "Daily total", value = "2h 22m"),
+                                    PayloadLedgerEntry(label = "Unlocks", value = "34"),
+                                    PayloadLedgerEntry(label = "Categories", value = "Productivity, Social, Video"),
+                                ),
+                        ),
+                    snapshotError = null,
+                    eventSink = {},
+                ),
+        )
     }
 }

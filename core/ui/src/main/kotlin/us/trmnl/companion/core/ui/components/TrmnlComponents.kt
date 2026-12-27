@@ -88,7 +88,9 @@ import kotlinx.coroutines.delay
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonElement
 import us.trmnl.companion.core.ui.R
+import us.trmnl.companion.core.ui.preview.TrmnlComponentPreviews
 import us.trmnl.companion.core.ui.theme.StatusColorTriplet
+import us.trmnl.companion.core.ui.theme.TRMNLCompanionAppTheme
 import us.trmnl.companion.core.ui.theme.TrmnlTheme
 
 /**
@@ -900,6 +902,127 @@ fun TrmnlCollapsiblePayloadCard(
                         modifier = Modifier.fillMaxWidth(),
                     )
                 }
+            }
+        }
+    }
+}
+
+@TrmnlComponentPreviews
+@Composable
+private fun TrmnlCoreComponentsPreview() {
+    TRMNLCompanionAppTheme {
+        val extendedColors = TrmnlTheme.extendedColors
+        Column(
+            modifier =
+                Modifier
+                    .background(MaterialTheme.colorScheme.background)
+                    .padding(16.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp),
+        ) {
+            TrmnlPaperCard {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Row(
+                        horizontalArrangement = Arrangement.spacedBy(12.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        TrmnlSectionIconPlate(
+                            containerColor = extendedColors.sectionRose,
+                            iconRes = R.drawable.ic_heart_outline,
+                        )
+                        Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                            Text(
+                                text = "Health Connect",
+                                style = MaterialTheme.typography.titleMedium,
+                            )
+                            TrmnlStatusPill(
+                                text = "Ready",
+                                colors = extendedColors.success,
+                            )
+                        }
+                    }
+                    TrmnlChevronRight()
+                }
+            }
+
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                TrmnlStatusPill(text = "Ready", colors = extendedColors.success)
+                TrmnlStatusPill(text = "Syncing", colors = extendedColors.info)
+                TrmnlStatusPill(text = "Foreground only", colors = extendedColors.warning)
+                TrmnlStatusPill(text = "Error", colors = extendedColors.errorStatus)
+            }
+
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceEvenly,
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                TrmnlDisplayIllustration(isConnected = false)
+                TrmnlDisplayIllustration(isConnected = true)
+            }
+        }
+    }
+}
+
+@TrmnlComponentPreviews
+@Composable
+private fun TrmnlStatusBannersPreview() {
+    TRMNLCompanionAppTheme {
+        val extendedColors = TrmnlTheme.extendedColors
+        Column(
+            modifier =
+                Modifier
+                    .background(MaterialTheme.colorScheme.background)
+                    .padding(16.dp),
+            verticalArrangement = Arrangement.spacedBy(10.dp),
+        ) {
+            TrmnlStatusBanner(
+                title = "Synced with TRMNL plugin",
+                message = "Latest daily summary delivered over HTTPS.",
+                colors = extendedColors.success,
+            )
+            TrmnlStatusBanner(
+                title = "Foreground Sync Only",
+                message = "Allow Background Read for automatic scheduled refreshes.",
+                colors = extendedColors.warning,
+            )
+            TrmnlStatusBanner(
+                title = "Device Unpaired",
+                message = "Reconnect your TRMNL display to resume syncing.",
+                colors = extendedColors.errorStatus,
+            )
+        }
+    }
+}
+
+@TrmnlComponentPreviews
+@Composable
+private fun TrmnlCollapsiblePayloadCardPreview() {
+    TRMNLCompanionAppTheme {
+        Box(
+            modifier =
+                Modifier
+                    .background(MaterialTheme.colorScheme.background)
+                    .padding(16.dp),
+        ) {
+            TrmnlPaperCard {
+                TrmnlCollapsiblePayloadCard(
+                    byteSize = 210,
+                    maxBytes = 4096,
+                    payloadText = """{"schemaVersion":1,"date":"2026-12-26","steps":{"today":8420}}""",
+                    ledgerEntries =
+                        listOf(
+                            PayloadLedgerEntry(label = "Steps", value = "8,420"),
+                            PayloadLedgerEntry(label = "Active calories", value = "412 kcal"),
+                            PayloadLedgerEntry(label = "Resting heart rate", value = "58 bpm"),
+                        ),
+                )
             }
         }
     }

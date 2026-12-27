@@ -89,7 +89,9 @@ import us.trmnl.companion.core.ui.components.TrmnlBackIconButton
 import us.trmnl.companion.core.ui.components.TrmnlPaperCard
 import us.trmnl.companion.core.ui.components.TrmnlSectionIconPlate
 import us.trmnl.companion.core.ui.components.TrmnlStatusPill
+import us.trmnl.companion.core.ui.preview.TrmnlScreenPreviews
 import us.trmnl.companion.core.ui.theme.StatusColorTriplet
+import us.trmnl.companion.core.ui.theme.TRMNLCompanionAppTheme
 import us.trmnl.companion.core.ui.theme.TrmnlTheme
 import java.time.Instant
 import java.time.LocalDate
@@ -696,3 +698,50 @@ internal fun formatSyncTime(
         .ofEpochMilli(epochMs)
         .atZone(zone)
         .format(if (is24Hour) syncTimeFormatter24h else syncTimeFormatter12h)
+
+@TrmnlScreenPreviews
+@Composable
+private fun SyncHistoryPreview() {
+    TRMNLCompanionAppTheme {
+        SyncHistoryContent(
+            state =
+                SyncHistoryScreen.State(
+                    items =
+                        listOf(
+                            SyncHistoryItem(
+                                key = 1L,
+                                timestampEpochMs = 1_735_230_000_000L,
+                                sourceId = SyncSourceId.SCREEN_TIME,
+                                outcome = SyncLogOutcome.SENT,
+                                byteSize = 455,
+                                isManual = true,
+                                explanation = null,
+                            ),
+                            SyncHistoryItem(
+                                key = 2L,
+                                timestampEpochMs = 1_735_229_400_000L,
+                                sourceId = SyncSourceId.HEALTH_CONNECT,
+                                outcome = SyncLogOutcome.UNCHANGED,
+                                byteSize = 210,
+                                isManual = false,
+                                explanation = null,
+                            ),
+                            SyncHistoryItem(
+                                key = 3L,
+                                timestampEpochMs = 1_735_140_000_000L,
+                                sourceId = SyncSourceId.HEALTH_CONNECT,
+                                outcome = SyncLogOutcome.SENT,
+                                byteSize = 318,
+                                isManual = false,
+                                explanation = null,
+                            ),
+                        ),
+                    totalCount = 18,
+                    isLoading = false,
+                    selectedSource = null,
+                    selectedOutcome = null,
+                    eventSink = {},
+                ),
+        )
+    }
+}

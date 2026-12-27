@@ -60,6 +60,7 @@ import dev.zacsweers.metro.AssistedInject
 import kotlinx.coroutines.launch
 import kotlinx.serialization.Serializable
 import us.trmnl.companion.core.sync.SyncPreferencesRepository
+import us.trmnl.companion.core.ui.preview.TrmnlScreenPreviews
 import us.trmnl.companion.core.ui.theme.TRMNLCompanionAppTheme
 import us.trmnl.companion.feature.pairing.PairingScreen
 import kotlin.math.abs
@@ -569,22 +570,7 @@ private fun OnboardingPageIndicator(
     }
 }
 
-@Preview(name = "Phone Portrait Light", device = Devices.PHONE, showBackground = true)
-@Preview(
-    name = "Phone Portrait Dark",
-    device = Devices.PHONE,
-    showBackground = true,
-    uiMode = Configuration.UI_MODE_NIGHT_YES,
-)
-@Preview(
-    name = "Phone Landscape Dark",
-    widthDp = 840,
-    heightDp = 390,
-    showBackground = true,
-    uiMode = Configuration.UI_MODE_NIGHT_YES,
-)
-@Preview(name = "Foldable Light", device = Devices.FOLDABLE, showBackground = true)
-@Preview(name = "Tablet Light", device = Devices.TABLET, showBackground = true)
+@TrmnlScreenPreviews
 @Composable
 private fun OnboardingPreview() {
     TRMNLCompanionAppTheme {

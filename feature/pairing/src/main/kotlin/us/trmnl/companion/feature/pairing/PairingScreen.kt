@@ -103,6 +103,8 @@ import us.trmnl.companion.core.ui.components.TrmnlPaperCard
 import us.trmnl.companion.core.ui.components.TrmnlSectionIconPlate
 import us.trmnl.companion.core.ui.components.TrmnlStatusBanner
 import us.trmnl.companion.core.ui.components.TrmnlStatusPill
+import us.trmnl.companion.core.ui.preview.TrmnlScreenPreviews
+import us.trmnl.companion.core.ui.theme.TRMNLCompanionAppTheme
 import us.trmnl.companion.core.ui.theme.TrmnlMonoTextStyle
 import us.trmnl.companion.core.ui.theme.TrmnlTheme
 import us.trmnl.companion.core.ui.R as UiR
@@ -925,5 +927,53 @@ private fun PairingForm(
                 Text("Connect Device")
             }
         }
+    }
+}
+
+@TrmnlScreenPreviews
+@Composable
+private fun PairingUnpairedPreview() {
+    TRMNLCompanionAppTheme {
+        PairingContent(
+            state =
+                PairingScreen.State(
+                    isCheckingPairing = false,
+                    pairedDeviceId = null,
+                    pairedBaseUrl = null,
+                    syncIntervalMinutes = 60L,
+                    pairingCode = "ABCD1234",
+                    serverUrl = "https://companion.trmnl.us/",
+                    showAdvancedUrl = false,
+                    allowHttp = false,
+                    pendingCustomServerUrl = null,
+                    isSubmitting = false,
+                    errorMessage = null,
+                    eventSink = {},
+                ),
+        )
+    }
+}
+
+@TrmnlScreenPreviews
+@Composable
+private fun PairingManagePairedPreview() {
+    TRMNLCompanionAppTheme {
+        PairingContent(
+            state =
+                PairingScreen.State(
+                    isCheckingPairing = false,
+                    pairedDeviceId = "c43e9fdb-a8c3-4024-acf6-550dac46e9b6",
+                    pairedBaseUrl = "https://companion.trmnl.us/",
+                    syncIntervalMinutes = 180L,
+                    pairingCode = "",
+                    serverUrl = "https://companion.trmnl.us/",
+                    showAdvancedUrl = false,
+                    allowHttp = false,
+                    pendingCustomServerUrl = null,
+                    isSubmitting = false,
+                    errorMessage = null,
+                    eventSink = {},
+                ),
+        )
     }
 }
