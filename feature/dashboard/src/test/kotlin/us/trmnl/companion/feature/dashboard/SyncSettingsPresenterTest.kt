@@ -8,16 +8,14 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.test.runTest
 import org.junit.Test
-import us.trmnl.companion.core.model.ManualSyncResult
 import us.trmnl.companion.core.model.PairingCredentials
-import us.trmnl.companion.core.model.SourceSyncMetadata
 import us.trmnl.companion.core.model.SyncLogEntry
 import us.trmnl.companion.core.model.SyncLogOutcome
 import us.trmnl.companion.core.model.SyncSourceId
 import us.trmnl.companion.core.security.CredentialStore
 import us.trmnl.companion.core.sync.BatteryRestrictionChecker
+import us.trmnl.companion.core.sync.FakeSyncPreferencesRepository
 import us.trmnl.companion.core.sync.StaleSyncNotifier
-import us.trmnl.companion.core.sync.SyncPreferencesRepository
 import us.trmnl.companion.core.sync.SyncScheduler
 import java.time.Instant
 
@@ -115,7 +113,7 @@ class SyncSettingsPresenterTest {
                     byteSize = 320,
                     isManual = true,
                 )
-            val prefs = FakeSyncPreferencesRepository(initialHistory = listOf(initialEntry), clearGate = clearGate)
+            val prefs = FakeSyncPreferencesRepository(initialHistory = listOf(initialEntry), beforeClearHistory = { clearGate.await() })
 
             val presenter =
                 SyncSettingsPresenter(
@@ -172,76 +170,6 @@ class SyncSettingsPresenterTest {
             }
             return false
         }
-    }
-
-    private class FakeSyncPreferencesRepository(
-        initialHistory: List<SyncLogEntry> = emptyList(),
-        private val clearGate: CompletableDeferred<Unit>? = null,
-    ) : SyncPreferencesRepository {
-        private val interval = MutableStateFlow(SyncScheduler.DEFAULT_INTERVAL_MINUTES)
-        private val history = MutableStateFlow(initialHistory)
-        private val alerts = MutableStateFlow(false)
-
-        override val unpairedReason: Flow<String?> = MutableStateFlow(null)
-        override val syncIntervalMinutes: Flow<Long> = interval
-        override val syncHistory: Flow<List<SyncLogEntry>> = history
-        override val staleSyncAlertsEnabled: Flow<Boolean> = alerts
-        override val lastManualSyncResult: Flow<ManualSyncResult?> = MutableStateFlow(null)
-        override val hasCompletedOnboarding: Flow<Boolean> = MutableStateFlow(true)
-        override val rateLimitedUntilEpochMs: Flow<Long?> = MutableStateFlow(null)
-
-        override fun observeAllMetadata(): Flow<Map<SyncSourceId, SourceSyncMetadata>> = MutableStateFlow(emptyMap())
-
-        override fun observeConsecutiveFailures(): Flow<Map<SyncSourceId, Int>> = MutableStateFlow(emptyMap())
-
-        override suspend fun setSourceEnabled(
-            sourceId: SyncSourceId,
-            enabled: Boolean,
-        ) = Unit
-
-        override suspend fun recordSyncSuccess(
-            sourceId: SyncSourceId,
-            epochMs: Long,
-            contentHash: String,
-        ) = Unit
-
-        override suspend fun recordSyncError(
-            sourceId: SyncSourceId,
-            error: String,
-        ) = Unit
-
-        override suspend fun setUnpairedReason(reason: String?) = Unit
-
-        override suspend fun setSyncIntervalMinutes(minutes: Long) {
-            interval.value = minutes
-        }
-
-        override suspend fun appendSyncLog(entry: SyncLogEntry) {
-            history.value = listOf(entry) + history.value
-        }
-
-        override suspend fun clearSyncHistory() {
-            clearGate?.await()
-            history.value = emptyList()
-        }
-
-        override suspend fun resetPairingState() {
-            history.value = emptyList()
-        }
-
-        override suspend fun setStaleSyncAlertsEnabled(enabled: Boolean) {
-            alerts.value = enabled
-        }
-
-        override suspend fun setLastManualSyncResult(result: ManualSyncResult?) = Unit
-
-        override suspend fun acknowledgeManualSyncAnimation(eventId: Long) = Unit
-
-        override suspend fun clearLastManualSyncResultIfMatching(eventId: Long) = Unit
-
-        override suspend fun setOnboardingCompleted(completed: Boolean) = Unit
-
-        override suspend fun setRateLimitedUntilEpochMs(epochMs: Long?) = Unit
     }
 
     private class FakeSyncScheduler : SyncScheduler {

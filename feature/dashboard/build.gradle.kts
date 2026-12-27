@@ -22,6 +22,7 @@ dependencies {
     implementation(libs.circuit.foundation)
     implementation(libs.circuit.serialization)
 
+    testImplementation(testFixtures(projects.core.sync))
     testImplementation(libs.junit)
     testImplementation(libs.truth)
     testImplementation(libs.circuit.test)

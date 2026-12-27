@@ -10,17 +10,14 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.test.runTest
 import org.junit.Test
 import us.trmnl.companion.core.model.CompanionDefaults
-import us.trmnl.companion.core.model.ManualSyncResult
 import us.trmnl.companion.core.model.PairingCredentials
 import us.trmnl.companion.core.model.PairingNetworkPolicy
-import us.trmnl.companion.core.model.SourceSyncMetadata
-import us.trmnl.companion.core.model.SyncLogEntry
 import us.trmnl.companion.core.model.SyncSourceId
 import us.trmnl.companion.core.network.CompanionApiClient
 import us.trmnl.companion.core.network.PairApiResult
 import us.trmnl.companion.core.network.SyncApiResult
 import us.trmnl.companion.core.security.CredentialStore
-import us.trmnl.companion.core.sync.SyncPreferencesRepository
+import us.trmnl.companion.core.sync.FakeSyncPreferencesRepository
 import us.trmnl.companion.core.sync.SyncScheduler
 
 class PairingPresenterTest {
@@ -382,77 +379,6 @@ class PairingPresenterTest {
             }
             return false
         }
-    }
-
-    private class FakeSyncPreferencesRepository : SyncPreferencesRepository {
-        private val reason = MutableStateFlow<String?>(null)
-        private val interval = MutableStateFlow(SyncScheduler.DEFAULT_INTERVAL_MINUTES)
-        private val history = MutableStateFlow<List<SyncLogEntry>>(emptyList())
-        private val alerts = MutableStateFlow(false)
-        private val onboardingCompleted = MutableStateFlow(false)
-        override val unpairedReason: Flow<String?> = reason
-        override val syncIntervalMinutes: Flow<Long> = interval
-        override val syncHistory: Flow<List<SyncLogEntry>> = history
-        override val staleSyncAlertsEnabled: Flow<Boolean> = alerts
-        override val lastManualSyncResult: Flow<ManualSyncResult?> = MutableStateFlow(null)
-        override val hasCompletedOnboarding: Flow<Boolean> = onboardingCompleted
-        override val rateLimitedUntilEpochMs: Flow<Long?> = MutableStateFlow(null)
-
-        override fun observeAllMetadata(): Flow<Map<SyncSourceId, SourceSyncMetadata>> = MutableStateFlow(emptyMap())
-
-        override fun observeConsecutiveFailures(): Flow<Map<SyncSourceId, Int>> = MutableStateFlow(emptyMap())
-
-        override suspend fun setSourceEnabled(
-            sourceId: SyncSourceId,
-            enabled: Boolean,
-        ) = Unit
-
-        override suspend fun recordSyncSuccess(
-            sourceId: SyncSourceId,
-            epochMs: Long,
-            contentHash: String,
-        ) = Unit
-
-        override suspend fun recordSyncError(
-            sourceId: SyncSourceId,
-            error: String,
-        ) = Unit
-
-        override suspend fun setUnpairedReason(reason: String?) {
-            this.reason.value = reason
-        }
-
-        override suspend fun setSyncIntervalMinutes(minutes: Long) {
-            interval.value = minutes
-        }
-
-        override suspend fun appendSyncLog(entry: SyncLogEntry) {
-            history.value = listOf(entry) + history.value
-        }
-
-        override suspend fun clearSyncHistory() {
-            history.value = emptyList()
-        }
-
-        override suspend fun resetPairingState() {
-            history.value = emptyList()
-        }
-
-        override suspend fun setStaleSyncAlertsEnabled(enabled: Boolean) {
-            alerts.value = enabled
-        }
-
-        override suspend fun setLastManualSyncResult(result: ManualSyncResult?) = Unit
-
-        override suspend fun acknowledgeManualSyncAnimation(eventId: Long) = Unit
-
-        override suspend fun clearLastManualSyncResultIfMatching(eventId: Long) = Unit
-
-        override suspend fun setOnboardingCompleted(completed: Boolean) {
-            onboardingCompleted.value = completed
-        }
-
-        override suspend fun setRateLimitedUntilEpochMs(epochMs: Long?) = Unit
     }
 
     private class FakeCompanionApiClient(

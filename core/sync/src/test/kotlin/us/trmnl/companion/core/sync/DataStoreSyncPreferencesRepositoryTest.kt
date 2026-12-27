@@ -164,6 +164,55 @@ class DataStoreSyncPreferencesRepositoryTest {
         }
 
     @Test
+    fun `shared fake matches DataStore for clearing history and acknowledging results`() =
+        runTest {
+            val file = tempFolder.newFile("sync_fixture_contract.preferences_pb")
+            val dataStore = PreferenceDataStoreFactory.create(scope = backgroundScope, produceFile = { file })
+            val persisted = DataStoreSyncPreferencesRepository(dataStore)
+            val fake = FakeSyncPreferencesRepository()
+            val source = SyncSourceId.HEALTH_CONNECT
+            val result = ManualSyncResult(1L, "dev-1", ManualSyncResultKind.SENT, "Synced")
+            val entry = SyncLogEntry(timestampEpochMs = 123L, sourceId = source, outcome = SyncLogOutcome.FAILED)
+
+            for (repo in listOf(persisted, fake)) {
+                repo.setSourceEnabled(source, true)
+                repo.recordSyncSuccess(source, epochMs = 123L, contentHash = "abc123")
+                repo.recordSyncError(source, "Rate limited")
+                repo.setRateLimitedUntilEpochMs(456L)
+                repo.appendSyncLog(entry)
+                repo.setLastManualSyncResult(result)
+                repo.clearSyncHistory()
+            }
+            assertThat(fake.syncHistory.first()).isEqualTo(persisted.syncHistory.first())
+            assertThat(fake.lastManualSyncResult.first()).isEqualTo(persisted.lastManualSyncResult.first())
+            assertThat(fake.observeAllMetadata().first()).isEqualTo(persisted.observeAllMetadata().first())
+            assertThat(fake.observeConsecutiveFailures().first()).isEqualTo(persisted.observeConsecutiveFailures().first())
+            assertThat(fake.rateLimitedUntilEpochMs.first()).isEqualTo(persisted.rateLimitedUntilEpochMs.first())
+
+            for (repo in listOf(persisted, fake)) {
+                repo.setLastManualSyncResult(result)
+                repo.acknowledgeManualSyncAnimation(eventId = 1L)
+                repo.clearLastManualSyncResultIfMatching(eventId = 1L)
+            }
+            assertThat(fake.lastManualSyncResult.first()).isEqualTo(persisted.lastManualSyncResult.first())
+
+            for (repo in listOf(persisted, fake)) {
+                repo.acknowledgeManualSyncAnimation(eventId = 2L)
+            }
+            assertThat(fake.lastManualSyncResult.first()).isEqualTo(persisted.lastManualSyncResult.first())
+
+            for (repo in listOf(persisted, fake)) {
+                repo.resetPairingState()
+                repo.appendSyncLog(entry)
+                repo.setLastManualSyncResult(result)
+            }
+            assertThat(fake.syncHistory.first()).isEqualTo(persisted.syncHistory.first())
+            assertThat(fake.lastManualSyncResult.first()).isEqualTo(persisted.lastManualSyncResult.first())
+            assertThat(fake.observeAllMetadata().first()).isEqualTo(persisted.observeAllMetadata().first())
+            assertThat(fake.rateLimitedUntilEpochMs.first()).isEqualTo(persisted.rateLimitedUntilEpochMs.first())
+        }
+
+    @Test
     fun `history assigns unique IDs and caps the log without reusing IDs after clear`() =
         runTest {
             val file = tempFolder.newFile("sync_history.preferences_pb")
