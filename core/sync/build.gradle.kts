@@ -20,6 +20,7 @@ dependencies {
 
     testFixturesApi(libs.kotlinx.coroutines.core)
 
+    testImplementation(testFixtures(projects.core.security))
     testImplementation(libs.androidx.work.testing)
     testImplementation(libs.robolectric)
     testImplementation(libs.junit)

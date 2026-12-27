@@ -17,7 +17,7 @@ import us.trmnl.companion.core.model.PairingState
 import us.trmnl.companion.core.model.SourceStatus
 import us.trmnl.companion.core.model.SourceSyncMetadata
 import us.trmnl.companion.core.model.SyncSourceId
-import us.trmnl.companion.core.security.CredentialStore
+import us.trmnl.companion.core.security.FakeCredentialStore
 import us.trmnl.companion.core.sync.BatteryRestrictionChecker
 import us.trmnl.companion.core.sync.FakeSyncPreferencesRepository
 import us.trmnl.companion.core.sync.StaleSyncNotifier
@@ -538,27 +538,6 @@ class DashboardPresenterTest {
                 cancelAndIgnoreRemainingEvents()
             }
         }
-
-    private class FakeCredentialStore : CredentialStore {
-        private val flow = MutableStateFlow<PairingCredentials?>(null)
-        override val credentials: Flow<PairingCredentials?> = flow
-
-        override suspend fun save(credentials: PairingCredentials) {
-            flow.value = credentials
-        }
-
-        override suspend fun clear() {
-            flow.value = null
-        }
-
-        override suspend fun clearIfMatching(expected: PairingCredentials): Boolean {
-            if (flow.value == expected) {
-                flow.value = null
-                return true
-            }
-            return false
-        }
-    }
 
     private class FakeSyncScheduler : SyncScheduler {
         var immediateSyncCount = 0

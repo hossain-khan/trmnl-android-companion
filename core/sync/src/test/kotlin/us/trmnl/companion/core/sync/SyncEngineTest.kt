@@ -11,6 +11,7 @@ import us.trmnl.companion.core.model.PairingCredentials
 import us.trmnl.companion.core.model.SourceStatus
 import us.trmnl.companion.core.model.SyncSourceId
 import us.trmnl.companion.core.network.SyncApiResult
+import us.trmnl.companion.core.security.FakeCredentialStore
 import java.time.Instant
 
 class SyncEngineTest {

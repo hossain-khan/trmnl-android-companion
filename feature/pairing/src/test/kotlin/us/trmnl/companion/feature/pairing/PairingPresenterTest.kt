@@ -16,7 +16,7 @@ import us.trmnl.companion.core.model.SyncSourceId
 import us.trmnl.companion.core.network.CompanionApiClient
 import us.trmnl.companion.core.network.PairApiResult
 import us.trmnl.companion.core.network.SyncApiResult
-import us.trmnl.companion.core.security.CredentialStore
+import us.trmnl.companion.core.security.FakeCredentialStore
 import us.trmnl.companion.core.sync.FakeSyncPreferencesRepository
 import us.trmnl.companion.core.sync.SyncScheduler
 
@@ -359,27 +359,6 @@ class PairingPresenterTest {
         }
 
     private data object FakeSyncSettingsScreen : Screen
-
-    private class FakeCredentialStore : CredentialStore {
-        private val state = MutableStateFlow<PairingCredentials?>(null)
-        override val credentials: Flow<PairingCredentials?> = state
-
-        override suspend fun save(credentials: PairingCredentials) {
-            state.value = credentials
-        }
-
-        override suspend fun clear() {
-            state.value = null
-        }
-
-        override suspend fun clearIfMatching(expected: PairingCredentials): Boolean {
-            if (state.value == expected) {
-                state.value = null
-                return true
-            }
-            return false
-        }
-    }
 
     private class FakeCompanionApiClient(
         private val pairResult: PairApiResult,

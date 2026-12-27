@@ -20,6 +20,7 @@ dependencies {
     implementation(libs.circuit.serialization)
     implementation(libs.play.services.code.scanner)
 
+    testImplementation(testFixtures(projects.core.security))
     testImplementation(testFixtures(projects.core.sync))
     testImplementation(libs.junit)
     testImplementation(libs.truth)
