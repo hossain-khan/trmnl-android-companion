@@ -1,8 +1,6 @@
 package us.trmnl.companion.core.sync
 
 import com.slack.circuit.runtime.screen.Screen
-import kotlinx.coroutines.flow.Flow
-import kotlinx.coroutines.flow.MutableStateFlow
 import us.trmnl.companion.core.model.CollectResult
 import us.trmnl.companion.core.model.SourceStatus
 import us.trmnl.companion.core.model.SyncSourceId
@@ -32,35 +30,6 @@ internal class FakeCompanionApiClient(
     ): SyncApiResult {
         uploadedSourceIds += sourceId
         return onSync?.invoke(sourceId) ?: syncResult
-    }
-}
-
-internal class FakeSyncScheduler : SyncScheduler {
-    var cancelled = false
-    var delayedRetrySeconds: Long? = null
-    var delayedRetryIsManual: Boolean? = null
-
-    override fun observeManualSyncRunning(): Flow<Boolean> = MutableStateFlow(false)
-
-    override fun observeDelayedRetryActive(): Flow<Boolean> = MutableStateFlow(false)
-
-    override fun schedulePeriodicSync(
-        intervalMinutes: Long,
-        replace: Boolean,
-    ) = Unit
-
-    override fun triggerImmediateSync() = Unit
-
-    override fun scheduleDelayedRetry(
-        delaySeconds: Long,
-        isManual: Boolean,
-    ) {
-        delayedRetrySeconds = delaySeconds
-        delayedRetryIsManual = isManual
-    }
-
-    override fun cancelAll() {
-        cancelled = true
     }
 }
 

@@ -4,8 +4,6 @@ import com.google.common.truth.Truth.assertThat
 import com.slack.circuit.test.FakeNavigator
 import com.slack.circuit.test.test
 import kotlinx.coroutines.CompletableDeferred
-import kotlinx.coroutines.flow.Flow
-import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.test.runTest
 import org.junit.Test
 import us.trmnl.companion.core.model.PairingCredentials
@@ -15,6 +13,7 @@ import us.trmnl.companion.core.model.SyncSourceId
 import us.trmnl.companion.core.security.FakeCredentialStore
 import us.trmnl.companion.core.sync.BatteryRestrictionChecker
 import us.trmnl.companion.core.sync.FakeSyncPreferencesRepository
+import us.trmnl.companion.core.sync.FakeSyncScheduler
 import us.trmnl.companion.core.sync.StaleSyncNotifier
 import us.trmnl.companion.core.sync.SyncScheduler
 import java.time.Instant
@@ -52,8 +51,8 @@ class SyncSettingsPresenterTest {
 
                 val settled = expectMostRecentItem()
                 assertThat(settled.syncIntervalMinutes).isEqualTo(360L)
-                assertThat(scheduler.scheduledIntervals.last()).isEqualTo(360L)
-                val schedulesAfterSelection = scheduler.scheduledIntervals.size
+                assertThat(scheduler.periodicRequests.last()).isEqualTo(FakeSyncScheduler.PeriodicRequest(360L, replace = true))
+                val schedulesAfterSelection = scheduler.periodicRequests.size
 
                 // Recomposition from RefreshBackgroundStatus must never reschedule periodic work
                 batteryChecker.restricted = true
@@ -61,7 +60,7 @@ class SyncSettingsPresenterTest {
                 testScheduler.advanceUntilIdle()
                 val restricted = expectMostRecentItem()
                 assertThat(restricted.isBackgroundRestricted).isTrue()
-                assertThat(scheduler.scheduledIntervals).hasSize(schedulesAfterSelection)
+                assertThat(scheduler.periodicRequests).hasSize(schedulesAfterSelection)
 
                 cancelAndIgnoreRemainingEvents()
             }
@@ -150,30 +149,6 @@ class SyncSettingsPresenterTest {
                 cancelAndIgnoreRemainingEvents()
             }
         }
-
-    private class FakeSyncScheduler : SyncScheduler {
-        val scheduledIntervals = mutableListOf<Long>()
-
-        override fun observeManualSyncRunning(): Flow<Boolean> = MutableStateFlow(false)
-
-        override fun observeDelayedRetryActive(): Flow<Boolean> = MutableStateFlow(false)
-
-        override fun schedulePeriodicSync(
-            intervalMinutes: Long,
-            replace: Boolean,
-        ) {
-            scheduledIntervals += intervalMinutes
-        }
-
-        override fun triggerImmediateSync() = Unit
-
-        override fun scheduleDelayedRetry(
-            delaySeconds: Long,
-            isManual: Boolean,
-        ) = Unit
-
-        override fun cancelAll() = Unit
-    }
 
     private class FakeBatteryRestrictionChecker(
         var restricted: Boolean,
