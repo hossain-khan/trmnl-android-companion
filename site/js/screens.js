@@ -217,7 +217,7 @@ export const SCREENS = [
     hotspots: [
       { label: "Back to Dashboard", uv: [0.02, 0.01, 0.14, 0.07], target: "24" },
       { label: "Hide pairing form", uv: [0.08, 0.22, 0.84, 0.07], target: "13" },
-      { label: "Data Sync Settings", uv: [0.05, 0.44, 0.90, 0.10], target: "10" },
+      { label: "Data Sync Settings", uv: [0.05, 0.50, 0.90, 0.11], target: "10" },
     ],
   },
   {
