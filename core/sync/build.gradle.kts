@@ -5,6 +5,7 @@ plugins {
 
 android {
     namespace = "us.trmnl.companion.core.sync"
+    testFixtures.enable = true
 }
 
 dependencies {
@@ -16,6 +17,8 @@ dependencies {
     implementation(libs.androidx.work)
     implementation(libs.kotlinx.coroutines.core)
     implementation(libs.kotlinx.serialization.json)
+
+    testFixturesApi(libs.kotlinx.coroutines.core)
 
     testImplementation(libs.androidx.work.testing)
     testImplementation(libs.robolectric)

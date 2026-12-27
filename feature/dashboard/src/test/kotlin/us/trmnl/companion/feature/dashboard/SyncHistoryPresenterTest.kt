@@ -3,18 +3,13 @@ package us.trmnl.companion.feature.dashboard
 import com.google.common.truth.Truth.assertThat
 import com.slack.circuit.test.FakeNavigator
 import com.slack.circuit.test.test
-import kotlinx.coroutines.flow.Flow
-import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.test.runTest
 import org.junit.Test
-import us.trmnl.companion.core.model.ManualSyncResult
-import us.trmnl.companion.core.model.SourceSyncMetadata
 import us.trmnl.companion.core.model.SyncLogEntry
 import us.trmnl.companion.core.model.SyncLogOutcome
 import us.trmnl.companion.core.model.SyncLogReason
 import us.trmnl.companion.core.model.SyncSourceId
-import us.trmnl.companion.core.sync.SyncPreferencesRepository
-import us.trmnl.companion.core.sync.SyncScheduler
+import us.trmnl.companion.core.sync.FakeSyncPreferencesRepository
 
 class SyncHistoryPresenterTest {
     private val sampleEntries =
@@ -57,7 +52,7 @@ class SyncHistoryPresenterTest {
     @Test
     fun `filters by source and outcome resets filters clears history and pops back`() =
         runTest {
-            val prefs = FakeHistoryPreferencesRepository(sampleEntries)
+            val prefs = FakeSyncPreferencesRepository(initialHistory = sampleEntries)
             val navigator = FakeNavigator(SyncHistoryScreen)
             val presenter = SyncHistoryPresenter(navigator = navigator, syncPreferences = prefs)
 
@@ -113,66 +108,4 @@ class SyncHistoryPresenterTest {
                 navigator.awaitPop()
             }
         }
-
-    private class FakeHistoryPreferencesRepository(
-        initialHistory: List<SyncLogEntry>,
-    ) : SyncPreferencesRepository {
-        private val history = MutableStateFlow(initialHistory)
-
-        override val unpairedReason: Flow<String?> = MutableStateFlow(null)
-        override val syncIntervalMinutes: Flow<Long> = MutableStateFlow(SyncScheduler.DEFAULT_INTERVAL_MINUTES)
-        override val syncHistory: Flow<List<SyncLogEntry>> = history
-        override val staleSyncAlertsEnabled: Flow<Boolean> = MutableStateFlow(false)
-        override val lastManualSyncResult: Flow<ManualSyncResult?> = MutableStateFlow(null)
-        override val hasCompletedOnboarding: Flow<Boolean> = MutableStateFlow(false)
-        override val rateLimitedUntilEpochMs: Flow<Long?> = MutableStateFlow(null)
-
-        override fun observeAllMetadata(): Flow<Map<SyncSourceId, SourceSyncMetadata>> = MutableStateFlow(emptyMap())
-
-        override fun observeConsecutiveFailures(): Flow<Map<SyncSourceId, Int>> = MutableStateFlow(emptyMap())
-
-        override suspend fun setSourceEnabled(
-            sourceId: SyncSourceId,
-            enabled: Boolean,
-        ) = Unit
-
-        override suspend fun recordSyncSuccess(
-            sourceId: SyncSourceId,
-            epochMs: Long,
-            contentHash: String,
-        ) = Unit
-
-        override suspend fun recordSyncError(
-            sourceId: SyncSourceId,
-            error: String,
-        ) = Unit
-
-        override suspend fun setUnpairedReason(reason: String?) = Unit
-
-        override suspend fun setSyncIntervalMinutes(minutes: Long) = Unit
-
-        override suspend fun appendSyncLog(entry: SyncLogEntry) {
-            history.value = (listOf(entry) + history.value).take(SyncPreferencesRepository.MAX_SYNC_HISTORY_ENTRIES)
-        }
-
-        override suspend fun clearSyncHistory() {
-            history.value = emptyList()
-        }
-
-        override suspend fun resetPairingState() {
-            history.value = emptyList()
-        }
-
-        override suspend fun setStaleSyncAlertsEnabled(enabled: Boolean) = Unit
-
-        override suspend fun setLastManualSyncResult(result: ManualSyncResult?) = Unit
-
-        override suspend fun acknowledgeManualSyncAnimation(eventId: Long) = Unit
-
-        override suspend fun clearLastManualSyncResultIfMatching(eventId: Long) = Unit
-
-        override suspend fun setOnboardingCompleted(completed: Boolean) = Unit
-
-        override suspend fun setRateLimitedUntilEpochMs(epochMs: Long?) = Unit
-    }
 }

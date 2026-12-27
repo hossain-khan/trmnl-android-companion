@@ -16,12 +16,11 @@ import us.trmnl.companion.core.model.PairingCredentials
 import us.trmnl.companion.core.model.PairingState
 import us.trmnl.companion.core.model.SourceStatus
 import us.trmnl.companion.core.model.SourceSyncMetadata
-import us.trmnl.companion.core.model.SyncLogEntry
 import us.trmnl.companion.core.model.SyncSourceId
 import us.trmnl.companion.core.security.CredentialStore
 import us.trmnl.companion.core.sync.BatteryRestrictionChecker
+import us.trmnl.companion.core.sync.FakeSyncPreferencesRepository
 import us.trmnl.companion.core.sync.StaleSyncNotifier
-import us.trmnl.companion.core.sync.SyncPreferencesRepository
 import us.trmnl.companion.core.sync.SyncScheduler
 import us.trmnl.companion.core.sync.SyncSource
 import us.trmnl.companion.core.ui.components.DisplaySyncFeedback
@@ -559,105 +558,6 @@ class DashboardPresenterTest {
             }
             return false
         }
-    }
-
-    private class FakeSyncPreferencesRepository : SyncPreferencesRepository {
-        private val reason = MutableStateFlow<String?>(null)
-        private val interval = MutableStateFlow(SyncScheduler.DEFAULT_INTERVAL_MINUTES)
-        private val history = MutableStateFlow<List<SyncLogEntry>>(emptyList())
-        private val alerts = MutableStateFlow(false)
-        private val manualResult = MutableStateFlow<ManualSyncResult?>(null)
-        private val onboardingCompleted = MutableStateFlow(false)
-        private val meta = MutableStateFlow<Map<SyncSourceId, SourceSyncMetadata>>(emptyMap())
-
-        override val unpairedReason: Flow<String?> = reason
-        override val syncIntervalMinutes: Flow<Long> = interval
-        override val syncHistory: Flow<List<SyncLogEntry>> = history
-        override val staleSyncAlertsEnabled: Flow<Boolean> = alerts
-        override val lastManualSyncResult: Flow<ManualSyncResult?> = manualResult
-        override val hasCompletedOnboarding: Flow<Boolean> = onboardingCompleted
-        override val rateLimitedUntilEpochMs: Flow<Long?> = MutableStateFlow(null)
-
-        override fun observeAllMetadata(): Flow<Map<SyncSourceId, SourceSyncMetadata>> = meta
-
-        override fun observeConsecutiveFailures(): Flow<Map<SyncSourceId, Int>> = MutableStateFlow(emptyMap())
-
-        override suspend fun setSourceEnabled(
-            sourceId: SyncSourceId,
-            enabled: Boolean,
-        ) {
-            meta.value =
-                meta.value.toMutableMap().apply {
-                    put(sourceId, (get(sourceId) ?: SourceSyncMetadata(sourceId)).copy(enabled = enabled))
-                }
-        }
-
-        override suspend fun recordSyncSuccess(
-            sourceId: SyncSourceId,
-            epochMs: Long,
-            contentHash: String,
-        ) {
-            val previous = meta.value[sourceId] ?: SourceSyncMetadata(sourceId)
-            meta.value += sourceId to previous.copy(lastSyncEpochMs = epochMs, lastError = null)
-        }
-
-        override suspend fun recordSyncError(
-            sourceId: SyncSourceId,
-            error: String,
-        ) {
-            val previous = meta.value[sourceId] ?: SourceSyncMetadata(sourceId)
-            meta.value += sourceId to previous.copy(lastError = error)
-        }
-
-        override suspend fun setUnpairedReason(reason: String?) {
-            this.reason.value = reason
-        }
-
-        override suspend fun setSyncIntervalMinutes(minutes: Long) {
-            interval.value = minutes
-        }
-
-        override suspend fun appendSyncLog(entry: SyncLogEntry) {
-            history.value = listOf(entry) + history.value
-        }
-
-        override suspend fun clearSyncHistory() {
-            history.value = emptyList()
-            manualResult.value = null
-        }
-
-        override suspend fun resetPairingState() {
-            history.value = emptyList()
-            manualResult.value = null
-            meta.value = meta.value.mapValues { (id, data) -> SourceSyncMetadata(id, enabled = data.enabled) }
-        }
-
-        override suspend fun setStaleSyncAlertsEnabled(enabled: Boolean) {
-            alerts.value = enabled
-        }
-
-        override suspend fun setLastManualSyncResult(result: ManualSyncResult?) {
-            manualResult.value = result
-        }
-
-        override suspend fun acknowledgeManualSyncAnimation(eventId: Long) {
-            val result = manualResult.value
-            if (result != null && result.eventId == eventId) {
-                manualResult.value = result.copy(animationAcknowledged = true)
-            }
-        }
-
-        override suspend fun clearLastManualSyncResultIfMatching(eventId: Long) {
-            if (manualResult.value?.eventId == eventId) {
-                manualResult.value = null
-            }
-        }
-
-        override suspend fun setOnboardingCompleted(completed: Boolean) {
-            onboardingCompleted.value = completed
-        }
-
-        override suspend fun setRateLimitedUntilEpochMs(epochMs: Long?) = Unit
     }
 
     private class FakeSyncScheduler : SyncScheduler {
