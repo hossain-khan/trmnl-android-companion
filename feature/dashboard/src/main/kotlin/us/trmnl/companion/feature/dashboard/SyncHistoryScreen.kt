@@ -745,3 +745,21 @@ private fun SyncHistoryPreview() {
         )
     }
 }
+
+@TrmnlScreenPreviews
+@Composable
+private fun SyncHistoryEmptyPreview() {
+    TRMNLCompanionAppTheme {
+        SyncHistoryContent(
+            state =
+                SyncHistoryScreen.State(
+                    items = emptyList(),
+                    totalCount = 0,
+                    isLoading = false,
+                    selectedSource = null,
+                    selectedOutcome = null,
+                    eventSink = {},
+                ),
+        )
+    }
+}

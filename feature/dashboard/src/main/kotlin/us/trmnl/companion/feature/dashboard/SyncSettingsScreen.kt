@@ -102,6 +102,7 @@ import us.trmnl.companion.core.ui.components.TrmnlChevronRight
 import us.trmnl.companion.core.ui.components.TrmnlPaperCard
 import us.trmnl.companion.core.ui.components.TrmnlStatusBanner
 import us.trmnl.companion.core.ui.components.TrmnlStatusPill
+import us.trmnl.companion.core.ui.preview.TrmnlComponentPreviews
 import us.trmnl.companion.core.ui.preview.TrmnlScreenPreviews
 import us.trmnl.companion.core.ui.theme.TRMNLCompanionAppTheme
 import us.trmnl.companion.core.ui.theme.TrmnlTheme
@@ -774,5 +775,30 @@ private fun SyncSettingsPreview() {
                     eventSink = {},
                 ),
         )
+    }
+}
+
+@TrmnlComponentPreviews
+@Composable
+private fun CadenceClockDialsPreview() {
+    TRMNLCompanionAppTheme {
+        Row(
+            modifier = Modifier.padding(16.dp),
+            horizontalArrangement = Arrangement.spacedBy(16.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            listOf(30L, 60L, 180L, 360L, 720L).forEach { minutes ->
+                Column(
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.spacedBy(6.dp),
+                ) {
+                    CadenceClockIcon(syncIntervalMinutes = minutes)
+                    Text(
+                        text = formatIntervalChip(minutes),
+                        style = MaterialTheme.typography.labelSmall,
+                    )
+                }
+            }
+        }
     }
 }

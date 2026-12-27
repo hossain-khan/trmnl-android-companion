@@ -8,6 +8,7 @@ plugins {
     alias(libs.plugins.metro) apply false
     alias(libs.plugins.kotlinter) apply false
     alias(libs.plugins.kotlinx.kover) apply false
+    alias(libs.plugins.roborazzi) apply false
 }
 
 subprojects {

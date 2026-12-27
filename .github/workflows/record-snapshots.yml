@@ -1,0 +1,62 @@
+name: Record Roborazzi Snapshot Baselines
+
+on:
+  workflow_dispatch:
+    inputs:
+      base_branch:
+        description: "Base branch to record snapshots from and target with the PR"
+        required: true
+        default: "main"
+        type: string
+
+permissions:
+  contents: write
+  pull-requests: write
+
+jobs:
+  record-baselines:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout base branch
+        uses: actions/checkout@v7
+        with:
+          ref: ${{ inputs.base_branch }}
+
+      - name: Set up JDK 21
+        uses: actions/setup-java@v6
+        with:
+          java-version: "21"
+          distribution: "zulu"
+
+      - name: Setup Gradle
+        uses: gradle/actions/setup-gradle@v6
+
+      - name: Record Golden Snapshots on Linux
+        run: ./gradlew :app:recordRoborazziDebug --parallel
+
+      - name: Create Pull Request with Updated Baselines
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          BASE_BRANCH: ${{ inputs.base_branch }}
+        run: |
+          if [ -z "$(git status --porcelain app/src/test/snapshots)" ]; then
+            echo "All snapshot baselines are already up to date."
+            exit 0
+          fi
+
+          BRANCH="chore/roborazzi-baselines-$(date +%Y%m%d-%H%M%S)"
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git checkout -b "$BRANCH"
+          git add app/src/test/snapshots
+          git commit -m "chore(test): record Roborazzi Compose snapshot baselines"
+          git push -u origin "$BRANCH"
+
+          gh pr create \
+            --base "$BASE_BRANCH" \
+            --head "$BRANCH" \
+            --title "chore(test): update Roborazzi Compose snapshot baselines" \
+            --body "## Summary
+          Recorded fresh Roborazzi Compose preview snapshot baselines on \`ubuntu-latest\` (JDK 21) via \`./gradlew :app:recordRoborazziDebug\`.
+
+          Review the updated golden PNGs in the Files Changed tab before merging."

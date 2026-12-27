@@ -1,3 +1,4 @@
+import com.github.takahirom.roborazzi.ExperimentalRoborazziApi
 import dev.zacsweers.metro.gradle.ExperimentalMetroGradleApi
 
 plugins {
@@ -7,6 +8,7 @@ plugins {
     alias(libs.plugins.kotlinx.kover)
     alias(libs.plugins.metro)
     alias(libs.plugins.kotlinter)
+    alias(libs.plugins.roborazzi)
 }
 
 android {
@@ -96,6 +98,25 @@ android {
 
     testOptions {
         unitTests.isReturnDefaultValues = true
+        unitTests.isIncludeAndroidResources = true
+        unitTests.all { test ->
+            test.systemProperties["robolectric.pixelCopyRenderMode"] = "hardware"
+        }
+    }
+}
+
+roborazzi {
+    outputDir.set(file("src/test/snapshots"))
+    @OptIn(ExperimentalRoborazziApi::class)
+    generateComposePreviewRobolectricTests {
+        enable = true
+        packages = listOf("us.trmnl.companion")
+        includePrivatePreviews = true
+        robolectricConfig =
+            mapOf(
+                "sdk" to "[35]",
+                "qualifiers" to "RobolectricDeviceQualifiers.Pixel7",
+            )
     }
 }
 
@@ -193,6 +214,13 @@ dependencies {
     testImplementation(libs.truth)
     testImplementation(libs.circuit.test)
     testImplementation(libs.kotlinx.coroutines.test)
+    testImplementation(libs.robolectric)
+    testImplementation(libs.androidx.junit)
+    testImplementation(libs.androidx.ui.test.junit4)
+    testImplementation(libs.roborazzi)
+    testImplementation(libs.roborazzi.compose)
+    testImplementation(libs.roborazzi.compose.preview.scanner.support)
+    testImplementation(libs.composable.preview.scanner.android)
 }
 
 @OptIn(ExperimentalMetroGradleApi::class)

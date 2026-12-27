@@ -77,6 +77,12 @@ Dependency and Gradle versions live in `gradle/libs.versions.toml` and `gradle/w
 ./gradlew assembleRelease
 ```
 
+**Compose Snapshot Tests (Roborazzi):**
+```bash
+./gradlew :app:verifyRoborazziDebug
+./gradlew :app:recordRoborazziDebug   # or trigger 'Record Roborazzi Snapshot Baselines' workflow on GitHub Actions
+```
+
 ### Release Tagging, Changelog & Artifact Naming
 - **Tag format**: Always tag releases as bare SemVer without a `v` prefix (e.g., `0.1.0`, NOT `v0.1.0`).
 - **Release artifact prefix**: Keep `APP_ARTIFACT_PREFIX: trmnl-companion` in `.github/workflows/android-release.yml` (hyphenated, matching the repo/product name).

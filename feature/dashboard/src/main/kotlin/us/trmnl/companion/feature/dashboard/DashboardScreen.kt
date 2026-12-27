@@ -1360,7 +1360,7 @@ private fun DashboardSyncedPreview() {
                                 description = "Steps, sleep stages, heart rate, active energy, workouts & HRV.",
                                 status = SourceStatus.Ready,
                                 enabled = true,
-                                lastSyncLabel = "Last synced Dec 26, 14:31",
+                                lastSyncLabel = "Dec 26, 14:31",
                                 lastError = null,
                                 settingsScreen = DashboardScreen,
                             ),
@@ -1370,7 +1370,53 @@ private fun DashboardSyncedPreview() {
                                 description = "Daily total, unlock count, category breakdown & 7-day trend.",
                                 status = SourceStatus.Ready,
                                 enabled = true,
-                                lastSyncLabel = "Last synced Dec 26, 14:31",
+                                lastSyncLabel = "Dec 26, 14:31",
+                                lastError = null,
+                                settingsScreen = DashboardScreen,
+                            ),
+                        ),
+                    eventSink = {},
+                ),
+        )
+    }
+}
+
+@TrmnlScreenPreviews
+@Composable
+private fun DashboardUnpairedPreview() {
+    TRMNLCompanionAppTheme {
+        DashboardContent(
+            state =
+                DashboardScreen.State(
+                    pairingState = PairingState.Unpaired(),
+                    pairingConfirmation = null,
+                    unpairedReason = null,
+                    primaryAction = DashboardScreen.PrimaryAction.PAIR_DISPLAY,
+                    displaySyncFeedback = DisplaySyncFeedback.Idle,
+                    syncMessage = null,
+                    syncMessageEventId = null,
+                    syncIntervalMinutes = 60L,
+                    isBackgroundRestricted = false,
+                    isMetadataResolved = true,
+                    sources =
+                        listOf(
+                            DashboardScreen.SourceItem(
+                                id = SyncSourceId.HEALTH_CONNECT,
+                                displayName = "Health Connect",
+                                description = "Steps, sleep stages, heart rate, active energy, workouts & HRV.",
+                                status = SourceStatus.PermissionRequired,
+                                enabled = false,
+                                lastSyncLabel = null,
+                                lastError = null,
+                                settingsScreen = DashboardScreen,
+                            ),
+                            DashboardScreen.SourceItem(
+                                id = SyncSourceId.SCREEN_TIME,
+                                displayName = "Screen Time",
+                                description = "Daily total, unlock count, category breakdown & 7-day trend.",
+                                status = SourceStatus.PermissionRequired,
+                                enabled = false,
+                                lastSyncLabel = null,
                                 lastError = null,
                                 settingsScreen = DashboardScreen,
                             ),
