@@ -103,7 +103,10 @@ def load_screens_data() -> dict:
 
 
 def tokenize(text: str) -> set[str]:
-    return set(re.findall(r"[a-z0-9]+", text.lower()))
+    # Split camelCase OCR merges (e.g. 'AllowBackground' -> 'allow', 'background')
+    # without matching inflected prefixes like 'grant' inside 'granting'.
+    parts = re.findall(r"[A-Z]+(?=[A-Z][a-z]|\b)|[A-Z]?[a-z]+|\d+[a-z]*", text)
+    return {p.lower() for p in parts}
 
 
 def is_top_bar_icon(label: str, uv: list[float]) -> bool:
@@ -214,10 +217,11 @@ def validate_theme(
             inside_tokens = tokenize(inside_joined)
             want_tokens = expected_keywords(hs)
 
-            # Strict match: every expected keyword must appear inside the hotspot box
-            # (prevents false positives like 'preview' matching a nearby banner instead of 'Preview on this phone').
+            # Strict whole-word match (substring fallback only for 2-3 char tokens like '30m'/'1h'
+            # or explicit expectText overrides for clipped chips like 'Scre').
+            allow_substring = bool(hs.get("expectText"))
             matched = bool(want_tokens) and all(
-                (tok in inside_tokens) or (len(tok) >= 2 and tok in inside_low)
+                (tok in inside_tokens) or ((allow_substring or len(tok) <= 3) and tok in inside_low)
                 for tok in want_tokens
             )
 

@@ -294,7 +294,7 @@ export const SCREENS = [
     display: "screen_time",
     hotspots: [
       { label: "Back to Dashboard", uv: [0.02, 0.01, 0.14, 0.07], target: "12" },
-      { label: "Grant Usage Access", uv: [0.08, 0.46, 0.84, 0.07], target: "21" },
+      { label: "Open Usage Access Settings", uv: [0.08, 0.54, 0.84, 0.06], target: "21", expectText: "Open Usage Access Settings" },
     ],
   },
   {
