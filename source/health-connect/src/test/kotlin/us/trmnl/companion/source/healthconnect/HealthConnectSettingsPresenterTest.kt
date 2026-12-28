@@ -100,6 +100,53 @@ class HealthConnectSettingsPresenterTest {
             }
         }
 
+    @Test
+    fun `permission request grants auto-enable source, preview errors surface cleanly, and back pops`() =
+        runTest {
+            val reader =
+                GatedHealthDataReader(
+                    grantedPermissions = emptySet(),
+                    onReadSteps = { throw IllegalStateException("health read failed") },
+                )
+            val navigator = FakeNavigator(HealthConnectSettingsScreen)
+            val prefs = FakeSyncPreferencesRepository()
+            val presenter =
+                HealthConnectSettingsPresenter(
+                    navigator = navigator,
+                    reader = reader,
+                    collector = HealthConnectCollector(reader),
+                    syncPreferences = prefs,
+                )
+
+            presenter.test {
+                testScheduler.advanceUntilIdle()
+                val initial = expectMostRecentItem()
+                assertThat(initial.hasAnyForegroundPermission).isFalse()
+
+                initial.eventSink(HealthConnectSettingsScreen.Event.PermissionRequestStarted)
+                reader.grantedPermissions = setOf(HealthConnectPermissions.READ_STEPS)
+                initial.eventSink(HealthConnectSettingsScreen.Event.PermissionRequestFinished)
+                testScheduler.advanceUntilIdle()
+
+                val granted = expectMostRecentItem()
+                assertThat(granted.hasAnyForegroundPermission).isTrue()
+                assertThat(granted.permissionFeedbackTitle).isNotNull()
+                assertThat(granted.syncEnabled).isTrue()
+
+                granted.eventSink(HealthConnectSettingsScreen.Event.TestSnapshot)
+                testScheduler.advanceUntilIdle()
+                val errored = expectMostRecentItem()
+                assertThat(errored.isGeneratingPreview).isFalse()
+                assertThat(errored.snapshotPreview).isNull()
+                assertThat(errored.snapshotError).contains("health read failed")
+
+                errored.eventSink(HealthConnectSettingsScreen.Event.NavigateBack)
+                navigator.awaitPop()
+
+                cancelAndIgnoreRemainingEvents()
+            }
+        }
+
     private class GatedHealthDataReader(
         var grantedPermissions: Set<String>,
         private val onReadSteps: suspend () -> Int?,
