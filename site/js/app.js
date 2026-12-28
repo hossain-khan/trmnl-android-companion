@@ -329,7 +329,7 @@ function init() {
         const sy = 1.0 - hit.uv.y;
         const screen = SCREENS[currentIndex];
         const matchIdx = screen.hotspots.findIndex((h) => {
-          const [x, y, w, hgt] = h.uv;
+          const [x, y, w, hgt] = currentTheme === "dark" && h.uvDark ? h.uvDark : h.uv;
           return sx >= x && sx <= x + w && sy >= y && sy <= y + hgt;
         });
 

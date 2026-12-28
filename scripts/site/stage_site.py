@@ -114,6 +114,15 @@ def validate_screen_graph(screens_js_path: Path) -> None:
             if w <= 0 or h <= 0 or x < 0 or y < 0 or x + w > 1.0 + 1e-6 or y + h > 1.0 + 1e-6:
                 errors.append(f"Screen {sid!r} hotspot {label!r}: uv {[x, y, w, h]} out of [0, 1] bounds")
 
+            uv_dark = hs.get("uvDark")
+            if uv_dark is not None:
+                if not isinstance(uv_dark, list) or len(uv_dark) != 4 or not all(isinstance(v, (int, float)) for v in uv_dark):
+                    errors.append(f"Screen {sid!r} hotspot {label!r}: invalid uvDark {uv_dark!r}")
+                else:
+                    dx, dy, dw, dh = (float(v) for v in uv_dark)
+                    if dw <= 0 or dh <= 0 or dx < 0 or dy < 0 or dx + dw > 1.0 + 1e-6 or dy + dh > 1.0 + 1e-6:
+                        errors.append(f"Screen {sid!r} hotspot {label!r}: uvDark {[dx, dy, dw, dh]} out of [0, 1] bounds")
+
             for prev_label, px, py, pw, ph in boxes:
                 ix = max(0.0, min(x + w, px + pw) - max(x, px))
                 iy = max(0.0, min(y + h, py + ph) - max(y, py))
