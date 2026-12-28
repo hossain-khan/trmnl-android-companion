@@ -54,4 +54,34 @@ class SyncHistoryPresentationTest {
         assertThat(items[2].explanation).contains("Background access is optional")
         assertThat(items[3].explanation).isNull()
     }
+
+    @Test
+    fun `history covers all structured failure and skip reasons plus source labels`() {
+        val entries =
+            listOf(
+                entry.copy(eventId = 10L, outcome = SyncLogOutcome.SENT, sourceId = SyncSourceId.SCREEN_TIME),
+                entry.copy(eventId = 11L, outcome = SyncLogOutcome.SKIPPED, reason = SyncLogReason.PERMISSION_REQUIRED),
+                entry.copy(eventId = 12L, outcome = SyncLogOutcome.SKIPPED, reason = SyncLogReason.SOURCE_UNAVAILABLE),
+                entry.copy(eventId = 13L, outcome = SyncLogOutcome.SKIPPED, reason = SyncLogReason.NO_SUMMARY),
+                entry.copy(eventId = 14L, outcome = SyncLogOutcome.FAILED, reason = SyncLogReason.TEMPORARY_FAILURE),
+                entry.copy(eventId = 15L, outcome = SyncLogOutcome.FAILED, reason = SyncLogReason.PAYLOAD_TOO_LARGE),
+                entry.copy(eventId = 16L, outcome = SyncLogOutcome.FAILED, reason = SyncLogReason.SUMMARY_REJECTED),
+                entry.copy(eventId = 17L, outcome = SyncLogOutcome.FAILED, reason = SyncLogReason.COLLECTION_FAILED),
+                entry.copy(eventId = 18L, outcome = SyncLogOutcome.SKIPPED, reason = null),
+            )
+
+        val items = entries.toSyncHistoryItems()
+
+        assertThat(items[0].sourceLabel).isEqualTo("Screen Time")
+        assertThat(items[0].explanation).isNull()
+        assertThat(items[1].sourceLabel).isEqualTo("Health Connect")
+        assertThat(items[1].explanation).contains("permissions needed")
+        assertThat(items[2].explanation).contains("available on this phone")
+        assertThat(items[3].explanation).contains("no summary to send")
+        assertThat(items[4].explanation).contains("temporary problem")
+        assertThat(items[5].explanation).contains("exceeded the upload limit")
+        assertThat(items[6].explanation).contains("could not accept this summary")
+        assertThat(items[7].explanation).contains("could not read this source")
+        assertThat(items[8].explanation).contains("no upload for this event")
+    }
 }

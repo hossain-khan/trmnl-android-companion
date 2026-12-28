@@ -95,6 +95,51 @@ class ScreenTimeSettingsPresenterTest {
             }
         }
 
+    @Test
+    fun `settings launch failure surfaces banner, preview error surfaces cleanly, and back pops`() =
+        runTest {
+            val reader =
+                GatedUsageEventReader(
+                    granted = true,
+                    onReadEvents = { throw IllegalStateException("usage stats failed") },
+                )
+            val navigator = FakeNavigator(ScreenTimeSettingsScreen)
+            val presenter =
+                ScreenTimeSettingsPresenter(
+                    navigator = navigator,
+                    reader = reader,
+                    collector = ScreenTimeCollector(reader),
+                    syncPreferences = FakeSyncPreferencesRepository(),
+                )
+
+            presenter.test {
+                testScheduler.advanceUntilIdle()
+                val initial = expectMostRecentItem()
+                assertThat(initial.settingsLaunchFailed).isFalse()
+
+                initial.eventSink(ScreenTimeSettingsScreen.Event.UsageAccessSettingsLaunchFailed)
+                val failedLaunch = awaitItem()
+                assertThat(failedLaunch.settingsLaunchFailed).isTrue()
+
+                failedLaunch.eventSink(ScreenTimeSettingsScreen.Event.OpenUsageAccessSettings)
+                val clearedLaunch = awaitItem()
+                assertThat(clearedLaunch.settingsLaunchFailed).isFalse()
+
+                clearedLaunch.eventSink(ScreenTimeSettingsScreen.Event.TestSnapshot)
+                var errored = awaitItem()
+                while (errored.isGeneratingPreview) {
+                    errored = awaitItem()
+                }
+                assertThat(errored.snapshotPreview).isNull()
+                assertThat(errored.snapshotError).contains("usage stats failed")
+
+                errored.eventSink(ScreenTimeSettingsScreen.Event.NavigateBack)
+                navigator.awaitPop()
+
+                cancelAndIgnoreRemainingEvents()
+            }
+        }
+
     private class GatedUsageEventReader(
         var granted: Boolean,
         private val onReadEvents: () -> List<UsageEventRecord> = { emptyList() },

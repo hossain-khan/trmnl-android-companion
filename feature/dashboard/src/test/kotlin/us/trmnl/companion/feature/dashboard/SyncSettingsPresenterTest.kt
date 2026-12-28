@@ -147,4 +147,34 @@ class SyncSettingsPresenterTest {
                 cancelAndIgnoreRemainingEvents()
             }
         }
+
+    @Test
+    fun `navigation events open About, Sync History, and pop on back`() =
+        runTest {
+            val navigator = FakeNavigator(SyncSettingsScreen)
+            val presenter =
+                SyncSettingsPresenter(
+                    navigator = navigator,
+                    credentialStore = FakeCredentialStore(),
+                    syncPreferences = FakeSyncPreferencesRepository(),
+                    syncScheduler = FakeSyncScheduler(),
+                    batteryRestrictionChecker = FakeBatteryRestrictionChecker(restricted = false),
+                    staleSyncNotifier = FakeStaleSyncNotifier(),
+                )
+
+            presenter.test {
+                val state = awaitItem()
+
+                state.eventSink(SyncSettingsScreen.Event.OpenAboutApp)
+                assertThat(navigator.awaitNextScreen()).isEqualTo(us.trmnl.companion.feature.privacy.AboutAppScreen)
+
+                state.eventSink(SyncSettingsScreen.Event.OpenSyncHistory)
+                assertThat(navigator.awaitNextScreen()).isEqualTo(SyncHistoryScreen)
+
+                state.eventSink(SyncSettingsScreen.Event.NavigateBack)
+                navigator.awaitPop()
+
+                cancelAndIgnoreRemainingEvents()
+            }
+        }
 }
