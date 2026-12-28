@@ -88,8 +88,10 @@ const SCREEN_FRAG = /* glsl */ `
     float edge = smoothstep(0.0, 0.025, vUv.x) * smoothstep(1.0, 0.975, vUv.x);
     color *= mix(0.96, 1.0, edge);
 
+    // Keep 2D Android UI screenshots color-accurate: intentionally omit <tonemapping_fragment>
+    // so ACES Filmic tone mapping does not lift charcoal ink or desaturate Warm Paper in Light Mode,
+    // while keeping <colorspace_fragment> for linear-to-sRGB output encoding.
     gl_FragColor = vec4(color, mask);
-    #include <tonemapping_fragment>
     #include <colorspace_fragment>
   }
 `;
@@ -316,20 +318,25 @@ export class Phone3D {
       vertexShader: SCREEN_VERT,
       fragmentShader: SCREEN_FRAG,
       transparent: true,
+      // Bypass renderer tone mapping so Light & Dark UI screenshots stay 1:1 true-to-pixel sRGB.
+      toneMapped: false,
     });
     this.screenMesh = new THREE.Mesh(screenGeo, screenMat);
     this.screenMesh.name = "phone-screen";
     this.screenGroup.add(this.screenMesh);
 
-    // Subtle specular Gorilla Glass overlay matching the rounded front glass silhouette (no sharp rectangle corners!)
+    // Subtle specular Gorilla Glass overlay matching the rounded front glass silhouette.
+    // Keep opacity/clearcoat/envMapIntensity restrained so Light Mode RoomEnvironment reflections
+    // add only a faint grazing glint without washing out dark charcoal text on Warm Paper.
     const glassMat = new THREE.MeshPhysicalMaterial({
       color: 0xffffff,
       roughness: 0.08,
       metalness: 0.0,
       transparent: true,
-      opacity: 0.045,
-      clearcoat: 1.0,
-      clearcoatRoughness: 0.08,
+      opacity: 0.018,
+      clearcoat: 0.35,
+      clearcoatRoughness: 0.1,
+      envMapIntensity: 0.25,
       depthWrite: false,
     });
     const glassMesh = new THREE.Mesh(frontBezelGeo, glassMat);
@@ -404,6 +411,7 @@ export class Phone3D {
         this.hotspotMeshes.push(null);
         return;
       }
+      // Allow optional per-theme uvDark override when Light/Dark captures differ by a transient banner or scroll offset.
       const [x, y, w, hgt] = theme === "dark" && h.uvDark ? h.uvDark : h.uv;
       const cx = (x + w / 2 - 0.5) * SCREEN_W;
       const cy = (0.5 - (y + hgt / 2)) * SCREEN_H;

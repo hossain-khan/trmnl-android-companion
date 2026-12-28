@@ -71,6 +71,8 @@ const EPAPER_FRAG = /* glsl */ `
       }
     }
 
+    // Unlike the backlit OLED phone screen (which bypasses tone mapping for crisp 1:1 sRGB UI),
+    // reflective e-paper keeps warm archival paperTint + ACES tone mapping so it reads like physical ink.
     outCol *= paperTint;
 
     gl_FragColor = vec4(outCol, 1.0);

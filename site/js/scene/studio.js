@@ -89,11 +89,14 @@ export class StudioScene {
     this.renderer.setSize(window.innerWidth, window.innerHeight);
     this.renderer.shadowMap.enabled = true;
     this.renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+    // ACES Filmic tone mapping shapes 3D metals, shadows, and studio lighting; 2D phone UI
+    // screenshots opt out via toneMapped: false in phone3d.js to preserve crisp Light Mode ink.
     this.renderer.toneMapping = THREE.ACESFilmicToneMapping;
     this.renderer.toneMappingExposure = 1.04;
     this.renderer.outputColorSpace = THREE.SRGBColorSpace;
 
     // Soft studio IBL environment map so brushed titanium, glass, and lenses reflect realistic softboxes
+    // (lower intensity in Dark Mode prevents over-bright reflections on obsidian surfaces).
     const pmrem = new THREE.PMREMGenerator(this.renderer);
     this.scene.environment = pmrem.fromScene(new RoomEnvironment(), 0.04).texture;
     this.scene.environmentIntensity = initialTheme === "dark" ? 0.55 : 0.85;
