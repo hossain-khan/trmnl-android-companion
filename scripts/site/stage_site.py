@@ -8,10 +8,13 @@ and bundled TRMNL Sans font without duplicating binary assets in git.
 from __future__ import annotations
 
 import argparse
+import collections
 import functools
 import http.server
+import json
 import re
 import shutil
+import subprocess
 import sys
 from pathlib import Path
 
@@ -24,6 +27,134 @@ OG_MODEL_SRC = REPO_ROOT / "project-resources/trmnl-frame/og_model"
 ICON_SRC = REPO_ROOT / "project-resources/app-icon/play_store_512.png"
 OG_IMAGE_SRC = REPO_ROOT / "project-resources/github-banner/pages-og-variants/og-3d-v1-obsidian-split.png"
 FONT_SRC = REPO_ROOT / "core/ui/src/main/res/font/trmnl_sans_variable.ttf"
+
+
+def validate_screen_graph(screens_js_path: Path) -> None:
+    """Validate screens.js navigation graph, hotspot targets, UV bounds, and reachability."""
+    node = shutil.which("node")
+    if not node:
+        print("WARNING: 'node' not found on PATH; skipping screens.js graph validation.")
+        return
+
+    eval_script = (
+        f"import * as m from {json.dumps(screens_js_path.resolve().as_uri())};"
+        "console.log(JSON.stringify({"
+        "chapters: m.CHAPTERS,"
+        "displays: m.DISPLAY_LAYOUTS,"
+        "cameras: Object.keys(m.CAMERA_PRESETS),"
+        "screens: m.SCREENS"
+        "}));"
+    )
+    proc = subprocess.run(
+        [node, "--input-type=module", "-e", eval_script],
+        capture_output=True,
+        text=True,
+        check=False,
+    )
+    if proc.returncode != 0:
+        print(f"ERROR: Failed to evaluate {screens_js_path}:\n{proc.stderr}", file=sys.stderr)
+        sys.exit(1)
+
+    data = json.loads(proc.stdout)
+    chapters = data["chapters"]
+    valid_chapters = {c["id"] for c in chapters}
+    valid_displays = {d["id"] for d in data["displays"]}
+    valid_cameras = set(data["cameras"])
+    screens = data["screens"]
+
+    errors: list[str] = []
+    warnings: list[str] = []
+
+    screen_ids: list[str] = []
+    seen_ids: set[str] = set()
+    for s in screens:
+        sid = s.get("id")
+        if not sid:
+            errors.append(f"Screen missing id: {s}")
+            continue
+        if sid in seen_ids:
+            errors.append(f"Duplicate screen id: {sid!r}")
+        seen_ids.add(sid)
+        screen_ids.append(sid)
+
+    for c in chapters:
+        if c["startScreen"] not in seen_ids:
+            errors.append(f"Chapter {c['id']!r} startScreen {c['startScreen']!r} does not exist")
+
+    adjacency: dict[str, list[str]] = {sid: [] for sid in seen_ids}
+    total_hotspots = 0
+    for s in screens:
+        sid = s["id"]
+        if s.get("chapter") not in valid_chapters:
+            errors.append(f"Screen {sid!r}: unknown chapter {s.get('chapter')!r}")
+        if s.get("camera") not in valid_cameras:
+            errors.append(f"Screen {sid!r}: unknown camera {s.get('camera')!r}")
+        if s.get("display") not in valid_displays:
+            errors.append(f"Screen {sid!r}: unknown display {s.get('display')!r}")
+
+        hotspots = s.get("hotspots") or []
+        if not hotspots:
+            errors.append(f"Screen {sid!r} ({s.get('file')}): dead end (0 hotspots)")
+
+        boxes: list[tuple[str, float, float, float, float]] = []
+        for idx, hs in enumerate(hotspots):
+            total_hotspots += 1
+            label = hs.get("label", f"#{idx}")
+            target = hs.get("target")
+            if target not in seen_ids:
+                errors.append(f"Screen {sid!r} hotspot {label!r}: unknown target {target!r}")
+            else:
+                adjacency[sid].append(target)
+
+            uv = hs.get("uv")
+            if not isinstance(uv, list) or len(uv) != 4 or not all(isinstance(v, (int, float)) for v in uv):
+                errors.append(f"Screen {sid!r} hotspot {label!r}: invalid uv {uv!r}")
+                continue
+            x, y, w, h = (float(v) for v in uv)
+            if w <= 0 or h <= 0 or x < 0 or y < 0 or x + w > 1.0 + 1e-6 or y + h > 1.0 + 1e-6:
+                errors.append(f"Screen {sid!r} hotspot {label!r}: uv {[x, y, w, h]} out of [0, 1] bounds")
+
+            for prev_label, px, py, pw, ph in boxes:
+                ix = max(0.0, min(x + w, px + pw) - max(x, px))
+                iy = max(0.0, min(y + h, py + ph) - max(y, py))
+                inter = ix * iy
+                min_area = min(w * h, pw * ph)
+                if min_area > 0 and (inter / min_area) > 0.2:
+                    warnings.append(
+                        f"Screen {sid!r}: overlapping hotspots {prev_label!r} and {label!r} "
+                        f"({inter / min_area:.0%} overlap)"
+                    )
+            boxes.append((label, x, y, w, h))
+
+    # BFS reachability from first screen and all chapter startScreens
+    roots = [screen_ids[0]] + [c["startScreen"] for c in chapters if c["startScreen"] in seen_ids]
+    visited: set[str] = set()
+    queue: collections.deque[str] = collections.deque(roots)
+    while queue:
+        cur = queue.popleft()
+        if cur in visited:
+            continue
+        visited.add(cur)
+        for nxt in adjacency.get(cur, ()):
+            if nxt not in visited:
+                queue.append(nxt)
+
+    unreachable = [sid for sid in screen_ids if sid not in visited]
+    if unreachable:
+        errors.append(f"Unreachable screens in navigation graph: {unreachable}")
+
+    for w in warnings:
+        print(f"WARNING: {w}")
+
+    if errors:
+        for e in errors:
+            print(f"ERROR: {e}", file=sys.stderr)
+        sys.exit(1)
+
+    print(
+        f"Validated screens.js graph "
+        f"({len(screens)} screens, {len(chapters)} chapters, {total_hotspots} hotspots, 0 errors)."
+    )
 
 
 def stage(out_dir: Path) -> None:
@@ -82,6 +213,8 @@ def stage(out_dir: Path) -> None:
     unwired = sorted(light_files - referenced_screens)
     if unwired:
         print(f"WARNING: Captured screenshots not yet wired in site/js/screens.js: {unwired}")
+
+    validate_screen_graph(SITE_SRC / "js" / "screens.js")
 
     print(
         f"Staged site to {out_dir} "
