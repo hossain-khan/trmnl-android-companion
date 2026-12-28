@@ -89,7 +89,6 @@ const SCREEN_FRAG = /* glsl */ `
     color *= mix(0.96, 1.0, edge);
 
     gl_FragColor = vec4(color, mask);
-    #include <tonemapping_fragment>
     #include <colorspace_fragment>
   }
 `;
@@ -316,6 +315,7 @@ export class Phone3D {
       vertexShader: SCREEN_VERT,
       fragmentShader: SCREEN_FRAG,
       transparent: true,
+      toneMapped: false,
     });
     this.screenMesh = new THREE.Mesh(screenGeo, screenMat);
     this.screenMesh.name = "phone-screen";
@@ -327,9 +327,10 @@ export class Phone3D {
       roughness: 0.08,
       metalness: 0.0,
       transparent: true,
-      opacity: 0.045,
-      clearcoat: 1.0,
-      clearcoatRoughness: 0.08,
+      opacity: 0.018,
+      clearcoat: 0.35,
+      clearcoatRoughness: 0.1,
+      envMapIntensity: 0.25,
       depthWrite: false,
     });
     const glassMesh = new THREE.Mesh(frontBezelGeo, glassMat);
