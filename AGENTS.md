@@ -94,11 +94,11 @@ Dependency and Gradle versions live in `gradle/libs.versions.toml` and `gradle/w
 
 ## Screenshots, Play Store & 3D GitHub Pages Showcase (`site/`)
 
-- **Keep Light & Dark screenshot parity**: Whenever recapturing screenshots for a new release (under `project-resources/screenshots/<device>-<YYYY.MM.DD>-v<X.Y.Z>-{light,dark}/`), capture **every required screen variation in both Light Mode and Dark Mode** following the 4-stage checklist in `site/README.md` (including all 5 Sync Frequency states `30m / 1h / 3h / 6h / 12h`, foreground-only & full-ready Health Connect states, What Gets Shared ledgers, exact JSON previews, Manage Display collapsed/expanded, and >10-event Sync Activity).
+- **Keep Light & Dark screenshot parity**: Whenever recapturing screenshots for a new release (under `project-resources/screenshots/<device>-<YYYY.MM.DD>-v<X.Y.Z>-{light,dark}/`), capture **every required screen variation in both Light Mode and Dark Mode** following the 4-stage checklist in `site/README.md` (including all 5 Sync Frequency states `30m / 1h / 3h / 6h / 12h`, all 6 Sync Activity filter & cleared states, foreground-only & full-ready Health Connect states, What Gets Shared ledgers, exact JSON previews, and Manage Display collapsed/expanded).
 - **Keep the 3D showcase in sync**: Whenever adding a new Circuit screen, major UI state, or recapturing a release:
-  1. Add/update the screen entry, hotspots, and copy in `site/js/screens.js`.
-  2. Point `LIGHT_SRC` / `DARK_SRC` in `scripts/site/stage_site.py` and the `paths:` filter in `.github/workflows/pages.yml` to the new screenshot version folder (and update `scripts/play-store/config.vX.Y.Z.json`, `scripts/play-store/generate_github_banners.py`, and `README.md` if regenerating marketing assets).
-  3. Run `python3 scripts/site/stage_site.py --out _site` to verify 1-to-1 Light/Dark parity and that every screenshot in `site/js/screens.js` (and every captured PNG in the folder) is accounted for.
+  1. Add/update the screen entry, hotspots (using optional `expectText` when a hotspot label paraphrases on-screen copy), and copy in `site/js/screens.js`.
+  2. Point `LIGHT_SRC` / `DARK_SRC` in `scripts/site/stage_site.py` and `scripts/site/validate_hotspots_ocr.py` and the `paths:` filter in `.github/workflows/pages.yml` to the new screenshot version folder (and update `scripts/play-store/config.vX.Y.Z.json`, `scripts/play-store/generate_github_banners.py`, and `README.md` if regenerating marketing assets).
+  3. Run `python3 scripts/site/stage_site.py --out _site` (verifies Light/Dark parity, unwired PNGs, and `screens.js` graph/UV integrity) and `scripts/site/validate_hotspots_ocr.py --theme both` (verifies hotspot UV boxes against rendered screenshot text; also enforced in `.github/workflows/pages.yml`).
 
 ## GitHub CLI (`gh`) Sandbox Workaround
 

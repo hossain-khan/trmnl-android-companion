@@ -69,7 +69,7 @@ function buildSyncActivityHotspots(activeId) {
   const filters = [
     { id: "26", label: "All sources", uv: [0.04, 0.085, 0.32, 0.054] },
     { id: "26a", label: "Health Connect filter", uv: [0.38, 0.085, 0.43, 0.054] },
-    { id: "26b", label: "Screen Time filter", uv: [0.83, 0.085, 0.16, 0.054] },
+    { id: "26b", label: "Screen Time filter", uv: [0.83, 0.085, 0.16, 0.054], expectText: "Scre" },
     { id: "26", label: "All statuses", uv: [0.04, 0.145, 0.34, 0.054] },
     { id: "26c", label: "Sent filter", uv: [0.39, 0.145, 0.19, 0.054] },
     { id: "26d", label: "Up to date filter", uv: [0.6, 0.145, 0.32, 0.054] },
@@ -79,8 +79,14 @@ function buildSyncActivityHotspots(activeId) {
     { label: "Clear activity", uv: [0.82, 0.01, 0.16, 0.07], target: "26e", action: "inplace" },
     ...filters
       .filter((f) => f.id !== activeId)
-      .map((f) => ({ label: `Filter: ${f.label}`, uv: f.uv, target: f.id, action: "inplace", hideMarker: true })),
-    { label: "Inspect Privacy & Disclosures", uv: [0.06, 0.78, 0.88, 0.16], target: "09" },
+      .map((f) => ({
+        label: `Filter: ${f.label}`,
+        uv: f.uv,
+        target: f.id,
+        action: "inplace",
+        hideMarker: true,
+        ...(f.expectText ? { expectText: f.expectText } : {}),
+      })),
   ];
 }
 
@@ -132,7 +138,7 @@ export const SCREENS = [
     camera: "phoneClose",
     display: "combined",
     hotspots: [
-      { label: "Get Started -> Dashboard", uv: [0.08, 0.87, 0.84, 0.08], target: "05" },
+      { label: "Explore Dashboard", uv: [0.08, 0.87, 0.84, 0.08], target: "05" },
     ],
   },
   {
@@ -161,9 +167,8 @@ export const SCREENS = [
     display: "combined",
     hotspots: [
       { label: "Back to Dashboard", uv: [0.02, 0.01, 0.14, 0.07], target: "05" },
-      { label: "Complete Pairing -> Connected", uv: [0.08, 0.25, 0.84, 0.08], target: "12" },
+      { label: "Scan Pairing QR Code -> Connected", uv: [0.08, 0.25, 0.84, 0.08], target: "12" },
       { label: "Expand Custom Gateway URL", uv: [0.08, 0.45, 0.58, 0.06], target: "07" },
-      { label: "About Gateway Server", uv: [0.06, 0.65, 0.88, 0.12], target: "08" },
     ],
   },
   {
@@ -176,7 +181,7 @@ export const SCREENS = [
     display: "combined",
     hotspots: [
       { label: "Collapse Custom Gateway", uv: [0.08, 0.44, 0.58, 0.06], target: "06" },
-      { label: "Open Gateway Info Sheet", uv: [0.06, 0.78, 0.88, 0.10], target: "08" },
+      { label: "Open Gateway Info Sheet", uv: [0.06, 0.51, 0.88, 0.08], target: "08" },
       { label: "Connect Device -> Paired", uv: [0.08, 0.64, 0.84, 0.08], target: "12" },
     ],
   },
@@ -189,8 +194,8 @@ export const SCREENS = [
     camera: "gatewayWide",
     display: "combined",
     hotspots: [
-      { label: "Dismiss sheet -> Pair Display", uv: [0.05, 0.01, 0.90, 0.12], target: "06" },
-      { label: "Pair & Continue -> Connected", uv: [0.10, 0.24, 0.80, 0.45], target: "12" },
+      { label: "Dismiss sheet -> Pair Display", uv: [0.05, 0.01, 0.90, 0.12], target: "06", expectText: "Pair TRMNL" },
+      { label: "Pair & Continue -> Connected", uv: [0.10, 0.24, 0.80, 0.45], target: "12", expectText: "Gateway" },
     ],
   },
   {
@@ -263,7 +268,7 @@ export const SCREENS = [
     hotspots: [
       { label: "Back to Dashboard", uv: [0.02, 0.01, 0.14, 0.07], target: "17" },
       { label: "Allow Background Read -> Ready", uv: [0.08, 0.6, 0.84, 0.06], target: "20b" },
-      { label: "Preview on this phone", uv: [0.08, 0.815, 0.84, 0.06], target: "19" },
+      { label: "Preview on this phone", uv: [0.06, 0.81, 0.88, 0.18], target: "19" },
     ],
   },
   {
@@ -340,7 +345,7 @@ export const SCREENS = [
     display: "screen_time",
     hotspots: [
       { label: "Back to Screen Time", uv: [0.02, 0.01, 0.14, 0.07], target: "21" },
-      { label: "View exact JSON", uv: [0.06, 0.34, 0.88, 0.08], target: "23" },
+      { label: "View exact JSON", uv: [0.06, 0.295, 0.88, 0.085], target: "23" },
     ],
   },
   {
@@ -514,8 +519,7 @@ export const SCREENS = [
     display: "combined",
     hotspots: [
       { label: "Back to Sync Settings", uv: [0.02, 0.01, 0.14, 0.07], target: "25" },
-      { label: "Restore Sample Activity", uv: [0.06, 0.1, 0.88, 0.3], target: "26", action: "inplace" },
-      { label: "Inspect Privacy & Disclosures", uv: [0.06, 0.78, 0.88, 0.16], target: "09" },
+      { label: "Restore Sample Activity", uv: [0.06, 0.1, 0.88, 0.3], target: "26", action: "inplace", expectText: "All quiet" },
     ],
   },
   {
