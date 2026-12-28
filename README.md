@@ -26,7 +26,7 @@ Learn more, set up the plugin, and review full privacy details at **[companion.t
 
 ## Screenshots
 
-Explore all 31 Light & Dark Mode screens and live e-paper syncs in the **[Interactive 3D Demo](https://demo.companion.trmnl.us/)**, or browse highlights below (screens automatically switch between Light Mode and Dark Mode based on your GitHub theme).
+Explore all 36 Light & Dark Mode screens and live e-paper syncs in the **[Interactive 3D Demo](https://demo.companion.trmnl.us/)**, or browse highlights below (screens automatically switch between Light Mode and Dark Mode based on your GitHub theme).
 
 <table>
   <tr>

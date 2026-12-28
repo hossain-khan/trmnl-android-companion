@@ -121,9 +121,9 @@ When recapturing screenshots for a new release (with Android Demo Mode enabled: 
   - `17_dashboard_send_first_summary.png` (Screen Time `Ready`, Health Connect `Permission needed`)
   - `18_health_connect_foreground_only.png`, `19_health_connect_what_gets_shared.png`, `20_health_connect_json.png`, `20b_health_connect_ready.png` (after granting Background Read)
   - `21_screen_time_ready.png`, `22_screen_time_what_gets_shared.png`, `23_screen_time_json.png`
-- **Stage 4 - After 10+ Syncs & All 5 Sync Frequencies (8 screens):**
+- **Stage 4 - After Syncs, All 5 Sync Frequencies & Sync Activity Filters (13 screens):**
   - `10a_sync_settings_30m.png`, `10_sync_settings.png` (`1h`), `10b_sync_settings_3h.png`, `10c_sync_settings_6h.png`, `10d_sync_settings_12h.png`
-  - `24_dashboard_synced.png`, `25_sync_settings_activity.png` (10-item cap + `View All Activity`), `26_sync_activity_all.png`
+  - `24_dashboard_synced.png`, `25_sync_settings_activity.png`, `26_sync_activity_all.png`, `26a_sync_activity_health.png`, `26b_sync_activity_screen_time.png`, `26c_sync_activity_sent.png`, `26d_sync_activity_up_to_date.png`, `26e_sync_activity_empty.png`
 
 After capturing:
 1. Update `LIGHT_SRC` and `DARK_SRC` in `scripts/site/stage_site.py` to the new `project-resources/screenshots/...` folder.
