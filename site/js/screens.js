@@ -328,7 +328,6 @@ export const SCREENS = [
     display: "health",
     hotspots: [
       { label: "Back to Verified Ledger", uv: [0.02, 0.01, 0.14, 0.07], target: "19" },
-      { label: "Inspect Screen Time Ledger", uv: [0.06, 0.74, 0.88, 0.22], target: "22" },
     ],
   },
   {
@@ -353,8 +352,8 @@ export const SCREENS = [
     camera: "payloadInspect",
     display: "screen_time",
     hotspots: [
-      { label: "Back to Screen Time Ledger", uv: [0.02, 0.01, 0.14, 0.07], target: "22" },
-      { label: "Go to Send First Summary", uv: [0.06, 0.72, 0.88, 0.22], target: "17" },
+      { label: "Back to Dashboard", uv: [0.02, 0.01, 0.14, 0.07], target: "17" },
+      { label: "Hide exact JSON", uv: [0.06, 0.09, 0.88, 0.06], target: "22", action: "inplace" },
     ],
   },
   {
