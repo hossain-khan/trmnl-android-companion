@@ -126,9 +126,12 @@ When recapturing screenshots for a new release (with Android Demo Mode enabled: 
   - `24_dashboard_synced.png`, `25_sync_settings_activity.png`, `26_sync_activity_all.png`, `26a_sync_activity_health.png`, `26b_sync_activity_screen_time.png`, `26c_sync_activity_sent.png`, `26d_sync_activity_up_to_date.png`, `26e_sync_activity_empty.png`
 
 After capturing:
-1. Update `LIGHT_SRC` and `DARK_SRC` in `scripts/site/stage_site.py` to the new `project-resources/screenshots/...` folder.
+1. Update `LIGHT_SRC` and `DARK_SRC` in `scripts/site/stage_site.py` to the new `project-resources/screenshots/...` folder (and `scripts/site/validate_hotspots_ocr.py`).
 2. Update the matching `paths:` filter in `.github/workflows/pages.yml`.
-3. Add or update entries in `site/js/screens.js` for any new screens or changed button positions, then run `python3 scripts/site/stage_site.py --out _site` (automatically verifies 1-to-1 Light/Dark parity, missing files, and warns on any unwired screenshots).
+3. Add or update entries in `site/js/screens.js` for any new screens or changed button positions.
+4. Run both automated validators locally (both also run automatically in `.github/workflows/pages.yml` on every PR and gate deployment):
+   - **Parity & navigation graph validator:** `python3 scripts/site/stage_site.py --out _site` - verifies 1-to-1 Light/Dark parity, missing/unwired PNGs, valid `chapter`/`camera`/`display`/`target` IDs, UV bounds in `[0, 1]`, overlap warnings, and BFS reachability across all screens.
+   - **Visual OCR hotspot validator:** `python3 scripts/site/validate_hotspots_ocr.py --theme both` (requires Python 3.12 with `rapidocr-onnxruntime` and `pillow`; pass `--debug-dir /tmp/hotspot-debug` to render green/red UV overlay PNGs) - reads rendered text inside each cropped Light & Dark screenshot and verifies every text-bearing hotspot lands on its expected button/chip/card (printing suggested `[x, y, w, h]` UV coordinates on any mismatch). Use optional `expectText` on a hotspot in `site/js/screens.js` when a label paraphrases on-screen UI copy.
 
 ---
 
