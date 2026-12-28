@@ -76,7 +76,7 @@ function buildSyncActivityHotspots(activeId) {
   ];
   return [
     { label: "Back to Sync Settings", uv: [0.02, 0.01, 0.14, 0.07], target: "25" },
-    { label: "Clear activity", uv: [0.82, 0.01, 0.16, 0.07], target: "26e", action: "inplace" },
+    { label: "Clear activity", uv: [0.82, 0.01, 0.16, 0.07], target: "26e", action: "inplace", expectText: "Clear" },
     ...filters
       .filter((f) => f.id !== activeId)
       .map((f) => ({
@@ -100,7 +100,7 @@ export const SCREENS = [
     camera: "phoneClose",
     display: "combined",
     hotspots: [
-      { label: "Continue to Data Sources", uv: [0.08, 0.87, 0.84, 0.08], target: "02" },
+      { label: "Continue to Data Sources", uv: [0.08, 0.87, 0.84, 0.08], target: "02", expectText: "Continue" },
       { label: "Skip onboarding", uv: [0.74, 0.01, 0.22, 0.07], target: "05" },
     ],
   },
@@ -113,7 +113,7 @@ export const SCREENS = [
     camera: "phoneClose",
     display: "combined",
     hotspots: [
-      { label: "Continue to Privacy Promise", uv: [0.08, 0.87, 0.84, 0.08], target: "03" },
+      { label: "Continue to Privacy Promise", uv: [0.08, 0.87, 0.84, 0.08], target: "03", expectText: "Continue" },
       { label: "Skip onboarding", uv: [0.74, 0.01, 0.22, 0.07], target: "05" },
     ],
   },
@@ -168,7 +168,7 @@ export const SCREENS = [
     hotspots: [
       { label: "Back to Dashboard", uv: [0.02, 0.01, 0.14, 0.07], target: "05" },
       { label: "Scan Pairing QR Code -> Connected", uv: [0.08, 0.25, 0.84, 0.08], target: "12" },
-      { label: "Expand Custom Gateway URL", uv: [0.08, 0.45, 0.58, 0.06], target: "07" },
+      { label: "Expand Custom Gateway URL", uv: [0.08, 0.45, 0.58, 0.06], target: "07", expectText: "Custom gateway URL" },
     ],
   },
   {
@@ -180,7 +180,7 @@ export const SCREENS = [
     camera: "phoneClose",
     display: "combined",
     hotspots: [
-      { label: "Collapse Custom Gateway", uv: [0.08, 0.44, 0.58, 0.06], target: "06" },
+      { label: "Collapse Custom Gateway", uv: [0.08, 0.44, 0.58, 0.06], target: "06", expectText: "Hide gateway URL" },
       { label: "Open Gateway Info Sheet", uv: [0.06, 0.51, 0.88, 0.08], target: "08" },
       { label: "Connect Device -> Paired", uv: [0.08, 0.64, 0.84, 0.08], target: "12" },
     ],
@@ -254,7 +254,7 @@ export const SCREENS = [
     display: "health",
     hotspots: [
       { label: "Back to Dashboard", uv: [0.02, 0.01, 0.14, 0.07], target: "12" },
-      { label: "Grant Health Permissions", uv: [0.08, 0.35, 0.84, 0.07], target: "18" },
+      { label: "Grant Health Permissions", uv: [0.08, 0.405, 0.84, 0.06], target: "18" },
     ],
   },
   {
@@ -268,7 +268,7 @@ export const SCREENS = [
     hotspots: [
       { label: "Back to Dashboard", uv: [0.02, 0.01, 0.14, 0.07], target: "17" },
       { label: "Allow Background Read -> Ready", uv: [0.08, 0.6, 0.84, 0.06], target: "20b" },
-      { label: "Preview on this phone", uv: [0.06, 0.81, 0.88, 0.18], target: "19" },
+      { label: "Preview on this phone", uv: [0.08, 0.94, 0.84, 0.058], uvDark: [0.08, 0.815, 0.84, 0.06], target: "19" },
     ],
   },
   {
@@ -307,7 +307,7 @@ export const SCREENS = [
     display: "screen_time",
     hotspots: [
       { label: "Back -> Send First Summary", uv: [0.02, 0.01, 0.14, 0.07], target: "17" },
-      { label: "Preview on this phone", uv: [0.08, 0.69, 0.84, 0.07], target: "22" },
+      { label: "Preview on this phone", uv: [0.08, 0.76, 0.84, 0.06], uvDark: [0.08, 0.885, 0.84, 0.06], target: "22" },
     ],
   },
   {
@@ -345,7 +345,7 @@ export const SCREENS = [
     display: "screen_time",
     hotspots: [
       { label: "Back to Screen Time", uv: [0.02, 0.01, 0.14, 0.07], target: "21" },
-      { label: "View exact JSON", uv: [0.06, 0.295, 0.88, 0.085], target: "23" },
+      { label: "View exact JSON", uv: [0.06, 0.285, 0.88, 0.06], uvDark: [0.06, 0.33, 0.88, 0.06], target: "23" },
     ],
   },
   {
@@ -358,7 +358,7 @@ export const SCREENS = [
     display: "screen_time",
     hotspots: [
       { label: "Back to Dashboard", uv: [0.02, 0.01, 0.14, 0.07], target: "17" },
-      { label: "Hide exact JSON", uv: [0.06, 0.09, 0.88, 0.06], target: "22", action: "inplace" },
+      { label: "Hide exact JSON", uv: [0.06, 0.09, 0.88, 0.06], target: "22", action: "inplace", expectText: "Exact" },
     ],
   },
   {
@@ -456,7 +456,7 @@ export const SCREENS = [
     hotspots: [
       { label: "Back to Dashboard", uv: [0.02, 0.01, 0.14, 0.07], target: "24" },
       { label: "About TRMNL Companion", uv: [0.87, 0.01, 0.12, 0.07], target: "11" },
-      { label: "View All Activity & Filters", uv: [0.05, 0.57, 0.9, 0.38], target: "26" },
+      { label: "View All Activity & Filters", uv: [0.05, 0.57, 0.9, 0.38], target: "26", expectText: "Recent Activity" },
     ],
   },
   {

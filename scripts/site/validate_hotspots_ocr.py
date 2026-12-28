@@ -54,13 +54,11 @@ STOP_WORDS = {
     "live",
     "my",
     "of",
-    "on",
     "onboarding",
     "open",
     "or",
     "paired",
     "pairing",
-    "phone",
     "ready",
     "restore",
     "sample",
@@ -69,7 +67,6 @@ STOP_WORDS = {
     "sheet",
     "sync",
     "the",
-    "this",
     "to",
     "trmnl",
     "unpaired",
@@ -195,7 +192,8 @@ def validate_theme(
 
         for hs in screen.get("hotspots", []):
             label = hs["label"]
-            uv = [float(v) for v in hs["uv"]]
+            raw_uv = hs["uvDark"] if (theme == "dark" and hs.get("uvDark")) else hs["uv"]
+            uv = [float(v) for v in raw_uv]
             x, y, w, h = uv
             hs_box = (x, y, x + w, y + h)
 
@@ -212,12 +210,15 @@ def validate_theme(
                 if box_overlap_ratio(d["bbox"], hs_box) >= 0.30
             ]
             inside_joined = " ".join(inside_texts)
+            inside_low = inside_joined.lower()
             inside_tokens = tokenize(inside_joined)
             want_tokens = expected_keywords(hs)
 
-            # Match if at least one meaningful keyword matches (or exact substring for short tokens like 30m/1h)
-            matched = bool(want_tokens & inside_tokens) or any(
-                tok in inside_joined.lower() for tok in want_tokens if len(tok) >= 2
+            # Strict match: every expected keyword must appear inside the hotspot box
+            # (prevents false positives like 'preview' matching a nearby banner instead of 'Preview on this phone').
+            matched = bool(want_tokens) and all(
+                (tok in inside_tokens) or (len(tok) >= 2 and tok in inside_low)
+                for tok in want_tokens
             )
 
             if matched:

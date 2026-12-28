@@ -388,10 +388,10 @@ export class Phone3D {
     this.screenUniforms.uDir.value = direction;
     this.transitionProgress = animate ? 0 : 1;
     this.screenUniforms.uMix.value = this.transitionProgress;
-    this.rebuildHotspotMarkers(screen.hotspots);
+    this.rebuildHotspotMarkers(screen.hotspots, theme);
   }
 
-  rebuildHotspotMarkers(hotspots) {
+  rebuildHotspotMarkers(hotspots, theme = "dark") {
     while (this.hotspotGroup.children.length > 0) {
       const child = this.hotspotGroup.children.pop();
       child.geometry?.dispose();
@@ -404,7 +404,7 @@ export class Phone3D {
         this.hotspotMeshes.push(null);
         return;
       }
-      const [x, y, w, hgt] = h.uv;
+      const [x, y, w, hgt] = theme === "dark" && h.uvDark ? h.uvDark : h.uv;
       const cx = (x + w / 2 - 0.5) * SCREEN_W;
       const cy = (0.5 - (y + hgt / 2)) * SCREEN_H;
 
