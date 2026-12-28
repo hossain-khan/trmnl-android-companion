@@ -1,4 +1,4 @@
-// Complete 27-screen v0.8.0 user flow graph, camera presets, TRMNL display layouts, and UV hotspots.
+// Complete 36-screen user flow graph, camera presets, TRMNL display layouts, and UV hotspots.
 // Hotspot UV coordinates are top-down normalized [x, y, w, h] within the cropped screen area
 // (crop top = 0.072, crop bottom = 0.025 on 1080x2410 Pixel 11 Pro captures).
 
@@ -62,6 +62,25 @@ function buildSyncSettingsHotspots(activeId) {
       .filter((c) => c.id !== activeId)
       .map((c) => ({ label: `Set ${c.label}`, uv: c.uv, target: c.id, action: "inplace", hideMarker: true })),
     { label: "Recent Activity", uv: [0.05, 0.57, 0.9, 0.24], target: "25" },
+  ];
+}
+
+function buildSyncActivityHotspots(activeId) {
+  const filters = [
+    { id: "26", label: "All sources", uv: [0.04, 0.085, 0.32, 0.054] },
+    { id: "26a", label: "Health Connect filter", uv: [0.38, 0.085, 0.43, 0.054] },
+    { id: "26b", label: "Screen Time filter", uv: [0.83, 0.085, 0.16, 0.054] },
+    { id: "26", label: "All statuses", uv: [0.04, 0.145, 0.34, 0.054] },
+    { id: "26c", label: "Sent filter", uv: [0.39, 0.145, 0.19, 0.054] },
+    { id: "26d", label: "Up to date filter", uv: [0.6, 0.145, 0.32, 0.054] },
+  ];
+  return [
+    { label: "Back to Sync Settings", uv: [0.02, 0.01, 0.14, 0.07], target: "25" },
+    { label: "Clear activity", uv: [0.82, 0.01, 0.16, 0.07], target: "26e", action: "inplace" },
+    ...filters
+      .filter((f) => f.id !== activeId)
+      .map((f) => ({ label: `Filter: ${f.label}`, uv: f.uv, target: f.id, action: "inplace", hideMarker: true })),
+    { label: "Inspect Privacy & Disclosures", uv: [0.06, 0.78, 0.88, 0.16], target: "09" },
   ];
 }
 
@@ -441,11 +460,62 @@ export const SCREENS = [
     file: "26_sync_activity_all.png",
     chapter: "activity",
     title: "Day-grouped Sync Activity",
-    desc: "Browse every on-device sync event grouped by day with source and status filter chips, payload byte counts, and one-tap Clear.",
+    desc: "Browse every on-device sync event grouped by day with source and status filter chips, payload byte counts, and one-tap Clear. Tap any filter chip or Clear on the 3D phone!",
+    camera: "phoneClose",
+    display: "combined",
+    hotspots: buildSyncActivityHotspots("26"),
+  },
+  {
+    id: "26a",
+    file: "26a_sync_activity_health.png",
+    chapter: "activity",
+    title: "Activity filter: Health Connect",
+    desc: "Filtered to Health Connect events only (showing 3 of 7 on-device events across Background and Manual syncs).",
+    camera: "phoneClose",
+    display: "health",
+    hotspots: buildSyncActivityHotspots("26a"),
+  },
+  {
+    id: "26b",
+    file: "26b_sync_activity_screen_time.png",
+    chapter: "activity",
+    title: "Activity filter: Screen Time",
+    desc: "Filtered to Screen Time events only (showing 4 of 7 on-device events with compact 546 B payload sizes).",
+    camera: "phoneClose",
+    display: "screen_time",
+    hotspots: buildSyncActivityHotspots("26b"),
+  },
+  {
+    id: "26c",
+    file: "26c_sync_activity_sent.png",
+    chapter: "activity",
+    title: "Activity filter: Sent",
+    desc: "Filtered to Sent syncs that uploaded changed daily summaries to your TRMNL display.",
+    camera: "phoneClose",
+    display: "combined",
+    hotspots: buildSyncActivityHotspots("26c"),
+  },
+  {
+    id: "26d",
+    file: "26d_sync_activity_up_to_date.png",
+    chapter: "activity",
+    title: "Activity filter: Up to date",
+    desc: "Filtered to Up to date checks where payload deduplication skipped redundant uploads.",
+    camera: "phoneClose",
+    display: "combined",
+    hotspots: buildSyncActivityHotspots("26d"),
+  },
+  {
+    id: "26e",
+    file: "26e_sync_activity_empty.png",
+    chapter: "activity",
+    title: "Cleared Sync Activity",
+    desc: "Tapping Clear wipes all on-device sync history immediately, revealing the calm sleeping TRMNL display empty state.",
     camera: "phoneClose",
     display: "combined",
     hotspots: [
       { label: "Back to Sync Settings", uv: [0.02, 0.01, 0.14, 0.07], target: "25" },
+      { label: "Restore Sample Activity", uv: [0.06, 0.1, 0.88, 0.3], target: "26", action: "inplace" },
       { label: "Inspect Privacy & Disclosures", uv: [0.06, 0.78, 0.88, 0.16], target: "09" },
     ],
   },
