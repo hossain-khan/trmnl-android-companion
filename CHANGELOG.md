@@ -7,9 +7,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.10.0] - 2026-12-30
+
 ### Changed
-- Display the bare gateway host (e.g. `companion.trmnl.us`) instead of the full URL with `https://` and trailing `/` on the Dashboard status card.
-- Show a compact health indicator dot (green when healthy, amber when restricted or missing permissions, red on sync errors) next to the `Syncs every …` row on the Dashboard.
+- Display the bare gateway host (e.g. `companion.trmnl.us`) instead of the full URL with `https://` and trailing `/` on the Dashboard status card (#133).
+- Show a compact health indicator dot (green when healthy, amber when restricted or missing permissions, red on sync errors) next to the `Syncs every …` row on the Dashboard (#133).
+
+### Fixed
+- Propagate coroutine cancellation (`CancellationException`) properly in `HealthConnectCollector` instead of reporting it as a sync error (#131).
 
 ## [0.9.0] - 2026-12-27
 
@@ -165,7 +170,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **Payload Deduplication**: Skips redundant uploads when daily summaries have not changed and surfaces clear `"Up to date - no new changes"` feedback.
 - **R8 Release Hardening & Signing**: Minified release builds, cryptographic signature verification in CI, and automated GitHub Release APK/AAB publishing (`trmnl-companion-v<version>`).
 
-[Unreleased]: https://github.com/hossain-khan/trmnl-android-companion/compare/0.9.0...HEAD
+[Unreleased]: https://github.com/hossain-khan/trmnl-android-companion/compare/0.10.0...HEAD
+[0.10.0]: https://github.com/hossain-khan/trmnl-android-companion/compare/0.9.0...0.10.0
 [0.9.0]: https://github.com/hossain-khan/trmnl-android-companion/compare/0.8.5...0.9.0
 [0.8.5]: https://github.com/hossain-khan/trmnl-android-companion/compare/0.8.4...0.8.5
 [0.8.4]: https://github.com/hossain-khan/trmnl-android-companion/compare/0.8.3...0.8.4
