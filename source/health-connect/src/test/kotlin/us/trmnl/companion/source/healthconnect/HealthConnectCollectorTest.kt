@@ -1,6 +1,7 @@
 package us.trmnl.companion.source.healthconnect
 
 import com.google.common.truth.Truth.assertThat
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.test.runTest
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.jsonObject
@@ -133,11 +134,32 @@ class HealthConnectCollectorTest {
             assertThat(source.checkStatus()).isEqualTo(SourceStatus.BackgroundPermissionMissing)
         }
 
+    @Test
+    fun `rethrows CancellationException instead of returning error`() =
+        runTest {
+            val reader =
+                FakeHealthDataReader(
+                    grantedPermissions = setOf(HealthConnectPermissions.READ_STEPS),
+                    stepsError = CancellationException("cancelled"),
+                )
+            val collector = HealthConnectCollector(reader)
+
+            var caught: CancellationException? = null
+            try {
+                collector.collect(now = now, zoneId = zone)
+            } catch (e: CancellationException) {
+                caught = e
+            }
+
+            assertThat(caught).isNotNull()
+        }
+
     private class FakeHealthDataReader(
         private val availability: HealthAvailability = HealthAvailability.Available,
         private val grantedPermissions: Set<String> = emptySet(),
         private val supportsBackgroundRead: Boolean = true,
         private val stepsByCall: List<Int> = emptyList(),
+        private val stepsError: Throwable? = null,
         private val activeCalories: Int? = null,
         private val sleep: SleepPayload? = null,
         private val heartRate: HeartRatePayload? = null,
@@ -160,7 +182,10 @@ class HealthConnectCollectorTest {
         override suspend fun readStepsTotal(
             start: Instant,
             end: Instant,
-        ): Int? = stepsByCall.getOrNull(stepCallIdx++)
+        ): Int? {
+            stepsError?.let { throw it }
+            return stepsByCall.getOrNull(stepCallIdx++)
+        }
 
         override suspend fun readActiveCaloriesKcal(
             start: Instant,
