@@ -730,6 +730,7 @@ fun DashboardContent(
                     displaySyncFeedback = activeDisplayFeedback,
                     syncIntervalMinutes = state.syncIntervalMinutes,
                     isBackgroundRestricted = state.isBackgroundRestricted,
+                    sources = state.sources,
                     onOpenPairing = { state.eventSink(DashboardScreen.Event.OpenPairing) },
                     onOpenSyncSettings = { state.eventSink(DashboardScreen.Event.OpenSyncSettings) },
                     onPrimaryAction = {
@@ -827,6 +828,7 @@ private fun PairingStatusCard(
     displaySyncFeedback: DisplaySyncFeedback,
     syncIntervalMinutes: Long,
     isBackgroundRestricted: Boolean,
+    sources: List<DashboardScreen.SourceItem>,
     onOpenPairing: () -> Unit,
     onOpenSyncSettings: () -> Unit,
     onPrimaryAction: () -> Unit,
@@ -959,19 +961,60 @@ private fun PairingStatusCard(
                             isBackgroundRestricted -> "Syncs ${formatCadenceLabel(syncIntervalMinutes)} · Battery restricted"
                             else -> "Syncs ${formatCadenceLabel(syncIntervalMinutes)}"
                         }
-                    Text(
-                        text = statusLine,
-                        style =
-                            MaterialTheme.typography.labelSmall.copy(
-                                fontFeatureSettings = "tnum",
-                            ),
-                        color =
-                            if (isBackgroundRestricted) {
-                                extendedColors.warning.content
-                            } else {
-                                MaterialTheme.colorScheme.onSurfaceVariant
-                            },
-                    )
+                    val syncHealthDot =
+                        resolveSyncHealthDot(
+                            primaryAction = primaryAction,
+                            isBackgroundRestricted = isBackgroundRestricted,
+                            sources = sources,
+                        )
+                    val dotColor =
+                        when (syncHealthDot) {
+                            SyncHealthDot.NONE -> null
+                            SyncHealthDot.HEALTHY -> extendedColors.success.rail
+                            SyncHealthDot.WARNING -> extendedColors.warning.rail
+                            SyncHealthDot.ERROR -> extendedColors.errorStatus.rail
+                        }
+                    val dotDescription =
+                        when (syncHealthDot) {
+                            SyncHealthDot.NONE -> null
+                            SyncHealthDot.HEALTHY -> "Sync healthy"
+                            SyncHealthDot.WARNING -> "Sync needs attention"
+                            SyncHealthDot.ERROR -> "Sync error"
+                        }
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(6.dp),
+                    ) {
+                        if (dotColor != null) {
+                            Box(
+                                modifier =
+                                    Modifier
+                                        .size(6.dp)
+                                        .clip(CircleShape)
+                                        .background(dotColor)
+                                        .then(
+                                            if (dotDescription != null) {
+                                                Modifier.semantics { contentDescription = dotDescription }
+                                            } else {
+                                                Modifier
+                                            },
+                                        ),
+                            )
+                        }
+                        Text(
+                            text = statusLine,
+                            style =
+                                MaterialTheme.typography.labelSmall.copy(
+                                    fontFeatureSettings = "tnum",
+                                ),
+                            color =
+                                if (isBackgroundRestricted) {
+                                    extendedColors.warning.content
+                                } else {
+                                    MaterialTheme.colorScheme.onSurfaceVariant
+                                },
+                        )
+                    }
                     TrmnlChevronRight()
                 }
             }
@@ -1026,10 +1069,12 @@ private fun PairingStatusHeader(
             }
             Text(
                 text =
-                    when (pairingState) {
-                        is PairingState.Unpaired -> CompanionDefaults.DEFAULT_BASE_URL
-                        is PairingState.Paired -> pairingState.baseUrl
-                    },
+                    formatGatewayHost(
+                        when (pairingState) {
+                            is PairingState.Unpaired -> CompanionDefaults.DEFAULT_BASE_URL
+                            is PairingState.Paired -> pairingState.baseUrl
+                        },
+                    ),
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
@@ -1043,6 +1088,55 @@ private fun PairingStatusHeader(
             pairingArtworkAlpha = pairingConfirmationAlpha,
         )
     }
+}
+
+private val SCHEME_PREFIX_REGEX = Regex("^https?://", RegexOption.IGNORE_CASE)
+
+internal fun formatGatewayHost(rawUrl: String): String =
+    rawUrl
+        .trim()
+        .replaceFirst(SCHEME_PREFIX_REGEX, "")
+        .trimEnd('/')
+
+internal enum class SyncHealthDot {
+    NONE,
+    HEALTHY,
+    WARNING,
+    ERROR,
+}
+
+internal fun resolveSyncHealthDot(
+    primaryAction: DashboardScreen.PrimaryAction,
+    isBackgroundRestricted: Boolean,
+    sources: List<DashboardScreen.SourceItem>,
+): SyncHealthDot {
+    if (
+        primaryAction == DashboardScreen.PrimaryAction.CHECKING ||
+        primaryAction == DashboardScreen.PrimaryAction.CHOOSE_DATA_SOURCES
+    ) {
+        return SyncHealthDot.NONE
+    }
+    val enabledSources = sources.filter { it.enabled }
+    val hasError =
+        primaryAction == DashboardScreen.PrimaryAction.RETRY_PENDING ||
+            primaryAction == DashboardScreen.PrimaryAction.RETRY_SYNC ||
+            enabledSources.any { it.lastError != null }
+    if (hasError) {
+        return SyncHealthDot.ERROR
+    }
+    val hasWarning =
+        isBackgroundRestricted ||
+            primaryAction == DashboardScreen.PrimaryAction.FINISH_SETUP ||
+            enabledSources.any {
+                it.status == SourceStatus.PermissionRequired ||
+                    it.status == SourceStatus.BackgroundPermissionMissing ||
+                    it.status is SourceStatus.Unavailable
+            }
+    if (hasWarning) {
+        return SyncHealthDot.WARNING
+    }
+    val hasSyncedReady = enabledSources.any { it.status == SourceStatus.Ready && it.lastSyncLabel != null }
+    return if (hasSyncedReady) SyncHealthDot.HEALTHY else SyncHealthDot.NONE
 }
 
 @Composable

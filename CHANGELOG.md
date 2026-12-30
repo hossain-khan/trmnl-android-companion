@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+- Display the bare gateway host (e.g. `companion.trmnl.us`) instead of the full URL with `https://` and trailing `/` on the Dashboard status card.
+- Show a compact health indicator dot (green when healthy, amber when restricted or missing permissions, red on sync errors) next to the `Syncs every …` row on the Dashboard.
+
 ## [0.9.0] - 2026-12-27
 
 ### Changed
