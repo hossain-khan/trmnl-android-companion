@@ -1,6 +1,7 @@
 package us.trmnl.companion.source.healthconnect
 
 import dev.zacsweers.metro.Inject
+import kotlinx.coroutines.CancellationException
 import us.trmnl.companion.core.model.CollectResult
 import java.time.Instant
 import java.time.ZoneId
@@ -100,6 +101,8 @@ class HealthConnectCollector(
                 )
 
             HealthPayloadSerializer.encodeWithinLimit(request)
+        } catch (e: CancellationException) {
+            throw e
         } catch (e: SecurityException) {
             CollectResult.PermissionDenied
         } catch (e: Exception) {
