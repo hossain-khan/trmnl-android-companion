@@ -167,10 +167,10 @@ fun TrmnlBackIconButton(
 fun TrmnlSectionIconPlate(
     containerColor: Color,
     @DrawableRes iconRes: Int,
+    modifier: Modifier = Modifier,
     contentDescription: String? = null,
     size: Dp = 42.dp,
     iconSize: Dp = 20.dp,
-    modifier: Modifier = Modifier,
 ) {
     Box(
         modifier =
@@ -683,8 +683,8 @@ fun TrmnlCollapsiblePayloadCard(
     byteSize: Int,
     maxBytes: Int,
     payloadText: String,
-    ledgerEntries: List<PayloadLedgerEntry> = emptyList(),
     modifier: Modifier = Modifier,
+    ledgerEntries: List<PayloadLedgerEntry> = emptyList(),
 ) {
     var expanded by remember(payloadText) { mutableStateOf(false) }
     var copied by remember(payloadText) { mutableStateOf(false) }
