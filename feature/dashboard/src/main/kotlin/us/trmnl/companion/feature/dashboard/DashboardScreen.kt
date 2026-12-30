@@ -5,7 +5,7 @@ import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.EnterTransition
 import androidx.compose.animation.ExitTransition
 import androidx.compose.animation.SizeTransform
-import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.animateColor
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.LinearEasing
@@ -15,8 +15,10 @@ import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.infiniteRepeatable
 import androidx.compose.animation.core.rememberInfiniteTransition
+import androidx.compose.animation.core.snap
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
+import androidx.compose.animation.core.updateTransition
 import androidx.compose.animation.expandVertically
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
@@ -1246,23 +1248,22 @@ private fun AnimatedSourceStatusPill(
     status: SourceStatus?,
     extendedColors: TrmnlExtendedColors,
 ) {
-    var hasHydrated by remember { mutableStateOf(status != null) }
-    val targetColors = sourceStatusVisual(status, extendedColors).second
-    val colorDurationMs = if (hasHydrated) 220 else 0
-    val containerColor by animateColorAsState(
-        targetValue = targetColors.container,
-        animationSpec = tween(durationMillis = colorDurationMs),
+    val transition = updateTransition(targetState = status, label = "sourceStatusPill")
+    val containerColor by transition.animateColor(
+        transitionSpec = {
+            if (initialState == null) snap() else tween(durationMillis = 220)
+        },
         label = "sourceStatusPillContainer",
-    )
-    val contentColor by animateColorAsState(
-        targetValue = targetColors.content,
-        animationSpec = tween(durationMillis = colorDurationMs),
+    ) { targetStatus ->
+        sourceStatusVisual(targetStatus, extendedColors).second.container
+    }
+    val contentColor by transition.animateColor(
+        transitionSpec = {
+            if (initialState == null) snap() else tween(durationMillis = 220)
+        },
         label = "sourceStatusPillContent",
-    )
-    LaunchedEffect(status) {
-        if (status != null) {
-            hasHydrated = true
-        }
+    ) { targetStatus ->
+        sourceStatusVisual(targetStatus, extendedColors).second.content
     }
 
     Surface(
@@ -1270,8 +1271,7 @@ private fun AnimatedSourceStatusPill(
         color = containerColor,
         contentColor = contentColor,
     ) {
-        AnimatedContent(
-            targetState = status,
+        transition.AnimatedContent(
             transitionSpec = {
                 if (initialState == null) {
                     EnterTransition.None togetherWith ExitTransition.None
@@ -1280,7 +1280,6 @@ private fun AnimatedSourceStatusPill(
                         .using(SizeTransform(clip = false))
                 }
             },
-            label = "sourceStatusPillText",
         ) { targetStatus ->
             val (label, _) = sourceStatusVisual(targetStatus, extendedColors)
             Text(

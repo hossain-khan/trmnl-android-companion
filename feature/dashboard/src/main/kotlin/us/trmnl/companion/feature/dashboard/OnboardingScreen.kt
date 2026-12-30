@@ -2,13 +2,13 @@ package us.trmnl.companion.feature.dashboard
 
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
-import androidx.compose.animation.animateColorAsState
-import androidx.compose.animation.core.animateDpAsState
+import androidx.compose.animation.animateColor
+import androidx.compose.animation.core.animateDp
 import androidx.compose.animation.core.spring
+import androidx.compose.animation.core.updateTransition
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.togetherWith
-import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -39,6 +39,7 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.style.TextAlign
@@ -235,6 +236,7 @@ fun OnboardingContent(
                         visible = !isLastPage || state.isReplay,
                         enter = fadeIn(),
                         exit = fadeOut(),
+                        label = "onboardingSkipAction",
                     ) {
                         TextButton(
                             onClick = { state.eventSink(OnboardingScreen.Event.Skip) },
@@ -540,20 +542,27 @@ private fun OnboardingPageIndicator(
     ) {
         repeat(pageCount) { index ->
             val selected = currentPage == index
-            val width by animateDpAsState(
-                targetValue = if (selected) 26.dp else 8.dp,
-                animationSpec = spring(dampingRatio = 0.75f),
+            val indicatorTransition =
+                updateTransition(
+                    targetState = selected,
+                    label = "onboardingIndicator_$index",
+                )
+            val width by indicatorTransition.animateDp(
+                transitionSpec = { spring(dampingRatio = 0.75f) },
                 label = "indicatorWidth",
-            )
-            val color by animateColorAsState(
-                targetValue =
-                    if (selected) {
+            ) { isSelected ->
+                if (isSelected) 26.dp else 8.dp
+            }
+            val color =
+                indicatorTransition.animateColor(
+                    label = "indicatorColor",
+                ) { isSelected ->
+                    if (isSelected) {
                         MaterialTheme.colorScheme.primary
                     } else {
                         MaterialTheme.colorScheme.outlineVariant
-                    },
-                label = "indicatorColor",
-            )
+                    }
+                }
             if (index > 0) {
                 Spacer(modifier = Modifier.width(6.dp))
             }
@@ -563,7 +572,7 @@ private fun OnboardingPageIndicator(
                         .height(8.dp)
                         .width(width)
                         .clip(CircleShape)
-                        .background(color),
+                        .drawBehind { drawRect(color.value) },
             )
         }
     }
