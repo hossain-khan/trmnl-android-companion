@@ -11,10 +11,11 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.SizeTransform
-import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.animateColor
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
+import androidx.compose.animation.core.updateTransition
 import androidx.compose.animation.expandVertically
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
@@ -354,26 +355,31 @@ fun SyncSettingsContent(
                 ) {
                     SyncPreferencesRepository.SUPPORTED_INTERVALS_MINUTES.forEach { minutes ->
                         val selected = state.syncIntervalMinutes == minutes
-                        val chipContainerColor by animateColorAsState(
-                            targetValue =
-                                if (selected) {
-                                    MaterialTheme.colorScheme.primaryContainer
-                                } else {
-                                    MaterialTheme.colorScheme.surfaceContainerLowest
-                                },
-                            animationSpec = tween(durationMillis = 200, easing = FastOutSlowInEasing),
+                        val chipTransition =
+                            updateTransition(
+                                targetState = selected,
+                                label = "intervalChip_$minutes",
+                            )
+                        val chipContainerColor by chipTransition.animateColor(
+                            transitionSpec = { tween(durationMillis = 200, easing = FastOutSlowInEasing) },
                             label = "intervalChipContainer_$minutes",
-                        )
-                        val chipLabelColor by animateColorAsState(
-                            targetValue =
-                                if (selected) {
-                                    MaterialTheme.colorScheme.onPrimaryContainer
-                                } else {
-                                    MaterialTheme.colorScheme.onSurfaceVariant
-                                },
-                            animationSpec = tween(durationMillis = 200, easing = FastOutSlowInEasing),
+                        ) { isSelected ->
+                            if (isSelected) {
+                                MaterialTheme.colorScheme.primaryContainer
+                            } else {
+                                MaterialTheme.colorScheme.surfaceContainerLowest
+                            }
+                        }
+                        val chipLabelColor by chipTransition.animateColor(
+                            transitionSpec = { tween(durationMillis = 200, easing = FastOutSlowInEasing) },
                             label = "intervalChipLabel_$minutes",
-                        )
+                        ) { isSelected ->
+                            if (isSelected) {
+                                MaterialTheme.colorScheme.onPrimaryContainer
+                            } else {
+                                MaterialTheme.colorScheme.onSurfaceVariant
+                            }
+                        }
                         FilterChip(
                             selected = selected,
                             onClick = {
